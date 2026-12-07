@@ -62,12 +62,24 @@ export function mapError(e: unknown): ErrorCode {
   return "corrupt";
 }
 
-/** ISO BMFF `ftyp` with an AVIF brand (browser decodes AVIF; core cannot read it). */
-function isAvif(buf: ArrayBuffer): boolean {
-  if (buf.byteLength < 12) return false;
-  const b = new Uint8Array(buf, 0, 12);
-  const s = String.fromCharCode(b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11]);
-  return s === "ftypavif" || s === "ftypavis";
+/**
+ * ISO BMFF `ftyp` box carrying an `avif`/`avis` brand as major or compatible brand
+ * (files often use `mif1`/`miaf` as major). Core cannot read AVIF; the browser decodes it.
+ */
+export function isAvif(buf: ArrayBuffer): boolean {
+  if (buf.byteLength < 16) return false;
+  const b = new Uint8Array(buf, 0, Math.min(buf.byteLength, 64));
+  const tag = (o: number) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+  if (tag(4) !== "ftyp") return false;
+  const size = ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
+  // size 0/1 (to-EOF / 64-bit) or oversized: scan conservatively within the first 64 bytes.
+  const end = Math.min(size >= 16 && size <= 64 ? size : 64, b.length);
+  if (tag(8) === "avif" || tag(8) === "avis") return true;
+  for (let o = 16; o + 4 <= end; o += 4) {
+    const t = tag(o);
+    if (t === "avif" || t === "avis") return true;
+  }
+  return false;
 }
 
 function wasmOptions(o: ConvertOptions): WasmOptions {

@@ -224,10 +224,10 @@ describe("ForgePool", () => {
     fail = true;
     FakeWorker.all[0].emit("error", {});
     expect(await a).toEqual({ ok: false, code: "worker_crashed" });
-    expect(calls).toBe(1 + 3);
+    expect(calls).toBe(3); // initial + 2 failed attempts (crash counted as the first failure)
     expect(pool.health().dead).toBe(1);
     expect(await pool.convert(buf(), OPTS)).toEqual({ ok: false, code: "worker_crashed" });
-    expect(calls).toBe(4);
+    expect(calls).toBe(3);
     pool.terminate();
   });
 
@@ -244,5 +244,104 @@ describe("ForgePool", () => {
     set(undefined);
     expect(defaultPoolSize()).toBe(1);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("ForgePool failure limits", () => {
+  it("idle worker error events respawn with backoff, then the slot goes dead after 3", async () => {
+    const pool = new ForgePool(1, make);
+    const last = () => FakeWorker.all[FakeWorker.all.length - 1];
+    last().emit("error", {});
+    expect(FakeWorker.all).toHaveLength(1); // backoff, not instant
+    await vi.advanceTimersByTimeAsync(250);
+    expect(FakeWorker.all).toHaveLength(2);
+    last().emit("error", {});
+    await vi.advanceTimersByTimeAsync(499);
+    expect(FakeWorker.all).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWorker.all).toHaveLength(3);
+    last().emit("error", {});
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(FakeWorker.all).toHaveLength(3);
+    expect(pool.health().dead).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(await pool.convert(buf(), OPTS)).toEqual({ ok: false, code: "worker_crashed" });
+    pool.terminate();
+  });
+
+  it("a worker failing on 3 different first jobs goes dead while other slots keep serving", async () => {
+    const pool = new ForgePool(2, make);
+    const healthy = FakeWorker.all[1];
+    const slot0 = () => FakeWorker.all.filter((w) => !w.terminated && w !== healthy)[0];
+    for (let i = 0; i < 3; i++) {
+      const jobs = [pool.convert(buf(), OPTS), pool.convert(buf(), OPTS)];
+      healthy.reply(healthy.received.at(-1)!.id, OK(1));
+      slot0().emit("error", {});
+      const rs = await Promise.all(jobs);
+      expect(rs.map((r) => r.ok)).toEqual([false, true]);
+    }
+    expect(pool.health().dead).toBe(1);
+    expect(pool.health().alive).toBe(1);
+    const p = pool.convert(buf(), OPTS);
+    healthy.reply(healthy.received.at(-1)!.id, OK(7));
+    expect((await p).ok).toBe(true);
+    pool.terminate();
+  });
+
+  it("a healthy reply resets the failure counter (fail, fail, success, fail is not dead)", async () => {
+    const pool = new ForgePool(1, make);
+    const live = () => FakeWorker.all.filter((w) => !w.terminated).at(-1)!;
+    const failOne = async () => {
+      const p = pool.convert(buf(), OPTS);
+      live().emit("error", {});
+      await p;
+    };
+    await failOne();
+    await failOne();
+    const p = pool.convert(buf(), OPTS);
+    live().reply(live().received[0].id, OK(1));
+    await p;
+    await failOne();
+    expect(pool.health().dead).toBe(0);
+    await failOne();
+    expect(pool.health().dead).toBe(0);
+    await failOne();
+    expect(pool.health().dead).toBe(1);
+    pool.terminate();
+  });
+
+  it("a timeout on a slot with prior successes does not count toward dead", async () => {
+    const pool = new ForgePool(1, make, { timeoutMs: 1000 });
+    const live = () => FakeWorker.all.filter((w) => !w.terminated).at(-1)!;
+    const ok = pool.convert(buf(), OPTS);
+    live().reply(live().received[0].id, OK(1));
+    await ok;
+    for (let i = 0; i < 5; i++) {
+      const p = pool.convert(buf(), OPTS);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await p).toEqual({ ok: false, code: "worker_timeout" });
+    }
+    expect(pool.health().dead).toBe(0);
+    pool.terminate();
+  });
+
+  it("timeouts on a slot that never replied do count toward dead", async () => {
+    const pool = new ForgePool(1, make, { timeoutMs: 1000 });
+    for (let i = 0; i < 3; i++) {
+      const p = pool.convert(buf(), OPTS);
+      await vi.advanceTimersByTimeAsync(1000);
+      await p;
+    }
+    expect(pool.health().dead).toBe(1);
+    pool.terminate();
+  });
+
+  it("a poison file is never retried", async () => {
+    const pool = new ForgePool(1, make);
+    const p = pool.convert(buf(), OPTS);
+    FakeWorker.all[0].emit("error", {});
+    expect(await p).toEqual({ ok: false, code: "worker_crashed" });
+    expect(FakeWorker.all.reduce((n, w) => n + w.received.length, 0)).toBe(1);
+    pool.terminate();
   });
 });

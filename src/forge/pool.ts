@@ -2,6 +2,7 @@ import type { ConvertOptions, ConvertResult, PoolHealth, WorkerRequest, WorkerRe
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_REPLACE_FAILURES = 3;
+const IDLE_BACKOFF_MS = 250;
 
 export function defaultPoolSize(): number {
   const hc = typeof navigator !== "undefined" ? navigator.hardwareConcurrency : undefined;
@@ -20,6 +21,11 @@ interface Slot {
   job: Job | null;
   timer: ReturnType<typeof setTimeout> | null;
   dead: boolean;
+  /** Consecutive failures (crash/error/oom/failed spawn); reset by any healthy reply. */
+  failures: number;
+  /** Healthy replies ever received; a slot with some is not killed by a timeout. */
+  successes: number;
+  respawn: ReturnType<typeof setTimeout> | null;
   off: (() => void) | null;
 }
 
@@ -41,7 +47,7 @@ export class ForgePool {
   ) {
     this.timeoutMs = limits.timeoutMs;
     for (let i = 0; i < Math.max(1, size); i++) {
-      const slot: Slot = { worker: null, job: null, timer: null, dead: false, off: null };
+      const slot: Slot = { worker: null, job: null, timer: null, dead: false, failures: 0, successes: 0, respawn: null, off: null };
       this.slots.push(slot);
       this.spawn(slot);
     }
@@ -77,6 +83,8 @@ export class ForgePool {
     for (const slot of this.slots) {
       const job = this.release(slot);
       this.kill(slot);
+      if (slot.respawn !== null) clearTimeout(slot.respawn);
+      slot.respawn = null;
       job?.resolve(fail("worker_crashed"));
     }
     this.drainQueue();
@@ -108,7 +116,12 @@ export class ForgePool {
     job.file = null; // do not retain the input after handing it over
     job.opts = null;
     slot.job = job;
-    slot.timer = setTimeout(() => this.settle(slot, job.id, fail("worker_timeout"), true), this.timeoutMs);
+    // Failure rule: a timeout only counts toward `dead` while the slot has never produced a
+    // healthy reply, so one legitimately slow file cannot kill a healthy slot.
+    slot.timer = setTimeout(
+      () => this.settle(slot, job.id, fail("worker_timeout"), true, slot.successes === 0),
+      this.timeoutMs,
+    );
     try {
       slot.worker!.postMessage(msg, [file]);
     } catch {
@@ -117,18 +130,27 @@ export class ForgePool {
   }
 
   /** Resolves the slot's current job (if `id` still matches), optionally replacing the worker. */
-  private settle(slot: Slot, id: number, result: ConvertResult, replace: boolean): void {
+  private settle(slot: Slot, id: number, result: ConvertResult, replace: boolean, counts = true): void {
     if (!slot.job || slot.job.id !== id) return;
     const job = this.release(slot);
     if (replace) {
       this.kill(slot);
       this.replaced++;
-      if (!this.closed) this.spawn(slot);
+      if (counts) slot.failures++;
+      if (!this.closed) this.restart(slot);
+    } else {
+      slot.failures = 0;
+      slot.successes++;
     }
     job!.resolve(result);
     if (this.closed) return;
     if (this.allDead()) this.drainQueue();
     else this.pump();
+  }
+
+  private restart(slot: Slot): void {
+    if (slot.failures >= MAX_REPLACE_FAILURES) slot.dead = true;
+    else this.spawn(slot);
   }
 
   private release(slot: Slot): Job | null {
@@ -152,6 +174,8 @@ export class ForgePool {
       try {
         worker = this.makeWorker();
       } catch {
+        slot.failures++;
+        if (slot.failures >= MAX_REPLACE_FAILURES) break;
         continue;
       }
       const onMessage = (e: MessageEvent<WorkerResponse>) => {
@@ -164,9 +188,23 @@ export class ForgePool {
         if (slot.worker !== worker) return;
         if (slot.job) this.settle(slot, slot.job.id, fail("worker_crashed"), true);
         else {
+          // Idle worker died (e.g. script failed to load): back off, give up after 3.
           this.kill(slot);
           this.replaced++;
-          this.spawn(slot);
+          slot.failures++;
+          if (slot.failures >= MAX_REPLACE_FAILURES) {
+            slot.dead = true;
+            if (this.allDead()) this.drainQueue();
+          } else if (!this.closed) {
+            slot.respawn = setTimeout(() => {
+              slot.respawn = null;
+              if (!this.closed) {
+                this.spawn(slot);
+                if (this.allDead()) this.drainQueue();
+                else this.pump();
+              }
+            }, IDLE_BACKOFF_MS * slot.failures);
+          }
         }
       };
       worker.addEventListener("message", onMessage as EventListener);

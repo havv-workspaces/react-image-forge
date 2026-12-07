@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { mapError, processFile, type ProcessEnv, type WasmApi } from "./process";
+import { isAvif, mapError, processFile, type ProcessEnv, type WasmApi } from "./process";
 
 const MARKER = "SECRET_MARKER_f00d";
 
@@ -107,7 +107,7 @@ describe("processFile", () => {
     const env = makeEnv({
       createImageBitmap: vi.fn(async () => ({ width: 10_000, height: 10_000, close })) as never,
     });
-    const ftyp = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66]).buffer;
+    const ftyp = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0]).buffer;
     const r = await processFile(makeWasm(), ftyp, jpegToPng, env);
     expect(r).toEqual({ ok: false, code: "too_many_pixels" });
     expect(close).toHaveBeenCalled();
@@ -158,5 +158,38 @@ describe("mapError", () => {
     [undefined, "corrupt"],
   ])("%s => %s", (e, code) => {
     expect(mapError(e)).toBe(code);
+  });
+});
+
+describe("isAvif", () => {
+  const ftyp = (size: number, major: string, ...compat: string[]) => {
+    const body = [major, "\0\0\0\0", ...compat].join("");
+    const out = new Uint8Array(Math.max(8 + body.length, 16));
+    out.set([(size >>> 24) & 255, (size >>> 16) & 255, (size >>> 8) & 255, size & 255]);
+    out.set([0x66, 0x74, 0x79, 0x70], 4);
+    for (let i = 0; i < body.length; i++) out[8 + i] = body.charCodeAt(i);
+    return out.buffer as ArrayBuffer;
+  };
+  it("accepts avif/avis major brands", () => {
+    expect(isAvif(ftyp(16, "avif"))).toBe(true);
+    expect(isAvif(ftyp(16, "avis"))).toBe(true);
+  });
+  it("accepts mif1/miaf major with avif compatible brand", () => {
+    expect(isAvif(ftyp(24, "mif1", "miaf", "avif"))).toBe(true);
+    expect(isAvif(ftyp(24, "miaf", "mif1", "avis"))).toBe(true);
+  });
+  it("rejects HEIC and other brands without avif", () => {
+    expect(isAvif(ftyp(24, "heic", "mif1", "heix"))).toBe(false);
+    expect(isAvif(ftyp(16, "mif1"))).toBe(false);
+  });
+  it("handles truncated boxes and huge sizes", () => {
+    expect(isAvif(new Uint8Array([0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0x61]).buffer as ArrayBuffer)).toBe(false);
+    expect(isAvif(new ArrayBuffer(0))).toBe(false);
+    expect(isAvif(ftyp(0xffffffff, "mif1", "avif"))).toBe(true);
+    expect(isAvif(ftyp(0xffffffff, "mif1", "heic"))).toBe(false);
+    expect(isAvif(ftyp(0, "mif1", "avif"))).toBe(true);
+  });
+  it("does not read compatible brands past the declared box", () => {
+    expect(isAvif(ftyp(16, "mif1", "avif"))).toBe(false);
   });
 });
