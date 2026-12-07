@@ -1,0 +1,16 @@
+node_modules/
+dist/
+vendor/
+.wrangler/
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/
+docs/handoff/
+docs/superpowers/
+AGENTS.md
+CLAUDE.md
+.claude/
+.gitnexus/
+.superpowers/

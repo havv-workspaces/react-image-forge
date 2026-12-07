@@ -1,0 +1,24 @@
+# image-forge-web
+
+Free in-browser image converter (React + Vite + TypeScript). Conversion runs on your device with the
+Rust core compiled to WebAssembly ([havv-workspaces/image-forge](https://github.com/havv-workspaces/image-forge)).
+
+Images never leave your device. We never store or log IP addresses.
+
+[Tiếng Việt](README.vi.md)
+
+## Development
+
+```sh
+pnpm install
+pnpm forge:fetch   # copies (forge.version = local) or downloads the pinned wasm/worker artifacts into vendor/
+pnpm dev           # http://localhost:5180
+pnpm build
+pnpm test
+```
+
+Reserved ports: 5180 (dev), 4180 (preview), 8787 and 8788 (wrangler).
+
+## License
+
+MIT
