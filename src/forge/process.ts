@@ -1,0 +1,147 @@
+import { choosePath } from "./route";
+import type { ConvertNotice, ConvertOptions, ConvertResult, ErrorCode } from "./types";
+
+/** Structural view of the wasm package (kept independent of the vendored .d.ts). */
+export interface WasmOptions {
+  target: string;
+  quality?: number;
+  maxWidth?: number;
+  maxHeight?: number;
+  svgWidth?: number;
+}
+export interface WasmApi {
+  formats(): { name: string; mime: string; extension: string }[];
+  probe(bytes: Uint8Array): { format: string; width: number; height: number; animated: boolean };
+  convert(bytes: Uint8Array, options: WasmOptions): Uint8Array;
+  prepare(bytes: Uint8Array, options: WasmOptions): { width: number; height: number; rgba: Uint8Array };
+  convertRgba(rgba: Uint8Array, width: number, height: number, options: WasmOptions): Uint8Array;
+}
+
+interface BitmapLike {
+  width: number;
+  height: number;
+  close(): void;
+}
+interface CanvasLike {
+  getContext(kind: "2d"): {
+    drawImage(b: BitmapLike, x: number, y: number): void;
+    getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+  } | null;
+}
+
+/** Browser primitives injected so the router is testable under Node. */
+export interface ProcessEnv {
+  createImageBitmap(blob: Blob): Promise<BitmapLike>;
+  OffscreenCanvas: new (w: number, h: number) => CanvasLike;
+  ImageData: new (data: Uint8ClampedArray<ArrayBuffer>, w: number, h: number) => ImageData;
+  detectLossyWebp(): Promise<boolean>;
+  encodeWebpLossy(img: ImageData, quality: number): Promise<Blob | null>;
+}
+
+/** Same cap as core's `Limits::max_pixels`; applied to browser-decoded (AVIF) bitmaps before allocation. */
+export const MAX_BROWSER_PIXELS = 50_000_000;
+
+const WASM_CODES: ReadonlySet<string> = new Set([
+  "too_large",
+  "too_many_pixels",
+  "unknown_format",
+  "unsupported",
+  "corrupt",
+  "encode_failed",
+  "bad_options",
+]);
+const OOM_RE = /out of memory|WebAssembly\.Memory|^Aborted\(/i;
+
+/** Maps anything thrown to an ErrorCode. Raw error text is never returned. */
+export function mapError(e: unknown): ErrorCode {
+  const msg = e instanceof Error ? e.message : typeof e === "string" ? e : "";
+  if (WASM_CODES.has(msg)) return msg as ErrorCode;
+  if (e instanceof RangeError) return "worker_oom";
+  if (OOM_RE.test(msg)) return "worker_oom";
+  if (typeof WebAssembly !== "undefined" && e instanceof WebAssembly.RuntimeError) return "worker_crashed";
+  return "corrupt";
+}
+
+/** ISO BMFF `ftyp` with an AVIF brand (browser decodes AVIF; core cannot read it). */
+function isAvif(buf: ArrayBuffer): boolean {
+  if (buf.byteLength < 12) return false;
+  const b = new Uint8Array(buf, 0, 12);
+  const s = String.fromCharCode(b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11]);
+  return s === "ftypavif" || s === "ftypavis";
+}
+
+function wasmOptions(o: ConvertOptions): WasmOptions {
+  const out: WasmOptions = { target: o.target, quality: o.quality };
+  if (o.maxWidth !== undefined) out.maxWidth = o.maxWidth;
+  if (o.maxHeight !== undefined) out.maxHeight = o.maxHeight;
+  if (o.svgWidth !== undefined) out.svgWidth = o.svgWidth;
+  return out;
+}
+
+function exactBuffer(u: Uint8Array): ArrayBuffer {
+  if (u.byteOffset === 0 && u.byteLength === u.buffer.byteLength && u.buffer instanceof ArrayBuffer) return u.buffer;
+  return u.slice().buffer as ArrayBuffer;
+}
+
+function describeTarget(wasm: WasmApi, target: string): { mime: string; extension: string } {
+  const t = target.toLowerCase();
+  const f = wasm.formats().find((x) => x.name === t || x.extension === t);
+  return f ? { mime: f.mime, extension: f.extension } : { mime: "application/octet-stream", extension: t };
+}
+
+function ok(wasm: WasmApi, opts: ConvertOptions, bytes: ArrayBuffer, notice?: ConvertNotice): ConvertResult {
+  const meta = describeTarget(wasm, opts.target);
+  return notice ? { ok: true, bytes, ...meta, notice } : { ok: true, bytes, ...meta };
+}
+
+export async function processFile(
+  wasm: WasmApi,
+  file: ArrayBuffer,
+  opts: ConvertOptions,
+  env: ProcessEnv,
+): Promise<ConvertResult> {
+  try {
+    return await run(wasm, file, opts, env);
+  } catch (e) {
+    return { ok: false, code: mapError(e) };
+  }
+}
+
+async function run(wasm: WasmApi, file: ArrayBuffer, opts: ConvertOptions, env: ProcessEnv): Promise<ConvertResult> {
+  const wo = wasmOptions(opts);
+
+  if (isAvif(file)) {
+    // choosePath("avif") === "browser_decode"
+    const bitmap = await env.createImageBitmap(new Blob([file]));
+    try {
+      if (bitmap.width * bitmap.height > MAX_BROWSER_PIXELS) return { ok: false, code: "too_many_pixels" };
+      const ctx = new env.OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+      if (!ctx) return { ok: false, code: "unsupported" };
+      ctx.drawImage(bitmap, 0, 0);
+      const d = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      const out = wasm.convertRgba(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), bitmap.width, bitmap.height, wo);
+      return ok(wasm, opts, exactBuffer(out));
+    } finally {
+      bitmap.close();
+    }
+  }
+
+  const bytes = new Uint8Array(file);
+  const info = wasm.probe(bytes);
+  let notice: ConvertNotice | undefined = info.animated ? "first_frame_only" : undefined;
+
+  const lossyPossible = opts.target === "webp" && opts.quality < 100 && (await env.detectLossyWebp());
+  const path = choosePath(info.format, opts, lossyPossible);
+
+  if (path === "webp_lossy") {
+    const p = wasm.prepare(bytes, wo);
+    const img = new env.ImageData(new Uint8ClampedArray(p.rgba.buffer as ArrayBuffer, p.rgba.byteOffset, p.rgba.byteLength), p.width, p.height);
+    const blob = await env.encodeWebpLossy(img, opts.quality);
+    if (blob) {
+      return { ok: true, bytes: await blob.arrayBuffer(), mime: "image/webp", extension: "webp", ...(notice ? { notice } : {}) };
+    }
+    notice = "webp_lossless_fallback";
+  }
+
+  return ok(wasm, opts, exactBuffer(wasm.convert(bytes, wo)), notice);
+}

@@ -1,0 +1,162 @@
+import { describe, expect, it, vi } from "vitest";
+import { mapError, processFile, type ProcessEnv, type WasmApi } from "./process";
+
+const MARKER = "SECRET_MARKER_f00d";
+
+function bytes(...n: number[]) {
+  return new Uint8Array(n).buffer as ArrayBuffer;
+}
+
+function makeWasm(over: Partial<WasmApi> = {}): WasmApi {
+  return {
+    formats: () => [
+      { name: "jpeg", mime: "image/jpeg", extension: "jpg", read: true, write: true },
+      { name: "webp", mime: "image/webp", extension: "webp", read: true, write: true },
+      { name: "png", mime: "image/png", extension: "png", read: true, write: true },
+    ],
+    probe: () => ({ format: "png", width: 2, height: 2, animated: false }),
+    convert: () => new Uint8Array([1, 2, 3]),
+    prepare: () => ({ width: 1, height: 1, rgba: new Uint8Array([0, 0, 0, 255]) }),
+    convertRgba: () => new Uint8Array([9, 9]),
+    ...over,
+  };
+}
+
+function makeEnv(over: Partial<ProcessEnv> = {}): ProcessEnv {
+  return {
+    createImageBitmap: vi.fn(async () => ({ width: 1, height: 1, close: vi.fn() })) as never,
+    OffscreenCanvas: class {
+      constructor(public width: number, public height: number) {}
+      getContext() {
+        return {
+          drawImage: vi.fn(),
+          getImageData: () => ({ width: 1, height: 1, data: new Uint8ClampedArray([1, 2, 3, 4]) }),
+        };
+      }
+    } as never,
+    ImageData: class {
+      constructor(public data: Uint8ClampedArray, public width: number, public height: number) {}
+    } as never,
+    detectLossyWebp: async () => true,
+    encodeWebpLossy: vi.fn(async () => new Blob([new Uint8Array([7, 7, 7])], { type: "image/webp" })),
+    ...over,
+  };
+}
+
+const jpegToPng = { target: "png", quality: 80 };
+
+describe("processFile", () => {
+  it("wasm path returns bytes with mime and extension from formats()", async () => {
+    const r = await processFile(makeWasm(), bytes(1), { target: "jpg", quality: 80 }, makeEnv());
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(new Uint8Array(r.bytes)).toEqual(new Uint8Array([1, 2, 3]));
+      expect(r.mime).toBe("image/jpeg");
+      expect(r.extension).toBe("jpg");
+      expect(r.notice).toBeUndefined();
+    }
+  });
+
+  it("webp_lossy path uses prepare + encodeWebpLossy", async () => {
+    const env = makeEnv();
+    const wasm = makeWasm();
+    const convert = vi.spyOn(wasm, "convert");
+    const r = await processFile(wasm, bytes(1), { target: "webp", quality: 80 }, env);
+    expect(env.encodeWebpLossy).toHaveBeenCalledOnce();
+    expect(convert).not.toHaveBeenCalled();
+    expect(r.ok && r.mime).toBe("image/webp");
+    expect(r.ok && new Uint8Array(r.bytes)).toEqual(new Uint8Array([7, 7, 7]));
+    expect(r.ok && r.notice).toBeUndefined();
+  });
+
+  it("webp_lossy null result falls back to lossless with notice", async () => {
+    const env = makeEnv({ encodeWebpLossy: vi.fn(async () => null) });
+    const r = await processFile(makeWasm(), bytes(1), { target: "webp", quality: 80 }, env);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.notice).toBe("webp_lossless_fallback");
+      expect(new Uint8Array(r.bytes)).toEqual(new Uint8Array([1, 2, 3]));
+    }
+  });
+
+  it("webp quality 100 or unsupported browser stays on wasm", async () => {
+    const env = makeEnv({ detectLossyWebp: async () => false });
+    const r = await processFile(makeWasm(), bytes(1), { target: "webp", quality: 80 }, env);
+    expect(env.encodeWebpLossy).not.toHaveBeenCalled();
+    expect(r.ok && r.notice).toBeUndefined();
+    const env2 = makeEnv();
+    await processFile(makeWasm(), bytes(1), { target: "webp", quality: 100 }, env2);
+    expect(env2.encodeWebpLossy).not.toHaveBeenCalled();
+  });
+
+  it("AVIF input is decoded by the browser and encoded with convertRgba, skipping probe", async () => {
+    const wasm = makeWasm();
+    const probe = vi.spyOn(wasm, "probe");
+    const rgba = vi.spyOn(wasm, "convertRgba");
+    const env = makeEnv();
+    const ftyp = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0]).buffer;
+    const r = await processFile(wasm, ftyp, jpegToPng, env);
+    expect(probe).not.toHaveBeenCalled();
+    expect(env.createImageBitmap).toHaveBeenCalledOnce();
+    expect(rgba).toHaveBeenCalledOnce();
+    expect(r.ok && new Uint8Array(r.bytes)).toEqual(new Uint8Array([9, 9]));
+  });
+
+  it("AVIF bitmap above the pixel cap is refused as too_many_pixels", async () => {
+    const close = vi.fn();
+    const env = makeEnv({
+      createImageBitmap: vi.fn(async () => ({ width: 10_000, height: 10_000, close })) as never,
+    });
+    const ftyp = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66]).buffer;
+    const r = await processFile(makeWasm(), ftyp, jpegToPng, env);
+    expect(r).toEqual({ ok: false, code: "too_many_pixels" });
+    expect(close).toHaveBeenCalled();
+  });
+
+  it("animated probe sets first_frame_only", async () => {
+    const wasm = makeWasm({ probe: () => ({ format: "gif", width: 1, height: 1, animated: true }) });
+    const r = await processFile(wasm, bytes(1), jpegToPng, makeEnv());
+    expect(r.ok && r.notice).toBe("first_frame_only");
+  });
+
+  it("wasm error code in message becomes that code", async () => {
+    const wasm = makeWasm({
+      convert: () => {
+        throw new Error("too_many_pixels");
+      },
+    });
+    expect(await processFile(wasm, bytes(1), jpegToPng, makeEnv())).toEqual({ ok: false, code: "too_many_pixels" });
+  });
+
+  it("unknown thrown error maps to corrupt and never echoes text", async () => {
+    const wasm = makeWasm({
+      probe: () => {
+        throw new Error(`boom ${MARKER}`);
+      },
+    });
+    const r = await processFile(wasm, bytes(1), jpegToPng, makeEnv());
+    expect(r).toEqual({ ok: false, code: "corrupt" });
+    expect(JSON.stringify(r)).not.toContain(MARKER);
+  });
+});
+
+describe("mapError", () => {
+  it.each([
+    [new Error("too_large"), "too_large"],
+    [new Error("too_many_pixels"), "too_many_pixels"],
+    [new Error("unknown_format"), "unknown_format"],
+    [new Error("unsupported"), "unsupported"],
+    [new Error("corrupt"), "corrupt"],
+    [new Error("encode_failed"), "encode_failed"],
+    [new Error("bad_options"), "bad_options"],
+    [new RangeError("WebAssembly.Memory(): could not allocate memory"), "worker_oom"],
+    [new Error("Out of memory"), "worker_oom"],
+    [new Error("Aborted(OOM)"), "worker_oom"],
+    [new WebAssembly.RuntimeError("unreachable"), "worker_crashed"],
+    [new Error(MARKER), "corrupt"],
+    ["a string", "corrupt"],
+    [undefined, "corrupt"],
+  ])("%s => %s", (e, code) => {
+    expect(mapError(e)).toBe(code);
+  });
+});
