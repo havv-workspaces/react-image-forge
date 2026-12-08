@@ -119,6 +119,7 @@ export class Telemetry {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.queue = [];
     globalThis.removeEventListener?.("pagehide", this.onPageHide);
     (globalThis as { document?: EventTarget }).document?.removeEventListener("visibilitychange", this.onVisibility);
   }

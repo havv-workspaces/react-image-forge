@@ -89,4 +89,35 @@ describe("outputName", () => {
     expect(name("x.png", ".WebP")).toBe("x.WebP");
     expect(name("x.png", "we/bp")).toBe("x.webp");
   });
+
+  it("10,000 identical names are fast and unique", () => {
+    const taken = new Set<string>();
+    const t0 = performance.now();
+    const out = Array.from({ length: 10000 }, () => outputName("photo.jpg", "webp", taken));
+    expect(performance.now() - t0).toBeLessThan(250);
+    expect(new Set(out.map((o) => o.toLowerCase())).size).toBe(10000);
+    expect(out[0]).toBe("photo.webp");
+    expect(out[9999]).toBe("photo (10000).webp");
+  });
+
+  it("mixed-case duplicates stay unique and fast", () => {
+    const taken = new Set<string>();
+    const t0 = performance.now();
+    const out: string[] = [];
+    for (let i = 0; i < 2000; i++) {
+      out.push(outputName("Photo.jpg", "webp", taken), outputName("photo.JPG", "webp", taken));
+    }
+    expect(performance.now() - t0).toBeLessThan(250);
+    expect(new Set(out.map((o) => o.toLowerCase())).size).toBe(4000);
+  });
+
+  it("the counter is only a hint: externally added names are still avoided", () => {
+    const taken = new Set<string>();
+    expect(outputName("a.png", "webp", taken)).toBe("a.webp");
+    expect(outputName("a.png", "webp", taken)).toBe("a (2).webp");
+    taken.add("a (3).webp");
+    expect(outputName("a.png", "webp", taken)).toBe("a (4).webp");
+    const fresh = new Set<string>(["a.webp", "a (2).webp"]);
+    expect(outputName("a.png", "webp", fresh)).toBe("a (3).webp");
+  });
 });

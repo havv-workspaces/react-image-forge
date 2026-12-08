@@ -53,4 +53,17 @@ describe("zipFiles", () => {
       ]),
     ).rejects.toThrow(new Error("zip_too_large"));
   });
+
+  it("3,000 duplicate-named entries are fast and all kept", async () => {
+    const files = Array.from({ length: 3000 }, (_, i) => ({
+      name: i % 2 ? "P.webp" : "p.webp",
+      bytes: new Uint8Array([i & 255]),
+    }));
+    const t0 = performance.now();
+    const blob = await zipFiles(files);
+    expect(performance.now() - t0).toBeLessThan(1500);
+    const names = Object.keys(unzipSync(await bytesOf(blob)));
+    expect(names).toHaveLength(3000);
+    expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(3000);
+  });
 });

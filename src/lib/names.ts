@@ -35,6 +35,26 @@ function cleanBase(raw: string): string {
   return base;
 }
 
+// Per-`taken` hint of the last ` (N)` used for a key, so repeated duplicates are O(1)
+// instead of rescanning from 2. It is only a hint: `taken.has` is always verified.
+const hints = new WeakMap<Set<string>, Map<string, number>>();
+
+/** Returns `base+suffix` or `base (N)+suffix`, unique (case-insensitively) in `taken`, and records it. */
+export function claimUnique(taken: Set<string>, base: string, suffix: string): string {
+  const key = `${base}${suffix}`.toLowerCase();
+  let map = hints.get(taken);
+  if (!map) hints.set(taken, (map = new Map()));
+  let n = map.get(key) ?? 1;
+  let candidate = n === 1 ? `${base}${suffix}` : `${base} (${n})${suffix}`;
+  while (taken.has(candidate.toLowerCase())) {
+    n++;
+    candidate = `${base} (${n})${suffix}`;
+  }
+  map.set(key, n);
+  taken.add(candidate.toLowerCase());
+  return candidate;
+}
+
 export function outputName(inputName: string, extension: string, taken: Set<string>): string {
   const afterDirs = inputName.slice(Math.max(inputName.lastIndexOf("/"), inputName.lastIndexOf("\\")) + 1);
   const full = afterDirs.replace(FORBIDDEN, "").trim();
@@ -44,8 +64,5 @@ export function outputName(inputName: string, extension: string, taken: Set<stri
   const ext = extension.replace(/[^A-Za-z0-9]/g, "");
   const suffix = ext ? `.${ext}` : "";
 
-  let candidate = `${base}${suffix}`;
-  for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${base} (${n})${suffix}`;
-  taken.add(candidate.toLowerCase());
-  return candidate;
+  return claimUnique(taken, base, suffix);
 }

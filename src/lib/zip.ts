@@ -1,4 +1,5 @@
 import { zip } from "fflate";
+import { claimUnique } from "./names";
 
 /** Reject archives larger than this before any allocation (browser Blob/memory limits). */
 export const MAX_ZIP_BYTES = 1.5 * 1024 ** 3;
@@ -9,10 +10,7 @@ function uniqueEntryNames(names: string[]): string[] {
     const dot = name.lastIndexOf(".");
     const base = dot > 0 ? name.slice(0, dot) : name;
     const ext = dot > 0 ? name.slice(dot) : "";
-    let candidate = name;
-    for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${base} (${n})${ext}`;
-    taken.add(candidate.toLowerCase());
-    return candidate;
+    return claimUnique(taken, base, ext);
   });
 }
 

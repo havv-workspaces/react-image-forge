@@ -101,26 +101,58 @@ describe("Telemetry batching", () => {
     t.dispose();
   });
 
-  it("registers a single pagehide listener and dispose removes the listeners", () => {
+  it("registers exactly one pagehide and one visibilitychange listener per instance", () => {
+    const winAdd = vi.spyOn(env.win, "addEventListener");
+    const docAdd = vi.spyOn(env.doc, "addEventListener");
+    vi.stubGlobal("addEventListener", env.win.addEventListener.bind(env.win));
+    const t = new Telemetry({ send: vi.fn((_b: string) => true) });
+    expect(winAdd.mock.calls.filter((c) => c[0] === "pagehide")).toHaveLength(1);
+    expect(docAdd.mock.calls.filter((c) => c[0] === "visibilitychange")).toHaveLength(1);
+    t.dispose();
+  });
+
+  it("one pagehide sends one request per instance and instances share no state", () => {
+    const sendA = vi.fn((_b: string) => true);
+    const sendB = vi.fn((_b: string) => true);
+    const a = new Telemetry({ send: sendA });
+    const b = new Telemetry({ send: sendB });
+    for (let i = 0; i < 7; i++) a.record("jpeg", "png", true);
+    for (let i = 0; i < 3; i++) b.record("gif", "webp", false);
+    env.win.dispatchEvent(new Event("pagehide"));
+    expect(sendA).toHaveBeenCalledTimes(1);
+    expect(sendB).toHaveBeenCalledTimes(1);
+    expect(parse(sendA.mock.calls[0]![0])).toHaveLength(7);
+    expect(parse(sendB.mock.calls[0]![0])).toHaveLength(3);
+    expect(parse(sendA.mock.calls[0]![0]).every((i) => i.src === "jpeg")).toBe(true);
+    a.dispose();
+    b.dispose();
+  });
+
+  it("dispose removes the same handler references and is safe twice", () => {
     const send = vi.fn((_b: string) => true);
+    const winAdd = vi.spyOn(env.win, "addEventListener");
+    const docAdd = vi.spyOn(env.doc, "addEventListener");
+    const winRemove = vi.spyOn(env.win, "removeEventListener");
+    const docRemove = vi.spyOn(env.doc, "removeEventListener");
+    vi.stubGlobal("addEventListener", env.win.addEventListener.bind(env.win));
+    vi.stubGlobal("removeEventListener", env.win.removeEventListener.bind(env.win));
     const t = new Telemetry({ send });
     t.record("jpeg", "png", true);
     t.dispose();
+    expect(() => t.dispose()).not.toThrow();
+    expect(winRemove).toHaveBeenCalledTimes(1);
+    expect(docRemove).toHaveBeenCalledTimes(1);
+    expect(winRemove.mock.calls[0]![0]).toBe("pagehide");
+    expect(winRemove.mock.calls[0]![1]).toBe(winAdd.mock.calls[0]![1]);
+    expect(docRemove.mock.calls[0]![0]).toBe("visibilitychange");
+    expect(docRemove.mock.calls[0]![1]).toBe(docAdd.mock.calls[0]![1]);
     env.win.dispatchEvent(new Event("pagehide"));
     env.doc.visibilityState = "hidden";
     env.doc.dispatchEvent(new Event("visibilitychange"));
     expect(send).not.toHaveBeenCalled();
-  });
-
-  it("only one send per pagehide even after many records", () => {
-    const send = vi.fn((_b: string) => true);
-    const t = new Telemetry({ send });
     t.record("jpeg", "png", true);
-    t.record("jpeg", "png", true);
-    env.win.dispatchEvent(new Event("pagehide"));
-    env.win.dispatchEvent(new Event("pagehide"));
-    expect(send).toHaveBeenCalledTimes(1);
-    t.dispose();
+    t.flush();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("send failure is swallowed", () => {
