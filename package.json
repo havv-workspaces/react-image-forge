@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
-    "forge:fetch": "node scripts/fetch-forge.mjs"
+    "forge:fetch": "node scripts/fetch-forge.mjs",
+    "forge:fetch:wasm": "node scripts/fetch-forge.mjs --wasm-only"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.0",
@@ -25,6 +26,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "playwright-core": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^4.0.0",

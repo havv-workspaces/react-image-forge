@@ -14,6 +14,7 @@ trên thiết bị của bạn bằng lõi Rust biên dịch sang WebAssembly ([
 ```sh
 pnpm install
 pnpm forge:fetch   # sao chép (forge.version = local) hoặc tải artifact wasm/worker đã ghim vào vendor/
+pnpm forge:fetch:wasm   # chỉ sao chép gói wasm (đủ cho dev/build/test; bản build Worker chỉ cần khi triển khai)
 pnpm dev           # http://localhost:5180
 pnpm build
 pnpm test

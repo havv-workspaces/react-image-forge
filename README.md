@@ -14,6 +14,7 @@ Images never leave your device. We never store or log IP addresses. Anonymous fo
 ```sh
 pnpm install
 pnpm forge:fetch   # copies (forge.version = local) or downloads the pinned wasm/worker artifacts into vendor/
+pnpm forge:fetch:wasm   # copies only the wasm package (enough for dev/build/tests; the Worker build is only needed to deploy)
 pnpm dev           # http://localhost:5180
 pnpm build
 pnpm test

@@ -16,20 +16,27 @@ function resetDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
+const wasmOnly = process.argv.includes("--wasm-only");
+
 function fetchLocal() {
   const base = path.resolve(root, "../../../rust/apps/image-forge");
   const wasmSrc = path.join(base, "crates/wasm/pkg");
   const buildSrc = path.join(base, "build");
   const migSrc = path.join(base, "migrations");
-  const missing = [wasmSrc, buildSrc, migSrc].filter((p) => !fs.existsSync(p));
+  const needed = wasmOnly ? [wasmSrc] : [wasmSrc, buildSrc, migSrc];
+  const missing = needed.filter((p) => !fs.existsSync(p));
   if (missing.length > 0) {
     console.error("forge:fetch: Rust artifacts are not built yet. Missing:");
     for (const m of missing) console.error("  - " + m);
     process.exit(3);
   }
   resetDir(path.join(vendor, "wasm"));
-  resetDir(path.join(vendor, "worker"));
   fs.cpSync(wasmSrc, path.join(vendor, "wasm"), { recursive: true });
+  if (wasmOnly) {
+    console.log("forge:fetch: copied local wasm package into vendor/wasm (--wasm-only)");
+    return;
+  }
+  resetDir(path.join(vendor, "worker"));
   fs.cpSync(buildSrc, path.join(vendor, "worker/build"), { recursive: true });
   fs.cpSync(migSrc, path.join(vendor, "worker/migrations"), { recursive: true });
   console.log("forge:fetch: copied local artifacts into vendor/ (wasm, worker)");
@@ -97,6 +104,7 @@ function extractTar(buf, dest) {
 }
 
 async function fetchRelease() {
+  const only = wasmOnly;
   const base = `https://github.com/${REPO}/releases/download/${version}`;
   const sums = (await get(`${base}/SHA256SUMS`)).toString("utf8");
   const expected = new Map();
@@ -108,7 +116,7 @@ async function fetchRelease() {
     ["image-forge-wasm.tgz", path.join(vendor, "wasm")],
     ["image-forge-worker.tgz", path.join(vendor, "worker")],
   ];
-  for (const [name, dest] of assets) {
+  for (const [name, dest] of only ? assets.slice(0, 1) : assets) {
     const want = expected.get(name);
     if (!want) throw new Error(`${name} not listed in SHA256SUMS of ${version}`);
     const tgz = await get(`${base}/${name}`);
