@@ -101,9 +101,9 @@ function describeTarget(wasm: WasmApi, target: string): { mime: string; extensio
   return f ? { mime: f.mime, extension: f.extension } : { mime: "application/octet-stream", extension: t };
 }
 
-function ok(wasm: WasmApi, opts: ConvertOptions, bytes: ArrayBuffer, notice?: ConvertNotice): ConvertResult {
+function ok(wasm: WasmApi, opts: ConvertOptions, bytes: ArrayBuffer, srcFormat: string, notice?: ConvertNotice): ConvertResult {
   const meta = describeTarget(wasm, opts.target);
-  return notice ? { ok: true, bytes, ...meta, notice } : { ok: true, bytes, ...meta };
+  return notice ? { ok: true, bytes, ...meta, srcFormat, notice } : { ok: true, bytes, ...meta, srcFormat };
 }
 
 export async function processFile(
@@ -132,7 +132,7 @@ async function run(wasm: WasmApi, file: ArrayBuffer, opts: ConvertOptions, env: 
       ctx.drawImage(bitmap, 0, 0);
       const d = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
       const out = wasm.convertRgba(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), bitmap.width, bitmap.height, wo);
-      return ok(wasm, opts, exactBuffer(out));
+      return ok(wasm, opts, exactBuffer(out), "avif");
     } finally {
       bitmap.close();
     }
@@ -150,10 +150,10 @@ async function run(wasm: WasmApi, file: ArrayBuffer, opts: ConvertOptions, env: 
     const img = new env.ImageData(new Uint8ClampedArray(p.rgba.buffer as ArrayBuffer, p.rgba.byteOffset, p.rgba.byteLength), p.width, p.height);
     const blob = await env.encodeWebpLossy(img, opts.quality);
     if (blob) {
-      return { ok: true, bytes: await blob.arrayBuffer(), mime: "image/webp", extension: "webp", ...(notice ? { notice } : {}) };
+      return { ok: true, bytes: await blob.arrayBuffer(), mime: "image/webp", extension: "webp", srcFormat: info.format, ...(notice ? { notice } : {}) };
     }
     notice = "webp_lossless_fallback";
   }
 
-  return ok(wasm, opts, exactBuffer(wasm.convert(bytes, wo)), notice);
+  return ok(wasm, opts, exactBuffer(wasm.convert(bytes, wo)), info.format, notice);
 }

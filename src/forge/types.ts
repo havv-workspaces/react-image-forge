@@ -21,7 +21,7 @@ export interface ConvertOptions {
 export type ConvertNotice = "webp_lossless_fallback" | "first_frame_only";
 
 export type ConvertResult =
-  | { ok: true; bytes: ArrayBuffer; mime: string; extension: string; notice?: ConvertNotice }
+  | { ok: true; bytes: ArrayBuffer; mime: string; extension: string; notice?: ConvertNotice; srcFormat?: string }
   | { ok: false; code: ErrorCode };
 
 export type Path = "wasm" | "webp_lossy" | "browser_decode";

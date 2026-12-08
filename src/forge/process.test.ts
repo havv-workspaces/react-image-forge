@@ -57,6 +57,17 @@ describe("processFile", () => {
     }
   });
 
+  it("reports srcFormat from probe on wasm and lossy paths, and avif for browser decode", async () => {
+    const wasmR = await processFile(makeWasm(), bytes(1), jpegToPng, makeEnv());
+    expect(wasmR.ok && wasmR.srcFormat).toBe("png");
+    const lossy = await processFile(makeWasm(), bytes(1), { target: "webp", quality: 80 }, makeEnv());
+    expect(lossy.ok && lossy.srcFormat).toBe("png");
+    const avifHead = new Uint8Array(32);
+    avifHead.set([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66], 0);
+    const av = await processFile(makeWasm(), avifHead.buffer as ArrayBuffer, jpegToPng, makeEnv());
+    expect(av.ok && av.srcFormat).toBe("avif");
+  });
+
   it("webp_lossy path uses prepare + encodeWebpLossy", async () => {
     const env = makeEnv();
     const wasm = makeWasm();
