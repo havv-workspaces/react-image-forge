@@ -1,0 +1,238 @@
+import { expect, test } from "@playwright/test";
+import { unzipSync } from "fflate";
+import {
+  animatedGif, clearAll, countStatus, downloadRow, gotoApp, HOSTILE_SVG, magic, makeImage, MIME, pngFile, randomBytes,
+  readDownload, rows, SAFE_SVG, setQuality, setTarget, trackWorkerMessages, truncate, uploadFiles, uploadHugeFile,
+  waitSettled, workerBytes,
+} from "./fixtures";
+
+const EN_PRIVACY = "Images never leave your device. We never store or log IP addresses.";
+const VI_PRIVACY = "Ảnh không bao giờ rời khỏi thiết bị của bạn. Chúng tôi không lưu và không ghi log địa chỉ IP.";
+
+test("png to jpeg downloads a jpeg", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "jpeg");
+  await uploadFiles(page, pngFile("photo.png", await makeImage(page, MIME.png)));
+  await waitSettled(page, 1);
+  await expect(rows(page).first()).toHaveAttribute("data-status", "done");
+  const dl = await downloadRow(page, 0);
+  expect(dl.name).toBe("photo.jpg");
+  expect([...dl.bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+});
+
+test("corrupt file does not stop the batch", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "webp");
+  const png = await makeImage(page, MIME.png);
+  await uploadFiles(page, [
+    pngFile("a.png", png), pngFile("b.png", png), pngFile("cut.png", truncate(png)), pngFile("c.png", png), pngFile("d.png", png),
+  ]);
+  await waitSettled(page, 5);
+  expect(await countStatus(page, "done")).toBe(4);
+  expect(await countStatus(page, "error")).toBe(1);
+  await expect(rows(page).nth(2)).toContainText(/could not be read/i);
+  await expect(rows(page).nth(2)).toHaveAttribute("data-status", "error");
+});
+
+test("random bytes are refused as an unrecognised format", async ({ page }) => {
+  await gotoApp(page);
+  await uploadFiles(page, pngFile("x.png", randomBytes()));
+  await waitSettled(page, 1);
+  await expect(rows(page).first()).toContainText(/not a recognised image format/i);
+});
+
+test("oversized file is refused before reading", async ({ page }) => {
+  await trackWorkerMessages(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __reads: string[] };
+    w.__reads = [];
+    for (const name of ["arrayBuffer", "stream", "text", "slice"] as const) {
+      const orig = Blob.prototype[name] as (...a: unknown[]) => unknown;
+      (Blob.prototype as unknown as Record<string, unknown>)[name] = function (this: Blob, ...a: unknown[]) {
+        if (this instanceof File) w.__reads.push(this.name);
+        return orig.apply(this, a);
+      };
+    }
+  });
+  await gotoApp(page);
+  await uploadHugeFile(page, "huge.png", 51);
+  await waitSettled(page, 1);
+  await expect(rows(page).first()).toContainText(/50 MB/);
+  // No job reached a worker (no ArrayBuffer of that size, nor any buffer at all), and the file was never read.
+  const sizes = await workerBytes(page);
+  expect(sizes.filter((n) => n >= 50 * 1024 * 1024)).toEqual([]);
+  expect(sizes).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as { __reads: string[] }).__reads)).not.toContain("huge.png");
+});
+
+test("zip contains unique names", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "webp");
+  const png = await makeImage(page, MIME.png);
+  // Same name coming from two different "folders" = two separate uploads.
+  await uploadFiles(page, pngFile("photo.png", png));
+  await uploadFiles(page, pngFile("photo.png", png));
+  await waitSettled(page, 2);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download all (.zip)" }).click()]);
+  const { name, bytes } = await readDownload(dl);
+  expect(name).toBe("image-forge.zip");
+  const entries = Object.keys(unzipSync(new Uint8Array(bytes))).sort();
+  expect(entries).toEqual(["photo (2).webp", "photo.webp"]);
+});
+
+test("no request carries image data", async ({ page, context }) => {
+  const seen: import("@playwright/test").Request[] = [];
+  context.on("request", (r) => {
+    if (!/^(data|blob):/.test(r.url())) seen.push(r);
+  });
+  // Chromium only exposes a beacon body to a request that is intercepted; answer 204 and keep the body.
+  const beaconBodies = new Map<string, string[]>();
+  await context.route("**/api/events", async (route) => {
+    const r = route.request();
+    beaconBodies.set(r.url(), [...(beaconBodies.get(r.url()) ?? []), r.postData() ?? ""]);
+    await route.fulfill({ status: 204 });
+  });
+  await gotoApp(page);
+  const origin = new URL(page.url()).origin;
+  // 20 conversions reach the telemetry threshold (one beacon); pagehide flushes any remainder.
+  const small = await makeImage(page, MIME.png, 16, 16);
+  await uploadFiles(page, [pngFile("secret-name.png", small), ...Array.from({ length: 19 }, (_, i) => pngFile("f" + i + ".png", small))]);
+  await waitSettled(page, 20);
+  await page.goto("about:blank"); // pagehide flushes the telemetry beacon
+  await page.waitForTimeout(500);
+  const reqs = seen.flatMap((r) => {
+    const base = { url: r.url(), method: r.method() };
+    if (r.method() === "GET") return [{ ...base, body: null as string | null, size: 0 }];
+    return (beaconBodies.get(r.url()) ?? [""]).map((b) => ({ ...base, body: b, size: Buffer.byteLength(b) }));
+  });
+  expect(reqs.length).toBeGreaterThan(0);
+  for (const r of reqs) {
+    expect(new URL(r.url).origin, r.url).toBe(origin);
+    expect(r.url).not.toMatch(/secret-name/);
+    if (r.method === "GET") continue;
+    expect(r.method).toBe("POST");
+    expect(new URL(r.url).pathname).toBe("/api/events");
+    expect(r.size).toBeLessThan(8 * 1024);
+    const items = JSON.parse(r.body ?? "null") as Record<string, unknown>[];
+    expect(Array.isArray(items), `${r.method} ${r.url} ${r.body}`).toBe(true);
+    for (const it of items) expect(Object.keys(it).sort()).toEqual(["dst", "ok", "src"]);
+    expect(r.body).not.toMatch(/secret-name/);
+  }
+  expect(reqs.some((r) => r.method === "POST")).toBe(true);
+});
+
+test.describe("375 px layout", () => {
+  for (const [label, locale, colorScheme] of [["Vietnamese", "vi-VN", "light"], ["dark mode", "en-US", "dark"], ["Vietnamese dark", "vi-VN", "dark"]] as const) {
+    test(`${label} renders without horizontal scroll`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, locale, colorScheme, baseURL: "http://localhost:4180" });
+      const page = await ctx.newPage();
+      await gotoApp(page);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale.startsWith("vi") ? "vi" : "en");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      expect(await noScroll()).toBe(true);
+      await uploadFiles(page, [pngFile("a-rather-long-file-name-for-a-narrow-screen.png", await makeImage(page, MIME.png)), pngFile("cut.png", truncate(await makeImage(page, MIME.png)))]);
+      await waitSettled(page, 2);
+      expect(await noScroll()).toBe(true);
+      await ctx.close();
+    });
+  }
+});
+
+test("animated gif shows the first-frame notice", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "png");
+  await uploadFiles(page, { name: "anim.gif", mimeType: MIME.gif, buffer: animatedGif() });
+  await waitSettled(page, 1);
+  await expect(rows(page).first()).toHaveAttribute("data-status", "done");
+  await expect(rows(page).first().locator(".notice")).toContainText("only the first frame");
+  expect(magic.png((await downloadRow(page, 0)).bytes)).toBe(true);
+});
+
+test("svg input converts", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "png");
+  await uploadFiles(page, { name: "logo.svg", mimeType: MIME.svg, buffer: Buffer.from(SAFE_SVG) });
+  await waitSettled(page, 1);
+  await expect(rows(page).first()).toHaveAttribute("data-status", "done");
+  const dl = await downloadRow(page, 0);
+  expect(magic.png(dl.bytes)).toBe(true);
+  expect(dl.name).toBe("logo.png");
+  expect(dl.bytes.readUInt32BE(16)).toBe(1024); // default raster width
+});
+
+test("hostile svg ends in an error row, not a hang", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "png");
+  await uploadFiles(page, { name: "tall.svg", mimeType: MIME.svg, buffer: Buffer.from(HOSTILE_SVG) });
+  await waitSettled(page, 1, 15_000);
+  await expect(rows(page).first()).toHaveAttribute("data-status", "error");
+});
+
+test.skip("watchdog kills a stuck job", () => {
+  // Skipped on purpose: the real wasm cannot be made to hang cheaply and no test hook may be added to
+  // production code. The 60 s watchdog, respawn budget and worker_timeout path are covered by
+  // src/forge/pool.test.ts (fake workers + fake timers).
+});
+
+test("quality slider changes output size", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "jpeg");
+  const png = await makeImage(page, MIME.png, 480, 360);
+  await setQuality(page, 20);
+  await uploadFiles(page, pngFile("q.png", png));
+  await waitSettled(page, 1);
+  const low = await downloadRow(page, 0);
+  await clearAll(page);
+  await setQuality(page, 95);
+  await uploadFiles(page, pngFile("q.png", png));
+  await waitSettled(page, 1);
+  const high = await downloadRow(page, 0);
+  expect(magic.jpeg(low.bytes) && magic.jpeg(high.bytes)).toBe(true);
+  expect(high.bytes.length).toBeGreaterThan(low.bytes.length);
+});
+
+test("avif output works", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "avif");
+  await uploadFiles(page, pngFile("photo.png", await makeImage(page, MIME.png, 160, 120)));
+  await waitSettled(page, 1, 60_000);
+  await expect(rows(page).first()).toHaveAttribute("data-status", "done");
+  const dl = await downloadRow(page, 0);
+  expect(dl.name).toBe("photo.avif");
+  expect(magic.avif(dl.bytes)).toBe(true);
+});
+
+test("webp lossy quality", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "webp");
+  const png = await makeImage(page, MIME.png, 480, 360);
+  await setQuality(page, 50);
+  await uploadFiles(page, pngFile("w.png", png));
+  await waitSettled(page, 1);
+  const lowRow = rows(page).first();
+  const noticeLow = await lowRow.locator(".notice").count();
+  const low = await downloadRow(page, 0);
+  await clearAll(page);
+  await setQuality(page, 100);
+  await uploadFiles(page, pngFile("w.png", png));
+  await waitSettled(page, 1);
+  const high = await downloadRow(page, 0);
+  expect(magic.webp(low.bytes) && magic.webp(high.bytes)).toBe(true);
+  const fallback = noticeLow > 0 || (await rows(page).first().locator(".notice").count()) > 0;
+  if (fallback) {
+    await expect(page.locator(".notice").first()).toContainText(/lossless WebP/i);
+  } else {
+    expect(low.bytes.length).not.toBe(high.bytes.length);
+  }
+});
+
+test("privacy line is visible in EN and VI exactly", async ({ page }) => {
+  await gotoApp(page);
+  await expect(page.locator(".privacy")).toBeVisible();
+  expect((await page.locator(".privacy").innerText()).trim()).toBe(EN_PRIVACY);
+  await page.locator('.seg__btn[lang="vi"]').click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+  await expect(page.locator(".privacy")).toBeVisible();
+  expect((await page.locator(".privacy").innerText()).trim()).toBe(VI_PRIVACY);
+});
