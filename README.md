@@ -3,36 +3,57 @@
 Free in-browser image converter (React + Vite + TypeScript). Conversion runs on your device with the
 Rust core compiled to WebAssembly ([havv-workspaces/image-forge](https://github.com/havv-workspaces/image-forge)).
 
-## Privacy
-
-Images never leave your device. We never store or log IP addresses. Anonymous format counters (e.g. jpeg→webp) are sent in batches; they contain no image data, file names, sizes or personal data, and are skipped if your browser sends Do Not Track.
-
 [Tiếng Việt](README.vi.md)
 
-## Development
+## Privacy
+
+Images never leave your device. We never store or log IP addresses.
+
+Anonymous format counters (for example jpeg to webp, with a success flag) are sent in batches. They contain no image data, file names, sizes or personal data, and are skipped when your browser sends Do Not Track or Global Privacy Control.
+
+## Supported formats
+
+From the core repository's round-trip tested table (11 readable sources, 11 writable targets):
+
+| Format | Read | Write | Notes |
+|---|---|---|---|
+| JPEG, PNG, BMP, TIFF, QOI, PNM | yes | yes | |
+| WebP | yes | yes | Lossy output uses the browser encoder when available, otherwise lossless (a notice is shown) |
+| AVIF | yes (decoded by the browser) | yes | Output limited to 16 megapixels |
+| GIF | yes | yes | First frame of animations only |
+| ICO | yes | yes | Output capped at 256x256 |
+| TGA | yes | yes | |
+| SVG | yes | no | Input only, 2 MiB maximum; complex documents are refused |
+
+Metadata (EXIF, GPS, ICC) is always removed.
+
+## Limits
+
+- File size 50 MB and image size 50 megapixels (checked from the header before decoding).
+- Per-job time limit: 60 s by default, 240 s for AVIF output, at least 120 s for inputs over 20 MiB (max 300 s). A job over its limit is cancelled and its worker replaced.
+- Workers are recycled after any job whose input is 8 MiB or larger, because WebAssembly memory never shrinks.
+- Very large images (tens of megapixels) can exhaust browser memory, especially on phones; the app then suggests Resize or a smaller image.
+
+For performance numbers see the core repository's `docs/benchmarks.md` (native measurements; this README does not repeat them).
+
+## Run locally (Windows, no Docker)
+
+Needs Node 22 and a global `pnpm` (v12). The Rust repo is expected next to this one (`../../../rust/apps/image-forge`) when `forge.version` is `local`.
 
 ```sh
-pnpm install
-pnpm forge:fetch   # copies (forge.version = local) or downloads the pinned wasm/worker artifacts into vendor/
-pnpm forge:fetch:wasm   # copies only the wasm package (enough for dev/build/tests; the Worker build is only needed to deploy)
-pnpm dev           # http://localhost:5180
+pnpm install --ignore-workspace
+pnpm forge:fetch:wasm   # wasm package only: enough for dev, build and unit tests
+pnpm forge:fetch        # also the Worker build (needed for wrangler / deploy)
+pnpm dev                # http://localhost:5180
 pnpm build
 pnpm test
 ```
 
-Reserved ports: 5180 (dev), 4180 (preview), 8787 and 8788 (wrangler).
+Reserved ports: 5180 (dev), 4180 (preview), 8787 and 8788 (wrangler). End-to-end tests: `pnpm e2e` (see `docs/deploy.md` for running them against the local Worker, which also checks the security headers).
 
-## Limits
+## Deploy
 
-- Per-job time limit: 60 s by default, 240 s for AVIF output, at least 120 s for inputs over 20 MiB (max 300 s). A job over its limit is cancelled and its worker replaced.
-- Workers are recycled after any job whose input is 8 MiB or larger, because WebAssembly memory never shrinks.
-- Memory caveat: very large images (tens of megapixels) can exhaust browser memory, especially on phones; the app then suggests Resize or a smaller image.
-
-## Limits
-
-- Per-job time limit: 60 s by default, 240 s for AVIF output, at least 120 s for inputs over 20 MiB (max 300 s). A job over its limit is cancelled and its worker replaced.
-- Workers are recycled after any job whose input is 8 MiB or larger, because WebAssembly memory never shrinks.
-- Memory caveat: very large images (tens of megapixels) can exhaust browser memory, especially on phones; the app then suggests Resize or a smaller image.
+Manual and owner-only: nothing deploys automatically. The release artifacts of the Rust repo are pinned by SHA-256 in `forge.sha256` (`pnpm forge:fetch --pin`), and the **Deploy** workflow runs only by hand on `main`. Steps, Cloudflare token and D1 setup: `docs/deploy.md`. Safari manual checks: `docs/safari-checklist.md`.
 
 ## License
 
