@@ -21,7 +21,7 @@ const wasmOnly = process.argv.includes("--wasm-only");
 function fetchLocal() {
   const base = path.resolve(root, "../../../rust/apps/image-forge");
   const wasmSrc = path.join(base, "crates/wasm/pkg");
-  const buildSrc = path.join(base, "build");
+  const buildSrc = path.join(base, "crates/worker/build");
   const migSrc = path.join(base, "migrations");
   const needed = wasmOnly ? [wasmSrc] : [wasmSrc, buildSrc, migSrc];
   const missing = needed.filter((p) => !fs.existsSync(p));
@@ -105,7 +105,8 @@ function extractTar(buf, dest) {
 
 async function fetchRelease() {
   const only = wasmOnly;
-  const base = `https://github.com/${REPO}/releases/download/${version}`;
+  const tag = /^v/.test(version) ? version : `v${version}`;
+  const base = `https://github.com/${REPO}/releases/download/${tag}`;
   const sums = (await get(`${base}/SHA256SUMS`)).toString("utf8");
   const expected = new Map();
   for (const line of sums.split(/\r?\n/)) {
@@ -113,12 +114,12 @@ async function fetchRelease() {
     if (m) expected.set(m[2], m[1].toLowerCase());
   }
   const assets = [
-    ["image-forge-wasm.tgz", path.join(vendor, "wasm")],
-    ["image-forge-worker.tgz", path.join(vendor, "worker")],
+    [`image-forge-wasm-${tag}.tgz`, path.join(vendor, "wasm")],
+    [`image-forge-worker-${tag}.tgz`, path.join(vendor, "worker")],
   ];
   for (const [name, dest] of only ? assets.slice(0, 1) : assets) {
     const want = expected.get(name);
-    if (!want) throw new Error(`${name} not listed in SHA256SUMS of ${version}`);
+    if (!want) throw new Error(`${name} not listed in SHA256SUMS of ${tag}`);
     const tgz = await get(`${base}/${name}`);
     const got = crypto.createHash("sha256").update(tgz).digest("hex");
     if (got !== want) throw new Error(`SHA-256 mismatch for ${name}`);
