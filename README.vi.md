@@ -3,7 +3,9 @@
 Công cụ chuyển đổi ảnh miễn phí chạy ngay trong trình duyệt (React + Vite + TypeScript). Việc chuyển đổi diễn ra
 trên thiết bị của bạn bằng lõi Rust biên dịch sang WebAssembly ([havv-workspaces/image-forge](https://github.com/havv-workspaces/image-forge)).
 
-Ảnh không bao giờ rời khỏi thiết bị của bạn. Chúng tôi không lưu và không ghi log địa chỉ IP.
+## Quyền riêng tư
+
+Ảnh không bao giờ rời khỏi thiết bị của bạn. Chúng tôi không lưu và không ghi log địa chỉ IP. Bộ đếm định dạng ẩn danh (ví dụ jpeg→webp) được gửi theo lô; chúng không chứa dữ liệu ảnh, tên tệp, kích thước hay dữ liệu cá nhân, và sẽ bị bỏ qua nếu trình duyệt của bạn gửi tín hiệu Do Not Track.
 
 [English](README.md)
 

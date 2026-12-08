@@ -3,7 +3,9 @@
 Free in-browser image converter (React + Vite + TypeScript). Conversion runs on your device with the
 Rust core compiled to WebAssembly ([havv-workspaces/image-forge](https://github.com/havv-workspaces/image-forge)).
 
-Images never leave your device. We never store or log IP addresses.
+## Privacy
+
+Images never leave your device. We never store or log IP addresses. Anonymous format counters (e.g. jpeg→webp) are sent in batches; they contain no image data, file names, sizes or personal data, and are skipped if your browser sends Do Not Track.
 
 [Tiếng Việt](README.vi.md)
 
