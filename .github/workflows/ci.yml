@@ -40,8 +40,17 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
-      - run: pnpm exec playwright test
+      - run: pnpm exec wrangler d1 migrations apply image-forge --local
+      # Run e2e against the real Worker + static assets so public/_headers (CSP) is enforced.
+      - name: e2e against wrangler dev
+        run: |
+          set -euo pipefail
+          pnpm exec wrangler dev --local --port 8788 > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8788/ > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8788/ > /dev/null || { cat wrangler.log; exit 1; }
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:8788 pnpm exec playwright test
         env:
           CI: "true"
-      - name: Local D1 migrations apply
-        run: pnpm exec wrangler d1 migrations apply image-forge --local

@@ -30,6 +30,14 @@ jobs:
         with:
           node-version: "22"
       - run: npm install --global pnpm@12.25.1
+      - name: Guard placeholders
+        run: |
+          set -euo pipefail
+          if grep -q '00000000-0000-0000-0000-000000000000' wrangler.toml; then
+            echo "wrangler.toml still has the placeholder database_id; see docs/deploy.md." >&2
+            exit 1
+          fi
+          test "$(tr -d '[:space:]' < forge.version)" != "local"
       - run: pnpm install --frozen-lockfile --ignore-workspace
       - run: pnpm forge:fetch
       - run: pnpm build

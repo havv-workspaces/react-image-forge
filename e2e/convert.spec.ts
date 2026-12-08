@@ -124,7 +124,7 @@ test("no request carries image data", async ({ page, context }) => {
 test.describe("375 px layout", () => {
   for (const [label, locale, colorScheme] of [["Vietnamese", "vi-VN", "light"], ["dark mode", "en-US", "dark"], ["Vietnamese dark", "vi-VN", "dark"]] as const) {
     test(`${label} renders without horizontal scroll`, async ({ browser }) => {
-      const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, locale, colorScheme, baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4180" });
+      const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, locale, colorScheme, baseURL: process.env.PLAYWRIGHT_BASE_URL?.trim() || "http://localhost:4180" });
       const page = await ctx.newPage();
       await gotoApp(page);
       await expect(page.locator("html")).toHaveAttribute("lang", locale.startsWith("vi") ? "vi" : "en");
@@ -235,4 +235,22 @@ test("privacy line is visible in EN and VI exactly", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page.locator(".privacy")).toBeVisible();
   expect((await page.locator(".privacy").innerText()).trim()).toBe(VI_PRIVACY);
+});
+
+// `vite preview` does not apply public/_headers; this runs only against the Worker (PLAYWRIGHT_BASE_URL).
+test("security headers present", async ({ request }) => {
+  test.skip(!process.env.PLAYWRIGHT_BASE_URL?.trim(), "needs wrangler dev / a deployed Worker");
+  const res = await request.get("/");
+  expect(res.status()).toBe(200);
+  const h = res.headers();
+  const csp = h["content-security-policy"] ?? "";
+  for (const part of ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self' blob:", "connect-src 'self'", "object-src 'none'", "frame-ancestors 'none'"]) {
+    expect(csp).toContain(part);
+  }
+  expect(h["x-content-type-options"]).toBe("nosniff");
+  expect(h["referrer-policy"]).toBe("no-referrer");
+  expect(h["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+  expect(h["strict-transport-security"]).toBe("max-age=31536000");
+  // Only POST /api/events exists; no SPA fallback for other API paths.
+  expect((await request.get("/api/foo")).status()).toBe(404);
 });

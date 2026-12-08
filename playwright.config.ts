@@ -7,7 +7,7 @@ const PORT = 4180;
 const ci = !!process.env.CI;
 // PLAYWRIGHT_BASE_URL points the suite at an already running server (e.g. `wrangler dev --local --port 8788`);
 // the vite preview server is then not started.
-const externalBase = process.env.PLAYWRIGHT_BASE_URL;
+const externalBase = process.env.PLAYWRIGHT_BASE_URL?.trim() || undefined;
 
 export default defineConfig({
   testDir: "e2e",
