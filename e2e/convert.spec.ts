@@ -264,3 +264,20 @@ test("security headers present", async ({ request }) => {
   // Only POST /api/events exists; no SPA fallback for other API paths.
   expect((await request.get("/api/foo")).status()).toBe(404);
 });
+
+// Temporary diagnostic: prints how long each target format takes in every browser (no assertions on time).
+test("diag: conversion time per target", async ({ page }) => {
+  test.setTimeout(300_000);
+  await gotoApp(page);
+  const png = await makeImage(page, MIME.png, 160, 120);
+  const out: string[] = [];
+  for (const target of ["jpeg", "png", "bmp", "gif", "tiff", "webp", "avif"]) {
+    await setTarget(page, target);
+    if ((await rows(page).count()) > 0) await clearAll(page);
+    const t0 = Date.now();
+    await uploadFiles(page, pngFile("t.png", png));
+    await waitSettled(page, 1, 200_000);
+    out.push(`${target}=${Date.now() - t0}ms/${await rows(page).first().getAttribute("data-status")}`);
+  }
+  console.log(`TIMING [${test.info().project.name}] ${out.join(" ")}`);
+});
