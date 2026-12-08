@@ -15,7 +15,7 @@ export default defineConfig({
   fullyParallel: true,
   retries: ci ? 2 : 0,
   workers: ci ? 2 : undefined,
-  reporter: ci ? [["github"], ["html", { open: "never" }]] : [["list"]],
+  reporter: ci ? [["github"], ["list"], ["html", { open: "never" }]] : [["list"]],
   timeout: 60_000,
   expect: { timeout: 20_000 },
   outputDir: "test-results/playwright",
