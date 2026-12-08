@@ -18,9 +18,8 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "image-forge"
-# PLACEHOLDER, not a real id: only valid for `--local`. The owner runs
-# `wrangler d1 create image-forge` and replaces this value (see docs/deploy.md).
-database_id = "00000000-0000-0000-0000-000000000000"
+# D1 database created in the Cloudflare dashboard (the id is an identifier, not a secret).
+database_id = "c3b68d4e-ec18-44a1-9fd9-2864eb5466bb"
 migrations_dir = "vendor/worker/migrations"
 
 [triggers]
