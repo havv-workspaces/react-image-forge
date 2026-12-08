@@ -36,7 +36,7 @@ jobs:
           fi
           test -s forge.sha256 || { echo "forge.sha256 is missing; run 'pnpm forge:fetch --pin' and commit it." >&2; exit 1; }
           echo "Using image-forge release $v"
-      - run: pnpm install --frozen-lockfile --ignore-workspace
+      - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build esbuild,workerd
       - run: pnpm forge:fetch
       - run: pnpm test
       - run: pnpm build
