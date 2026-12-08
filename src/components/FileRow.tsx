@@ -1,0 +1,110 @@
+import { AlertCircle, ArrowRight, CheckCircle2, Download, FileImage, Info, X } from "lucide-react";
+import { memo } from "react";
+import { fmtBytes, pctChange } from "../format";
+import { formatLabel, WRITABLE_FORMATS } from "../formats";
+import { errorMessage, noticeMessage, type Translate } from "../i18n";
+import type { Row } from "../state";
+
+interface Props {
+  row: Row;
+  t: Translate;
+  onTarget: (id: string, target: string) => void;
+  onRemove: (id: string) => void;
+  onDownload: (id: string) => void;
+}
+
+function Status({ row, t }: { row: Row; t: Translate }) {
+  const r = row.result;
+  if (row.status === "working") {
+    return (
+      <div className="status status--working">
+        <span className="bar" aria-hidden="true" />
+        <span>{t("row.working")}</span>
+      </div>
+    );
+  }
+  if (row.status === "queued") return <div className="status status--queued">{t("row.queued")}</div>;
+  if (r?.ok) {
+    const pct = pctChange(row.file.size, r.bytes.byteLength);
+    return (
+      <div className="status status--done">
+        <CheckCircle2 size={18} aria-hidden="true" />
+        <span>
+          {t("row.done")} <span className="mono">{fmtBytes(r.bytes.byteLength)}</span>{" "}
+          <span className="mono pct" data-dir={pct < 0 ? "down" : pct > 0 ? "up" : "same"}>
+            {pct === 0 ? t("row.same") : `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`}
+          </span>
+        </span>
+      </div>
+    );
+  }
+  if (r && !r.ok) {
+    return (
+      <div className="status status--error">
+        <AlertCircle size={18} aria-hidden="true" />
+        <span>{errorMessage(t, r.code, { target: row.target, src: row.src })}</span>
+      </div>
+    );
+  }
+  return null;
+}
+
+function FileRowImpl({ row, t, onTarget, onRemove, onDownload }: Props) {
+  const r = row.result;
+  const done = row.status === "done" && r?.ok;
+  const locked = row.status === "working" || (r?.ok === false && r.code === "too_large");
+  const notice = r?.ok && r.notice ? noticeMessage(t, r.notice) : null;
+  return (
+    <li className="row card" data-status={row.status} aria-busy={row.status === "working"}>
+      <div className="row__file">
+        <FileImage size={22} className="row__icon" aria-hidden="true" />
+        <div className="row__text">
+          <span className="row__name">{row.file.name}</span>
+          <span className="row__meta mono">
+            {row.src ? formatLabel(row.src) : "?"} · {fmtBytes(row.file.size)}
+          </span>
+        </div>
+      </div>
+
+      <div className="row__convert">
+        <ArrowRight size={16} className="row__arrow" aria-hidden="true" />
+        <select
+          className="control control--sm"
+          aria-label={t("row.target", { name: row.file.name })}
+          value={row.target}
+          disabled={locked}
+          onChange={(e) => onTarget(row.id, e.target.value)}
+        >
+          {WRITABLE_FORMATS.map((f) => (
+            <option key={f} value={f}>
+              {formatLabel(f)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="row__state">
+        <Status row={row} t={t} />
+        {notice && (
+          <p className="notice">
+            <Info size={16} aria-hidden="true" />
+            <span>{notice}</span>
+          </p>
+        )}
+      </div>
+
+      <div className="row__actions">
+        {done && row.outName && (
+          <button type="button" className="icon-btn icon-btn--accent" aria-label={t("row.download", { name: row.outName })} title={t("row.download", { name: row.outName })} onClick={() => onDownload(row.id)}>
+            <Download size={20} aria-hidden="true" />
+          </button>
+        )}
+        <button type="button" className="icon-btn" data-remove={row.id} aria-label={t("row.remove", { name: row.file.name })} title={t("row.remove", { name: row.file.name })} onClick={() => onRemove(row.id)}>
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
+    </li>
+  );
+}
+
+export const FileRow = memo(FileRowImpl);

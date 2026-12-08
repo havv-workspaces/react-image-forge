@@ -6,5 +6,7 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5180, strictPort: true },
   preview: { port: 4180, strictPort: true },
+  // CSP has no data: for fonts/workers: never inline assets (fonts, wasm).
+  build: { assetsInlineLimit: 0 },
   worker: { format: "es" },
 });
