@@ -34,6 +34,7 @@ jobs:
             echo "forge.version is 'local': CI needs a Release tag of havv-workspaces/image-forge (e.g. v0.1.0)." >&2
             exit 1
           fi
+          test -s forge.sha256 || { echo "forge.sha256 is missing; run 'pnpm forge:fetch --pin' and commit it." >&2; exit 1; }
           echo "Using image-forge release $v"
       - run: pnpm install --frozen-lockfile --ignore-workspace
       - run: pnpm forge:fetch
@@ -54,3 +55,6 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:8788 pnpm exec playwright test
         env:
           CI: "true"
+      - name: Worker log (on failure)
+        if: failure()
+        run: cat wrangler.log || true

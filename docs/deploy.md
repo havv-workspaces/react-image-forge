@@ -21,7 +21,9 @@ pnpm build
 pnpm exec wrangler d1 migrations apply image-forge --local
 pnpm exec wrangler dev --local --port 8788
 # in another shell
-set "PLAYWRIGHT_BASE_URL=http://127.0.0.1:8788" && pnpm exec playwright test
+# cmd.exe:    set "PLAYWRIGHT_BASE_URL=http://127.0.0.1:8788" && pnpm exec playwright test
+# PowerShell: $env:PLAYWRIGHT_BASE_URL='http://127.0.0.1:8788'; pnpm exec playwright test
+# bash:       PLAYWRIGHT_BASE_URL=http://127.0.0.1:8788 pnpm exec playwright test
 pnpm exec wrangler d1 execute image-forge --local --command "SELECT * FROM daily_stats"
 ```
 
@@ -33,7 +35,7 @@ Ports: 4180 (preview), 8788 (wrangler). Never 5173.
 2. `pnpm exec wrangler d1 create image-forge`; copy the printed `database_id` into `wrangler.toml` (the committed value is a local-only placeholder).
 3. Cloudflare dashboard > My Profile > API Tokens > Create Token (custom): permissions `Account / Workers Scripts / Edit` and `Account / D1 / Edit`, scoped to your account only. No zone permissions are needed until you add a custom domain.
 4. GitHub repo > Settings > Secrets and variables > Actions: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Create an environment `production` limited to the `main` branch.
-5. Set `forge.version` to the release tag of `havv-workspaces/image-forge` (not `local`; CI fails fast on `local` because a runner cannot see this machine's Rust build, so CI stays red until the first Release of the Rust repo exists and its tag is committed here), merge `dev` into `main`, then run the **Deploy** workflow by hand.
+5. Pin the release: set `forge.version` to the release tag of `havv-workspaces/image-forge`, run `pnpm forge:fetch --pin`, compare the hashes in `forge.sha256` with the Release page (and `gh attestation`/your own build if available), then commit it. `forge:fetch` trusts only this committed file, not the Release's own `SHA256SUMS`, so replacing release assets later cannot ship code to production. (Not `local`; CI fails fast on `local` because a runner cannot see this machine's Rust build, so CI stays red until the first Release of the Rust repo exists and its tag is committed here), merge `dev` into `main`, then run the **Deploy** workflow by hand.
 
 The deploy workflow runs the CI job, applies D1 migrations with `--remote`, then `wrangler deploy`.
 
@@ -44,3 +46,7 @@ wrangler d1 execute image-forge --remote --command "SELECT day, src, dst, ok, fa
 ```
 
 Rows older than 7 days are removed by the daily cron (`17 3 * * *`). Only counters are stored: no IP, user agent, file name or size.
+
+## Abuse protection (owner, in the Cloudflare dashboard)
+
+`POST /api/events` is unauthenticated by design (no IP/User-Agent is read or stored). A script could burn the free 100,000 Worker requests per day and add junk counters. After the first deploy add a rate-limiting rule for `URI Path starts with /api/` (Security > WAF > Rate limiting rules; free plan allows one rule). Counters are advisory only; losing beacons never affects conversion.

@@ -1,10 +1,10 @@
 // Populate vendor/wasm and vendor/worker from forge.version ("local" or a release tag).
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import https from "node:https";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { parsePins, verifyPinned } from "./pins.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const version = fs.readFileSync(path.join(root, "forge.version"), "utf8").trim();
@@ -104,28 +104,39 @@ function extractTar(buf, dest) {
 }
 
 async function fetchRelease() {
-  const only = wasmOnly;
   const tag = /^v/.test(version) ? version : `v${version}`;
   const base = `https://github.com/${REPO}/releases/download/${tag}`;
-  const sums = (await get(`${base}/SHA256SUMS`)).toString("utf8");
-  const expected = new Map();
-  for (const line of sums.split(/\r?\n/)) {
-    const m = /^([0-9a-fA-F]{64})\s+\*?(.+)$/.exec(line.trim());
-    if (m) expected.set(m[2], m[1].toLowerCase());
-  }
   const assets = [
     [`image-forge-wasm-${tag}.tgz`, path.join(vendor, "wasm")],
     [`image-forge-worker-${tag}.tgz`, path.join(vendor, "worker")],
   ];
-  for (const [name, dest] of only ? assets.slice(0, 1) : assets) {
-    const want = expected.get(name);
-    if (!want) throw new Error(`${name} not listed in SHA256SUMS of ${tag}`);
+  const selected = wasmOnly ? assets.slice(0, 1) : assets;
+  const pinFile = path.join(root, "forge.sha256");
+
+  if (process.argv.includes("--pin")) {
+    // Owner step: review the printed hashes against the release, then commit forge.sha256.
+    const sums = (await get(`${base}/SHA256SUMS`)).toString("utf8");
+    const lines = sums.split(/?
+/).filter((l) => assets.some(([n]) => l.trim().endsWith(n)));
+    if (lines.length !== assets.length) throw new Error("SHA256SUMS does not list both assets");
+    const text = `# pinned for ${tag}; regenerate with: pnpm forge:fetch --pin
+${lines.join("
+")}
+`;
+    parsePins(text);
+    fs.writeFileSync(pinFile, text);
+    console.log(`forge:fetch: wrote forge.sha256 for ${tag}; review it, then commit`);
+    return;
+  }
+
+  if (!fs.existsSync(pinFile)) throw new Error("forge.sha256 is missing; run `pnpm forge:fetch --pin` and commit it");
+  const pins = parsePins(fs.readFileSync(pinFile, "utf8"));
+  for (const [name, dest] of selected) {
     const tgz = await get(`${base}/${name}`);
-    const got = crypto.createHash("sha256").update(tgz).digest("hex");
-    if (got !== want) throw new Error(`SHA-256 mismatch for ${name}`);
+    verifyPinned(name, tgz, pins);
     resetDir(dest);
     extractTar(zlib.gunzipSync(tgz), dest);
-    console.log(`forge:fetch: ${name} verified and extracted to ${path.relative(root, dest)}`);
+    console.log(`forge:fetch: ${name} verified against forge.sha256 and extracted to ${path.relative(root, dest)}`);
   }
 }
 

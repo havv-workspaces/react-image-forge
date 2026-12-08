@@ -38,6 +38,7 @@ jobs:
             exit 1
           fi
           test "$(tr -d '[:space:]' < forge.version)" != "local"
+          test -s forge.sha256
       - run: pnpm install --frozen-lockfile --ignore-workspace
       - run: pnpm forge:fetch
       - run: pnpm build
