@@ -158,8 +158,17 @@ export async function setQuality(page: Page, q: number): Promise<void> {
 }
 
 export async function downloadRow(page: Page, index: number): Promise<{ name: string; bytes: Buffer }> {
-  const [dl] = await Promise.all([page.waitForEvent("download"), rows(page).nth(index).getByRole("button", { name: /^Download / }).click()]);
-  return readDownload(dl);
+  const row = rows(page).nth(index);
+  try {
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 20_000 }), row.getByRole("button", { name: /^Download / }).click()]);
+    return await readDownload(dl);
+  } catch (e) {
+    // Make CI failures self-explanatory: no screenshot or trace is needed to see what the row looked like.
+    const info = await row
+      .evaluate((el) => ({ status: el.getAttribute("data-status"), text: (el.textContent ?? "").trim().slice(0, 200), buttons: [...el.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")) }))
+      .catch(() => null);
+    throw new Error(`download did not start (${String(e).split(/\r?\n/)[0]}); row=${JSON.stringify(info)}`);
+  }
 }
 
 export async function readDownload(dl: Download): Promise<{ name: string; bytes: Buffer }> {

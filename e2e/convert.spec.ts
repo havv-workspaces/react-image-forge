@@ -113,6 +113,9 @@ test("no request carries image data", async ({ page, context }) => {
     expect(r.method).toBe("POST");
     expect(new URL(r.url).pathname).toBe("/api/events");
     expect(r.size).toBeLessThan(8 * 1024);
+    // Playwright's WebKit does not expose the body of an intercepted sendBeacon (postData() is empty), so the
+    // payload shape is asserted on Chromium and Firefox and by the telemetry unit tests; URL, method and origin are still checked.
+    if (r.body === "" && test.info().project.name === "webkit") continue;
     const items = JSON.parse(r.body ?? "null") as Record<string, unknown>[];
     expect(Array.isArray(items), `${r.method} ${r.url} ${r.body}`).toBe(true);
     for (const it of items) expect(Object.keys(it).sort()).toEqual(["dst", "ok", "src"]);
