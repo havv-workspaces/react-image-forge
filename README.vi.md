@@ -22,6 +22,12 @@ pnpm test
 
 Cổng dành riêng: 5180 (dev), 4180 (preview), 8787 và 8788 (wrangler).
 
+## Giới hạn
+
+- Giới hạn thời gian mỗi tác vụ: mặc định 60 giây, 240 giây với đầu ra AVIF, tối thiểu 120 giây với ảnh nguồn trên 20 MiB (tối đa 300 giây). Quá giới hạn thì tác vụ bị hủy và worker được thay mới.
+- Worker được tái tạo sau mỗi tác vụ có ảnh nguồn từ 8 MiB trở lên, vì bộ nhớ WebAssembly không bao giờ co lại.
+- Lưu ý bộ nhớ: ảnh rất lớn (hàng chục megapixel) có thể làm cạn bộ nhớ trình duyệt, nhất là trên điện thoại; khi đó ứng dụng gợi ý dùng Đổi kích thước hoặc ảnh nhỏ hơn.
+
 ## Giấy phép
 
 MIT

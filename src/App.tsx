@@ -3,6 +3,7 @@ import { DropZone } from "./components/DropZone";
 import { FileList } from "./components/FileList";
 import { Header } from "./components/Header";
 import { OptionsBar } from "./components/OptionsBar";
+import { timeoutFor } from "./forge/timeouts";
 import { errorMessage, detectLang, makeT, saveLang, type Lang } from "./i18n";
 import { saveBlob, revokeAll } from "./lib/download";
 import { Telemetry } from "./lib/telemetry";
@@ -54,7 +55,7 @@ export default function App() {
     setLive(
       result.ok
         ? tr("live.done", { name: outName ?? row.file.name, target: row.target.toUpperCase() })
-        : tr("live.error", { name: row.file.name, message: errorMessage(tr, result.code, { target: row.target, src: row.src }) }),
+        : tr("live.error", { name: row.file.name, message: errorMessage(tr, result.code, { target: row.target, src: row.src, timeoutMs: timeoutFor({ target: row.target, quality: 0 }, row.file.size) }) }),
     );
   }, []);
 

@@ -163,12 +163,25 @@ describe("mapError", () => {
     [new RangeError("WebAssembly.Memory(): could not allocate memory"), "worker_oom"],
     [new Error("Out of memory"), "worker_oom"],
     [new Error("Aborted(OOM)"), "worker_oom"],
-    [new WebAssembly.RuntimeError("unreachable"), "worker_crashed"],
+    [new WebAssembly.RuntimeError("unreachable"), "worker_oom"],
+    [new WebAssembly.RuntimeError("divide by zero"), "worker_crashed"],
     [new Error(MARKER), "corrupt"],
     ["a string", "corrupt"],
     [undefined, "corrupt"],
   ])("%s => %s", (e, code) => {
     expect(mapError(e)).toBe(code);
+  });
+});
+
+describe("mapError by input size", () => {
+  const MiB = 1024 * 1024;
+  it("small input: unreachable/RangeError => worker_crashed", () => {
+    expect(mapError(new WebAssembly.RuntimeError("unreachable"), 1 * MiB)).toBe("worker_crashed");
+    expect(mapError(new RangeError("Invalid array length"), 1 * MiB)).toBe("worker_crashed");
+  });
+  it("big input: => worker_oom", () => {
+    expect(mapError(new WebAssembly.RuntimeError("unreachable"), 8 * MiB)).toBe("worker_oom");
+    expect(mapError(new RangeError("x"), 9 * MiB)).toBe("worker_oom");
   });
 });
 

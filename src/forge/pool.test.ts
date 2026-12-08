@@ -345,3 +345,123 @@ describe("ForgePool failure limits", () => {
     pool.terminate();
   });
 });
+
+describe("ForgePool per-job timeout", () => {
+  it("a job with a larger timeoutMs survives 60s; a normal job does not", async () => {
+    const pool = new ForgePool(2, make);
+    const slow = pool.convert(buf(), OPTS, { timeoutMs: 240_000 });
+    const norm = pool.convert(buf(), OPTS);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await norm).toEqual({ ok: false, code: "worker_timeout" });
+    expect(FakeWorker.all[0].terminated).toBe(false);
+    FakeWorker.all[0].reply(FakeWorker.all[0].received[0].id, OK(1));
+    expect((await slow).ok).toBe(true);
+    pool.terminate();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("per-job timeout fires at its own limit", async () => {
+    const pool = new ForgePool(1, make);
+    const a = pool.convert(buf(), OPTS, { timeoutMs: 5000 });
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(FakeWorker.all[0].terminated).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await a).toEqual({ ok: false, code: "worker_timeout" });
+    pool.terminate();
+  });
+
+  it("a per-job timeout on a never-replied slot still counts as a failure", async () => {
+    const pool = new ForgePool(1, make);
+    const a = pool.convert(buf(), OPTS, { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await a;
+    expect(pool.health().replaced).toBe(1);
+    // slot with prior success: not counted
+    for (let i = 0; i < 4; i++) {
+      const w = FakeWorker.all[FakeWorker.all.length - 1];
+      const p = pool.convert(buf(), OPTS, { timeoutMs: 1000 });
+      w.reply(w.received[0].id, OK(1));
+      await p;
+      const p2 = pool.convert(buf(), OPTS, { timeoutMs: 1000 });
+      await vi.advanceTimersByTimeAsync(1000);
+      await p2;
+    }
+    expect(pool.health().dead).toBe(0);
+    pool.terminate();
+  });
+});
+
+describe("ForgePool recycling", () => {
+  const BIG = 9 * 1024 * 1024;
+  it("recycles the worker after a big job, not after a small one", async () => {
+    const pool = new ForgePool(1, make);
+    const small = pool.convert(new ArrayBuffer(1024 * 1024), OPTS);
+    FakeWorker.all[0].reply(FakeWorker.all[0].received[0].id, OK(1));
+    await small;
+    expect(FakeWorker.all).toHaveLength(1);
+    const big = pool.convert(new ArrayBuffer(BIG), OPTS);
+    FakeWorker.all[0].reply(FakeWorker.all[0].received[1].id, OK(2));
+    expect((await big).ok).toBe(true);
+    expect(FakeWorker.all[0].terminated).toBe(true);
+    expect(FakeWorker.all).toHaveLength(2);
+    expect(pool.health().replaced).toBe(1);
+    pool.terminate();
+  });
+
+  it("recycles after an error result too, and the next job runs on the fresh worker", async () => {
+    const pool = new ForgePool(1, make);
+    const a = pool.convert(new ArrayBuffer(BIG), OPTS);
+    const b = pool.convert(buf(), OPTS);
+    FakeWorker.all[0].reply(FakeWorker.all[0].received[0].id, { ok: false, code: "corrupt" });
+    expect(await a).toEqual({ ok: false, code: "corrupt" });
+    expect(FakeWorker.all[0].received).toHaveLength(1);
+    expect(FakeWorker.all).toHaveLength(2);
+    const w = FakeWorker.all[1];
+    expect(w.received).toHaveLength(1);
+    w.reply(w.received[0].id, OK(3));
+    expect((await b).ok).toBe(true);
+    pool.terminate();
+  });
+
+  it("recycle does not count as a failure (3 recycles never kill the slot)", async () => {
+    const pool = new ForgePool(1, make);
+    for (let i = 0; i < 5; i++) {
+      const w = FakeWorker.all[FakeWorker.all.length - 1];
+      const p = pool.convert(new ArrayBuffer(BIG), OPTS);
+      w.reply(w.received[0].id, OK(i));
+      await p;
+    }
+    expect(pool.health().dead).toBe(0);
+    expect(pool.health().replaced).toBe(5);
+    pool.terminate();
+  });
+
+  it("late messages from the recycled worker are ignored", async () => {
+    const pool = new ForgePool(1, make);
+    const a = pool.convert(new ArrayBuffer(BIG), OPTS);
+    const old = FakeWorker.all[0];
+    const id = old.received[0].id;
+    old.reply(id, OK(1));
+    await a;
+    const b = pool.convert(buf(), OPTS);
+    old.reply(id + 1, OK(9));
+    old.emit("error", new Event("error"));
+    expect(pool.pending()).toBe(1);
+    const w = FakeWorker.all[1];
+    w.reply(w.received[0].id, OK(2));
+    expect((await b).ok).toBe(true);
+    pool.terminate();
+  });
+
+  it("recycleAfterBytes is configurable and terminate() after recycle leaks no timers", async () => {
+    const pool = new ForgePool(1, make, { timeoutMs: 1000, recycleAfterBytes: 2 });
+    const a = pool.convert(buf(), OPTS);
+    FakeWorker.all[0].reply(FakeWorker.all[0].received[0].id, OK(1));
+    await a;
+    expect(FakeWorker.all).toHaveLength(2);
+    void pool.convert(buf(), OPTS);
+    pool.terminate();
+    expect(FakeWorker.all.every((w) => w.terminated)).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

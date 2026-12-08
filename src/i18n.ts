@@ -51,9 +51,10 @@ const en = {
   "err.encode_failed": "Could not encode this image with the chosen settings.",
   "err.encode_failed_avif": "Could not encode this image (AVIF output is limited to 16 megapixels).",
   "err.bad_options": "The chosen options are not valid for this image.",
-  "err.worker_crashed": "The converter stopped unexpectedly. Please try again.",
-  "err.worker_timeout": "Conversion took too long and was cancelled.",
-  "err.worker_oom": "Not enough memory to convert this image. Try a smaller size.",
+  "err.worker_crashed": "The browser ran out of memory while converting this image. Try again with the Resize option (a smaller width) or a smaller image.",
+  "err.worker_timeout": "This image took too long to convert. Try Resize or a smaller image.",
+  "err.worker_timeout_limit": "This image took too long to convert (limit {limit}). Try Resize or a smaller image.",
+  "err.worker_oom": "The browser ran out of memory while converting this image. Try again with the Resize option (a smaller width) or a smaller image.",
   "err.zip_too_large": "The ZIP would be too large. Download the files one by one.",
   "err.zip_failed": "Could not build the ZIP. Download the files one by one.",
   "notice.webp_lossless_fallback": "This browser cannot encode lossy WebP, so lossless WebP was used (larger file).",
@@ -111,9 +112,10 @@ const vi: Record<Key, string> = {
   "err.encode_failed": "Không thể mã hóa ảnh này với các thiết lập đã chọn.",
   "err.encode_failed_avif": "Không thể mã hóa ảnh này (đầu ra AVIF giới hạn ở 16 megapixel).",
   "err.bad_options": "Các tùy chọn đã chọn không hợp lệ với ảnh này.",
-  "err.worker_crashed": "Bộ chuyển đổi dừng đột ngột. Vui lòng thử lại.",
-  "err.worker_timeout": "Quá trình chuyển đổi mất quá lâu nên đã bị hủy.",
-  "err.worker_oom": "Không đủ bộ nhớ để chuyển đổi ảnh này. Hãy thử kích thước nhỏ hơn.",
+  "err.worker_crashed": "Trình duyệt hết bộ nhớ khi chuyển đổi ảnh này. Hãy thử lại với tùy chọn Đổi kích thước (chiều rộng nhỏ hơn) hoặc dùng ảnh nhỏ hơn.",
+  "err.worker_timeout": "Ảnh này mất quá lâu để chuyển đổi. Hãy thử Đổi kích thước hoặc dùng ảnh nhỏ hơn.",
+  "err.worker_timeout_limit": "Ảnh này mất quá lâu để chuyển đổi (giới hạn {limit}). Hãy thử Đổi kích thước hoặc dùng ảnh nhỏ hơn.",
+  "err.worker_oom": "Trình duyệt hết bộ nhớ khi chuyển đổi ảnh này. Hãy thử lại với tùy chọn Đổi kích thước (chiều rộng nhỏ hơn) hoặc dùng ảnh nhỏ hơn.",
   "err.zip_too_large": "Tệp ZIP sẽ quá lớn. Hãy tải từng tệp một.",
   "err.zip_failed": "Không thể tạo ZIP. Hãy tải từng tệp một.",
   "notice.webp_lossless_fallback": "Trình duyệt này không mã hóa được WebP có suy hao nên đã dùng WebP không suy hao (tệp lớn hơn).",
@@ -152,7 +154,12 @@ export function saveLang(lang: Lang): void {
   document.documentElement.lang = lang;
 }
 
-export function errorMessage(t: Translate, code: ErrorCode | "zip_too_large" | "zip_failed", ctx: { target?: string; src?: string } = {}): string {
+export function errorMessage(t: Translate, code: ErrorCode | "zip_too_large" | "zip_failed", ctx: { target?: string; src?: string; timeoutMs?: number } = {}): string {
+  if (code === "worker_timeout" && ctx.timeoutMs) {
+    const sec = Math.round(ctx.timeoutMs / 1000);
+    const limit = sec % 60 === 0 ? `${sec / 60} min` : `${sec} s`;
+    return t("err.worker_timeout_limit", { limit });
+  }
   if (code === "encode_failed" && ctx.target === "avif") return t("err.encode_failed_avif");
   if (code === "corrupt" && ctx.src === "svg") return t("err.corrupt_svg");
   return t(`err.${code}`);

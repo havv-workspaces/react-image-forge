@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject } from "react";
+import { timeoutFor } from "./forge/timeouts";
 import { defaultPoolSize, ForgePool } from "./forge/pool";
 import type { ConvertResult } from "./forge/types";
 import { outputName } from "./lib/names";
@@ -63,7 +64,8 @@ export function useRunner({ rows, dispatch, options, telemetry, onResult }: Args
         let result: ConvertResult;
         try {
           const buf = await row.file.arrayBuffer();
-          result = await p.convert(buf, toConvertOptions(options.current, row.target));
+          const co = toConvertOptions(options.current, row.target);
+          result = await p.convert(buf, co, { timeoutMs: timeoutFor(co, buf.byteLength) });
         } catch {
           result = { ok: false, code: "corrupt" };
         }

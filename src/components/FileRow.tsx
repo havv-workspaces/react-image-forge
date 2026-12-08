@@ -2,6 +2,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Download, FileImage, Info, X } f
 import { memo } from "react";
 import { fmtBytes, pctChange } from "../format";
 import { formatLabel, WRITABLE_FORMATS } from "../formats";
+import { timeoutFor } from "../forge/timeouts";
 import { errorMessage, noticeMessage, type Translate } from "../i18n";
 import type { Row } from "../state";
 
@@ -42,7 +43,7 @@ function Status({ row, t }: { row: Row; t: Translate }) {
     return (
       <div className="status status--error">
         <AlertCircle size={18} aria-hidden="true" />
-        <span>{errorMessage(t, r.code, { target: row.target, src: row.src })}</span>
+        <span>{errorMessage(t, r.code, { target: row.target, src: row.src, timeoutMs: timeoutFor({ target: row.target, quality: 0 }, row.file.size) })}</span>
       </div>
     );
   }

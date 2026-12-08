@@ -1,6 +1,7 @@
 import type { ConvertOptions, ConvertResult, PoolHealth, WorkerRequest, WorkerResponse } from "./types";
 
-const DEFAULT_TIMEOUT_MS = 60_000;
+import { DEFAULT_TIMEOUT_MS } from "./timeouts";
+const DEFAULT_RECYCLE_BYTES = 8 * 1024 * 1024;
 const MAX_REPLACE_FAILURES = 3;
 const IDLE_BACKOFF_MS = 250;
 
@@ -13,6 +14,8 @@ interface Job {
   id: number;
   file: ArrayBuffer | null;
   opts: ConvertOptions | null;
+  size: number;
+  timeoutMs: number | undefined;
   resolve: (r: ConvertResult) => void;
 }
 
@@ -35,6 +38,7 @@ export class ForgePool {
   private readonly slots: Slot[] = [];
   private readonly queue: Job[] = [];
   private readonly timeoutMs: number;
+  private readonly recycleAfterBytes: number;
   private nextId = 1;
   private replaced = 0;
   private closed = false;
@@ -43,9 +47,10 @@ export class ForgePool {
     size: number,
     private readonly makeWorker: () => Worker = () =>
       new Worker(new URL("./forge.worker.ts", import.meta.url), { type: "module" }),
-    limits: { timeoutMs: number } = { timeoutMs: DEFAULT_TIMEOUT_MS },
+    limits: { timeoutMs?: number; recycleAfterBytes?: number } = {},
   ) {
-    this.timeoutMs = limits.timeoutMs;
+    this.timeoutMs = limits.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.recycleAfterBytes = limits.recycleAfterBytes ?? DEFAULT_RECYCLE_BYTES;
     for (let i = 0; i < Math.max(1, size); i++) {
       const slot: Slot = { worker: null, job: null, timer: null, dead: false, failures: 0, successes: 0, respawn: null, off: null };
       this.slots.push(slot);
@@ -53,10 +58,10 @@ export class ForgePool {
     }
   }
 
-  convert(file: ArrayBuffer, opts: ConvertOptions): Promise<ConvertResult> {
+  convert(file: ArrayBuffer, opts: ConvertOptions, extra?: { timeoutMs?: number }): Promise<ConvertResult> {
     if (this.closed || this.allDead()) return Promise.resolve(fail("worker_crashed"));
     return new Promise((resolve) => {
-      this.queue.push({ id: this.nextId++, file, opts, resolve });
+      this.queue.push({ id: this.nextId++, file, opts, size: file.byteLength, timeoutMs: extra?.timeoutMs, resolve });
       this.pump();
     });
   }
@@ -120,7 +125,7 @@ export class ForgePool {
     // healthy reply, so one legitimately slow file cannot kill a healthy slot.
     slot.timer = setTimeout(
       () => this.settle(slot, job.id, fail("worker_timeout"), true, slot.successes === 0),
-      this.timeoutMs,
+      job.timeoutMs ?? this.timeoutMs,
     );
     try {
       slot.worker!.postMessage(msg, [file]);
@@ -141,6 +146,13 @@ export class ForgePool {
     } else {
       slot.failures = 0;
       slot.successes++;
+      if (job!.size >= this.recycleAfterBytes && !this.closed) {
+        // wasm linear memory never shrinks: swap the worker after a big job (not a failure).
+        // The slot is idle here and the fresh worker is set synchronously, so pump() below uses it.
+        this.kill(slot);
+        this.replaced++;
+        this.spawn(slot);
+      }
     }
     job!.resolve(result);
     if (this.closed) return;

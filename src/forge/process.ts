@@ -52,13 +52,24 @@ const WASM_CODES: ReadonlySet<string> = new Set([
 ]);
 const OOM_RE = /out of memory|WebAssembly\.Memory|^Aborted\(/i;
 
-/** Maps anything thrown to an ErrorCode. Raw error text is never returned. */
-export function mapError(e: unknown): ErrorCode {
+const BIG_INPUT_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Maps anything thrown to an ErrorCode. Raw error text is never returned.
+ * A failed Rust allocation surfaces as `WebAssembly.RuntimeError: unreachable`, a failed JS-side
+ * `memory.grow` as `RangeError`. Both mean "out of memory" when the input was big (>= 8 MiB) or its
+ * size is unknown (worker_oom); for small inputs they are an unexplained crash (worker_crashed).
+ * Both codes show the same hint to the user.
+ */
+export function mapError(e: unknown, inputBytes?: number): ErrorCode {
+  const big = inputBytes === undefined || inputBytes >= BIG_INPUT_BYTES;
   const msg = e instanceof Error ? e.message : typeof e === "string" ? e : "";
   if (WASM_CODES.has(msg)) return msg as ErrorCode;
-  if (e instanceof RangeError) return "worker_oom";
+  if (e instanceof RangeError) return big ? "worker_oom" : "worker_crashed";
   if (OOM_RE.test(msg)) return "worker_oom";
-  if (typeof WebAssembly !== "undefined" && e instanceof WebAssembly.RuntimeError) return "worker_crashed";
+  if (typeof WebAssembly !== "undefined" && e instanceof WebAssembly.RuntimeError) {
+    return big && msg.includes("unreachable") ? "worker_oom" : "worker_crashed";
+  }
   return "corrupt";
 }
 
@@ -112,10 +123,11 @@ export async function processFile(
   opts: ConvertOptions,
   env: ProcessEnv,
 ): Promise<ConvertResult> {
+  const size = file.byteLength;
   try {
     return await run(wasm, file, opts, env);
   } catch (e) {
-    return { ok: false, code: mapError(e) };
+    return { ok: false, code: mapError(e, size) };
   }
 }
 
