@@ -124,7 +124,7 @@ test("no request carries image data", async ({ page, context }) => {
 test.describe("375 px layout", () => {
   for (const [label, locale, colorScheme] of [["Vietnamese", "vi-VN", "light"], ["dark mode", "en-US", "dark"], ["Vietnamese dark", "vi-VN", "dark"]] as const) {
     test(`${label} renders without horizontal scroll`, async ({ browser }) => {
-      const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, locale, colorScheme, baseURL: "http://localhost:4180" });
+      const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, locale, colorScheme, baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4180" });
       const page = await ctx.newPage();
       await gotoApp(page);
       await expect(page.locator("html")).toHaveAttribute("lang", locale.startsWith("vi") ? "vi" : "en");

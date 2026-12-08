@@ -1,0 +1,46 @@
+# Deploying image-forge-web
+
+Deployment is manual and owner-only. Nothing here runs automatically, and no agent runs `--remote` commands.
+
+## Free-plan check (Cloudflare docs, read 2026-12-08)
+
+Source: <https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/>
+
+- Requests for static assets are free and unlimited; only requests that invoke Worker code count toward the Free plan limit of 100,000 per day.
+- With `run_worker_first = ["/api/*"]` (set in `wrangler.toml`), only `/api/*` requests invoke the Worker. If the daily limit is exceeded, those requests get 429; static files keep being served from the platform.
+- `public/_headers` applies to Worker static assets: verified locally with `wrangler dev --local` (the CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS headers were present on `/`, and the e2e test `security headers present` passed against `http://127.0.0.1:8788`). The docs page above does not state it explicitly, so confirm the headers once on the live URL after the first deploy.
+
+Result: the single-Worker setup stays; the Cloudflare Pages fallback is not needed.
+
+## Local integration (Windows, no Docker)
+
+```
+pnpm install --ignore-workspace
+pnpm forge:fetch            # forge.version = "local" copies ../../../rust/apps/image-forge builds
+pnpm build
+pnpm exec wrangler d1 migrations apply image-forge --local
+pnpm exec wrangler dev --local --port 8788
+# in another shell
+set PLAYWRIGHT_BASE_URL=http://127.0.0.1:8788 && pnpm exec playwright test
+pnpm exec wrangler d1 execute image-forge --local --command "SELECT * FROM daily_stats"
+```
+
+Ports: 4180 (preview), 8788 (wrangler). Never 5173.
+
+## First deploy (owner)
+
+1. `pnpm exec wrangler login` (or create an API token, below).
+2. `pnpm exec wrangler d1 create image-forge`; copy the printed `database_id` into `wrangler.toml` (the committed value is a local-only placeholder).
+3. Cloudflare dashboard > My Profile > API Tokens > Create Token (custom): permissions `Account / Workers Scripts / Edit` and `Account / D1 / Edit`, scoped to your account only. No zone permissions are needed until you add a custom domain.
+4. GitHub repo > Settings > Secrets and variables > Actions: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Create an environment `production` limited to the `main` branch.
+5. Set `forge.version` to the release tag of `havv-workspaces/image-forge` (not `local`), merge `dev` into `main`, then run the **Deploy** workflow by hand.
+
+The deploy workflow runs the CI job, applies D1 migrations with `--remote`, then `wrangler deploy`.
+
+## Reading the stats
+
+```
+wrangler d1 execute image-forge --remote --command "SELECT day, src, dst, ok, failed FROM daily_stats ORDER BY day DESC"
+```
+
+Rows older than 7 days are removed by the daily cron (`17 3 * * *`). Only counters are stored: no IP, user agent, file name or size.

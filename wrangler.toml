@@ -1,0 +1,31 @@
+# Production deploy config (owner-gated: `wrangler deploy` and every `--remote` command are
+# run only by the owner or by the manual deploy workflow, never by an agent).
+name = "image-forge"
+# vendor/ is produced by `pnpm forge:fetch` (forge.version = release tag or "local").
+# index.js is the real module entry; build/worker/shim.mjs only re-exports it.
+main = "vendor/worker/build/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# The Worker has no assets fallback and answers only POST /api/events. Only /api/* invokes
+# it; every other request is served by the platform from dist/ (and `public/_headers`
+# applies to those responses). Static asset requests do not invoke the Worker.
+[assets]
+directory = "dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "image-forge"
+# PLACEHOLDER, not a real id: only valid for `--local`. The owner runs
+# `wrangler d1 create image-forge` and replaces this value (see docs/deploy.md).
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "vendor/worker/migrations"
+
+[triggers]
+# Daily cleanup of rows older than 7 days.
+crons = ["17 3 * * *"]
+
+[observability]
+enabled = false
