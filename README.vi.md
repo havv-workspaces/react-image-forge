@@ -1,7 +1,7 @@
-# image-forge-web
+# react-image-forge
 
 Công cụ chuyển đổi ảnh miễn phí chạy ngay trong trình duyệt (React + Vite + TypeScript). Việc chuyển đổi diễn ra
-trên thiết bị của bạn bằng lõi Rust biên dịch sang WebAssembly ([havv-workspaces/image-forge](https://github.com/havv-workspaces/image-forge)).
+trên thiết bị của bạn bằng lõi Rust biên dịch sang WebAssembly ([havv-workspaces/rust-image-forge](https://github.com/havv-workspaces/rust-image-forge)).
 
 [English](README.md)
 

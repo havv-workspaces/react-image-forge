@@ -1,7 +1,7 @@
-# image-forge-web
+# react-image-forge
 
 Free in-browser image converter (React + Vite + TypeScript). Conversion runs on your device with the
-Rust core compiled to WebAssembly ([havv-workspaces/image-forge](https://github.com/havv-workspaces/image-forge)).
+Rust core compiled to WebAssembly ([havv-workspaces/rust-image-forge](https://github.com/havv-workspaces/rust-image-forge)).
 
 [Tiếng Việt](README.vi.md)
 

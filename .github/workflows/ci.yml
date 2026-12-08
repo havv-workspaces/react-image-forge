@@ -31,7 +31,7 @@ jobs:
           set -euo pipefail
           v="$(tr -d '[:space:]' < forge.version)"
           if [ "$v" = "local" ]; then
-            echo "forge.version is 'local': CI needs a Release tag of havv-workspaces/image-forge (e.g. v0.1.0)." >&2
+            echo "forge.version is 'local': CI needs a Release tag of havv-workspaces/rust-image-forge (e.g. v0.1.0)." >&2
             exit 1
           fi
           test -s forge.sha256 || { echo "forge.sha256 is missing; run 'pnpm forge:fetch --pin' and commit it." >&2; exit 1; }

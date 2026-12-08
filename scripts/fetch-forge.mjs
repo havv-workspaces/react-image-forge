@@ -9,7 +9,7 @@ import { parsePins, verifyPinned } from "./pins.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const version = fs.readFileSync(path.join(root, "forge.version"), "utf8").trim();
 const vendor = path.join(root, "vendor");
-const REPO = "havv-workspaces/image-forge";
+const REPO = "havv-workspaces/rust-image-forge";
 
 function resetDir(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
@@ -45,7 +45,7 @@ function fetchLocal() {
 function get(url, redirects = 5) {
   return new Promise((resolve, reject) => {
     https
-      .get(url, { headers: { "User-Agent": "image-forge-web-fetch" } }, (res) => {
+      .get(url, { headers: { "User-Agent": "react-image-forge-fetch" } }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume();
           if (redirects <= 0) return reject(new Error("too many redirects"));

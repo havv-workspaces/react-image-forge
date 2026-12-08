@@ -1,4 +1,4 @@
-# Deploying image-forge-web
+# Deploying react-image-forge
 
 Deployment is manual and owner-only. Nothing here runs automatically, and no agent runs `--remote` commands.
 
@@ -35,7 +35,7 @@ Ports: 4180 (preview), 8788 (wrangler). Never 5173.
 2. `pnpm exec wrangler d1 create image-forge`; copy the printed `database_id` into `wrangler.toml` (the committed value is a local-only placeholder).
 3. Cloudflare dashboard > My Profile > API Tokens > Create Token (custom): permissions `Account / Workers Scripts / Edit` and `Account / D1 / Edit`, scoped to your account only. No zone permissions are needed until you add a custom domain.
 4. GitHub repo > Settings > Secrets and variables > Actions: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Create an environment `production` limited to the `main` branch.
-5. Pin the release: set `forge.version` to the release tag of `havv-workspaces/image-forge`, run `pnpm forge:fetch --pin`, compare the hashes in `forge.sha256` with the Release page (and `gh attestation`/your own build if available), then commit it. `forge:fetch` trusts only this committed file, not the Release's own `SHA256SUMS`, so replacing release assets later cannot ship code to production. (Not `local`; CI fails fast on `local` because a runner cannot see this machine's Rust build, so CI stays red until the first Release of the Rust repo exists and its tag is committed here), merge `dev` into `main`, then run the **Deploy** workflow by hand.
+5. Pin the release: set `forge.version` to the release tag of `havv-workspaces/rust-image-forge`, run `pnpm forge:fetch --pin`, compare the hashes in `forge.sha256` with the Release page (and `gh attestation`/your own build if available), then commit it. `forge:fetch` trusts only this committed file, not the Release's own `SHA256SUMS`, so replacing release assets later cannot ship code to production. (Not `local`; CI fails fast on `local` because a runner cannot see this machine's Rust build, so CI stays red until the first Release of the Rust repo exists and its tag is committed here), merge `dev` into `main`, then run the **Deploy** workflow by hand.
 
 The deploy workflow runs the CI job, applies D1 migrations with `--remote`, then `wrangler deploy`.
 
