@@ -2,9 +2,16 @@ import { expect, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import {
   animatedGif, clearAll, countStatus, downloadRow, gotoApp, HOSTILE_SVG, magic, makeImage, MIME, pngFile, randomBytes,
-  readDownload, rows, SAFE_SVG, setQuality, setTarget, trackWorkerMessages, truncate, uploadFiles, uploadHugeFile,
+  pageLog, readDownload, rows, SAFE_SVG, setQuality, setTarget, trackWorkerMessages, truncate, uploadFiles, uploadHugeFile,
   waitSettled, workerBytes,
 } from "./fixtures";
+
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  const state = await page.evaluate(() => [...document.querySelectorAll("ul.rows > li")].map((li) => `${li.getAttribute("data-status")}: ${(li.textContent ?? "").trim().slice(0, 160)}`)).catch(() => ["(page not available)"]);
+  const NL = String.fromCharCode(10);
+  console.log([`DIAG [${info.project.name}] ${info.title}`, `rows: ${JSON.stringify(state)}`, "log:", ...(pageLog.get(page) ?? [])].join(NL));
+});
 
 const EN_PRIVACY = "Images never leave your device. We never store or log IP addresses.";
 const VI_PRIVACY = "Ảnh không bao giờ rời khỏi thiết bị của bạn. Chúng tôi không lưu và không ghi log địa chỉ IP.";

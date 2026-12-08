@@ -108,7 +108,15 @@ export function animatedGif(): Buffer {
   return Buffer.from(out);
 }
 
+// Console messages and page errors per page; printed by the afterEach hook in convert.spec.ts only when a test fails.
+export const pageLog = new WeakMap<Page, string[]>();
+
 export async function gotoApp(page: Page): Promise<void> {
+  const log: string[] = [];
+  pageLog.set(page, log);
+  page.on("console", (m) => { if (log.length < 60 && m.type() !== "debug") log.push(`console.${m.type()}: ${m.text().slice(0, 300)}`); });
+  page.on("pageerror", (e) => { if (log.length < 60) log.push(`pageerror: ${String(e).slice(0, 300)}`); });
+  page.on("worker", (w) => log.push(`worker started: ${w.url().slice(-60)}`));
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
