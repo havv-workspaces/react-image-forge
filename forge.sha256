@@ -1,0 +1,3 @@
+# pinned for v0.1.0; regenerate with: pnpm forge:fetch --pin
+096fabcbf58cf74519a9c148a6e946b837156686760bb9806dea46cdc4fda394  image-forge-wasm-v0.1.0.tgz
+a66051ca952c02617873ae8c757ab090d4c6e704c455485c72ec6c5cbd47496f  image-forge-worker-v0.1.0.tgz

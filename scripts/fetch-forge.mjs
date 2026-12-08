@@ -4,7 +4,7 @@ import path from "node:path";
 import https from "node:https";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { parsePins, verifyPinned } from "./pins.mjs";
+import { buildPinText, parsePins, verifyPinned } from "./pins.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const version = fs.readFileSync(path.join(root, "forge.version"), "utf8").trim();
@@ -116,15 +116,7 @@ async function fetchRelease() {
   if (process.argv.includes("--pin")) {
     // Owner step: review the printed hashes against the release, then commit forge.sha256.
     const sums = (await get(`${base}/SHA256SUMS`)).toString("utf8");
-    const lines = sums.split(/?
-/).filter((l) => assets.some(([n]) => l.trim().endsWith(n)));
-    if (lines.length !== assets.length) throw new Error("SHA256SUMS does not list both assets");
-    const text = `# pinned for ${tag}; regenerate with: pnpm forge:fetch --pin
-${lines.join("
-")}
-`;
-    parsePins(text);
-    fs.writeFileSync(pinFile, text);
+    fs.writeFileSync(pinFile, buildPinText(sums, assets.map(([n]) => n), tag));
     console.log(`forge:fetch: wrote forge.sha256 for ${tag}; review it, then commit`);
     return;
   }

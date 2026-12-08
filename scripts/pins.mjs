@@ -21,3 +21,17 @@ export function verifyPinned(name, buf, pins) {
   const got = crypto.createHash("sha256").update(buf).digest("hex");
   if (got !== want) throw new Error(`SHA-256 mismatch for ${name} (pinned ${want.slice(0, 12)}, got ${got.slice(0, 12)})`);
 }
+
+// Build the contents of forge.sha256 from a release's SHA256SUMS, keeping only `names`.
+// Names must match exactly (a file merely ending with the wanted name is not accepted).
+export function buildPinText(sums, names, tag) {
+  const lines = [];
+  for (const name of names) {
+    const hit = sums.split(/\r?\n/).map((l) => /^([0-9a-fA-F]{64})\s+\*?(\S+)$/.exec(l.trim())).find((m) => m && m[2] === name);
+    if (!hit) throw new Error(`SHA256SUMS does not list ${name}`);
+    lines.push(`${hit[1].toLowerCase()}  ${name}`);
+  }
+  const text = `# pinned for ${tag}; regenerate with: pnpm forge:fetch --pin\n${lines.join("\n")}\n`;
+  parsePins(text);
+  return text;
+}
