@@ -13,7 +13,7 @@ Anonymous format counters (for example jpeg to webp, with a success flag) are se
 
 ## Supported formats
 
-From the core repository's round-trip tested table (11 readable sources, 11 writable targets):
+From the core repository's round-trip tested table (the core reads 11 formats and writes 11; AVIF input is decoded by the browser, so the table lists 12 readable formats):
 
 | Format | Read | Write | Notes |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Metadata (EXIF, GPS, ICC) is always removed.
 
 ## Limits
 
-- File size 50 MB and image size 50 megapixels (checked from the header before decoding).
+- File size 50 MiB (checked in the UI) and image size 50 megapixels (checked from the header before decoding; for AVIF input the browser decodes first and the pixel count is checked right after).
 - Per-job time limit: 60 s by default, 240 s for AVIF output, at least 120 s for inputs over 20 MiB (max 300 s). A job over its limit is cancelled and its worker replaced.
 - Workers are recycled after any job whose input is 8 MiB or larger, because WebAssembly memory never shrinks.
 - Very large images (tens of megapixels) can exhaust browser memory, especially on phones; the app then suggests Resize or a smaller image.
@@ -38,7 +38,7 @@ For performance numbers see the core repository's `docs/benchmarks.md` (native m
 
 ## Run locally (Windows, no Docker)
 
-Needs Node 22 and a global `pnpm` (v12). The Rust repo is expected next to this one (`../../../rust/apps/image-forge`) when `forge.version` is `local`.
+Needs Node 22 and a global `pnpm` (v12). With `forge.version` = `local` the artifacts are copied from the Rust repo at `../../../rust/apps/image-forge` (workspace-root `rust/` tree), so **build it first** (see its README): `wasm-pack build crates/wasm --target web --release` for the wasm package, plus `worker-build --release` in `crates/worker` for the Worker. Otherwise `pnpm forge:fetch*` exits with "Rust artifacts are not built yet".
 
 ```sh
 pnpm install --ignore-workspace
@@ -53,7 +53,7 @@ Reserved ports: 5180 (dev), 4180 (preview), 8787 and 8788 (wrangler). End-to-end
 
 ## Deploy
 
-Manual and owner-only: nothing deploys automatically. The release artifacts of the Rust repo are pinned by SHA-256 in `forge.sha256` (`pnpm forge:fetch --pin`), and the **Deploy** workflow runs only by hand on `main`. Steps, Cloudflare token and D1 setup: `docs/deploy.md`. Safari manual checks: `docs/safari-checklist.md`.
+Manual and owner-only: nothing deploys automatically. Before the first deploy the owner pins the Rust release artifacts by SHA-256: set `forge.version` to the release tag, run `pnpm forge:fetch --pin` and commit `forge.sha256` (not committed yet; CI and Deploy fail without it). The **Deploy** workflow runs only by hand on `main`. Steps, Cloudflare token and D1 setup: `docs/deploy.md`. Safari manual checks: `docs/safari-checklist.md`.
 
 ## License
 

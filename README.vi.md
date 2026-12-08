@@ -13,12 +13,12 @@ Bộ đếm định dạng ẩn danh (ví dụ jpeg sang webp, kèm cờ thành 
 
 ## Định dạng hỗ trợ
 
-Lấy từ bảng đã kiểm thử vòng đi-về của repo lõi (11 định dạng đọc, 11 định dạng ghi):
+Lấy từ bảng đã kiểm thử vòng đi-về của repo lõi (lõi đọc 11 và ghi 11 định dạng; đầu vào AVIF do trình duyệt giải mã nên bảng liệt kê 12 định dạng đọc):
 
 | Định dạng | Đọc | Ghi | Ghi chú |
 |---|---|---|---|
 | JPEG, PNG, BMP, TIFF, QOI, PNM | có | có | |
-| WebP | có | có | WebP lossy dùng bộ mã hoá của trình duyệt nếu có, nếu không dùng lossless (có thông báo) |
+| WebP | có | có | WebP có suy hao dùng bộ mã hoá của trình duyệt nếu có, nếu không dùng không suy hao (có thông báo) |
 | AVIF | có (trình duyệt giải mã) | có | Đầu ra tối đa 16 megapixel |
 | GIF | có | có | Chỉ khung hình đầu của ảnh động |
 | ICO | có | có | Đầu ra tối đa 256x256 |
@@ -29,16 +29,16 @@ Metadata (EXIF, GPS, ICC) luôn bị loại bỏ.
 
 ## Giới hạn
 
-- Tệp tối đa 50 MB, ảnh tối đa 50 megapixel (kiểm tra từ header trước khi giải mã).
+- Tệp tối đa 50 MiB (kiểm tra ở giao diện), ảnh tối đa 50 megapixel (kiểm tra từ header trước khi giải mã; với AVIF, trình duyệt giải mã trước rồi mới kiểm số điểm ảnh).
 - Giới hạn thời gian mỗi việc: 60 s mặc định, 240 s với đầu ra AVIF, tối thiểu 120 s với đầu vào trên 20 MiB (tối đa 300 s). Việc quá hạn bị huỷ và worker được thay.
 - Worker được thay sau mỗi việc có đầu vào từ 8 MiB trở lên, vì bộ nhớ WebAssembly không bao giờ co lại.
-- Ảnh rất lớn (hàng chục megapixel) có thể làm cạn bộ nhớ trình duyệt, nhất là trên điện thoại; khi đó ứng dụng gợi ý Resize hoặc dùng ảnh nhỏ hơn.
+- Ảnh rất lớn (hàng chục megapixel) có thể làm cạn bộ nhớ trình duyệt, nhất là trên điện thoại; khi đó ứng dụng gợi ý Đổi kích thước hoặc dùng ảnh nhỏ hơn.
 
 Số liệu hiệu năng xem `docs/benchmarks.md` của repo lõi (đo native; README này không lặp lại).
 
 ## Chạy cục bộ (Windows, không cần Docker)
 
-Cần Node 22 và `pnpm` toàn cục (v12). Khi `forge.version` là `local`, repo Rust phải nằm cạnh (`../../../rust/apps/image-forge`).
+Cần Node 22 và `pnpm` toàn cục (v12). Khi `forge.version` là `local`, artifact được sao chép từ repo Rust ở `../../../rust/apps/image-forge` (thư mục `rust/` ở root workspace), nên phải **build repo đó trước** (xem README của nó): `wasm-pack build crates/wasm --target web --release` cho gói wasm, và `worker-build --release` trong `crates/worker` cho Worker. Nếu không, `pnpm forge:fetch*` thoát với "Rust artifacts are not built yet".
 
 ```sh
 pnpm install --ignore-workspace
@@ -53,7 +53,7 @@ Cổng dành riêng: 5180 (dev), 4180 (preview), 8787 và 8788 (wrangler). Test 
 
 ## Triển khai
 
-Thủ công và chỉ chủ dự án làm: không có gì tự triển khai. Artifact release của repo Rust được ghim bằng SHA-256 trong `forge.sha256` (`pnpm forge:fetch --pin`), và workflow **Deploy** chỉ chạy bằng tay trên `main`. Các bước, token Cloudflare và D1: `docs/deploy.md`. Kiểm tra Safari thủ công: `docs/safari-checklist.md`.
+Thủ công và chỉ chủ dự án làm: không có gì tự triển khai. Trước lần triển khai đầu, chủ dự án ghim artifact release của repo Rust bằng SHA-256: đặt `forge.version` thành tag release, chạy `pnpm forge:fetch --pin` rồi commit `forge.sha256` (chưa có; CI và Deploy sẽ lỗi nếu thiếu). Workflow **Deploy** chỉ chạy bằng tay trên `main`. Các bước, token Cloudflare và D1: `docs/deploy.md`. Kiểm tra Safari thủ công: `docs/safari-checklist.md`.
 
 ## Giấy phép
 
