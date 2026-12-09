@@ -8,7 +8,9 @@ import {
 
 test.afterEach(async ({ page }, info) => {
   if (info.status === info.expectedStatus) return;
-  const state = await page.evaluate(() => [...document.querySelectorAll("ul.rows > li")].map((li) => `${li.getAttribute("data-status")}: ${(li.textContent ?? "").trim().slice(0, 160)}`)).catch(() => ["(page not available)"]);
+  // A page stuck mid-navigation never answers evaluate(); do not let this diagnostic eat the rest of the test timeout.
+  const read = page.evaluate(() => [...document.querySelectorAll("ul.rows > li")].map((li) => `${li.getAttribute("data-status")}: ${(li.textContent ?? "").trim().slice(0, 160)}`)).catch(() => ["(page not available)"]);
+  const state = await Promise.race([read, new Promise<string[]>((res) => setTimeout(() => res(["(page did not answer within 3 s)"]), 3_000))]);
   const NL = String.fromCharCode(10);
   console.log([`DIAG [${info.project.name}] ${info.title}`, `rows: ${JSON.stringify(state)}`, "log:", ...(pageLog.get(page) ?? [])].join(NL));
 });
@@ -99,12 +101,34 @@ test("no request carries image data", async ({ page, context }) => {
     beaconBodies.set(r.url(), [...(beaconBodies.get(r.url()) ?? []), r.postData() ?? ""]);
     await route.fulfill({ status: 204 });
   });
+  // Record every beacon body inside the page: Playwright's WebKit cannot read the body of an intercepted sendBeacon,
+  // so the payload is checked from this record in all browsers.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __beacons: string[] };
+    w.__beacons = [];
+    const orig = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url: string | URL, data?: BodyInit | null) => {
+      if (data instanceof Blob) void data.text().then((t) => w.__beacons.push(t));
+      else w.__beacons.push(String(data));
+      return orig(url, data);
+    };
+  });
   await gotoApp(page);
   const origin = new URL(page.url()).origin;
   // 20 conversions reach the telemetry threshold (one beacon); pagehide flushes any remainder.
   const small = await makeImage(page, MIME.png, 16, 16);
   await uploadFiles(page, [pngFile("secret-name.png", small), ...Array.from({ length: 19 }, (_, i) => pngFile("f" + i + ".png", small))]);
   await waitSettled(page, 20);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __beacons: string[] }).__beacons.length)).toBeGreaterThan(0);
+  const recorded = await page.evaluate(() => (window as unknown as { __beacons: string[] }).__beacons);
+  for (const body of recorded) {
+    expect(Buffer.byteLength(body)).toBeLessThan(8 * 1024);
+    const items = JSON.parse(body) as Record<string, unknown>[];
+    expect(Array.isArray(items)).toBe(true);
+    expect(items.length).toBeGreaterThan(0);
+    for (const it of items) expect(Object.keys(it).sort()).toEqual(["dst", "ok", "src"]);
+    expect(body).not.toMatch(/secret-name/);
+  }
   await page.goto("about:blank"); // pagehide flushes the telemetry beacon
   await page.waitForTimeout(500);
   const reqs = seen.flatMap((r) => {
@@ -120,8 +144,8 @@ test("no request carries image data", async ({ page, context }) => {
     expect(r.method).toBe("POST");
     expect(new URL(r.url).pathname).toBe("/api/events");
     expect(r.size).toBeLessThan(8 * 1024);
-    // Playwright's WebKit does not expose the body of an intercepted sendBeacon (postData() is empty), so the
-    // payload shape is asserted on Chromium and Firefox and by the telemetry unit tests; URL, method and origin are still checked.
+    // Playwright's WebKit does not expose the body of an intercepted sendBeacon (postData() is empty); the payload
+    // shape of those beacons was already asserted above from the in-page record, so only URL, method and origin remain.
     if (r.body === "" && test.info().project.name === "webkit") continue;
     const items = JSON.parse(r.body ?? "null") as Record<string, unknown>[];
     expect(Array.isArray(items), `${r.method} ${r.url} ${r.body}`).toBe(true);
@@ -210,9 +234,10 @@ test("avif output works", async ({ page }) => {
   await expect(rows(page).first()).toHaveAttribute("data-status", "done");
   const dl = await downloadRow(page, 0);
   expect(dl.name).toBe("photo.avif");
-  // Firefox shows the file in a tab instead of saving it; then the document type is the evidence (bytes may be unreadable).
+  // On Firefox the file is saved and opened in a tab; its bytes are read from the saved file, so the check is the same everywhere.
   if (dl.shownInTab) expect(dl.shownInTab.contentType).toBe("image/avif");
-  if (!dl.shownInTab || dl.bytes.length > 0) expect(magic.avif(dl.bytes)).toBe(true);
+  expect(dl.bytes.length).toBeGreaterThan(0);
+  expect(magic.avif(dl.bytes)).toBe(true);
 });
 
 test("webp lossy quality", async ({ page }) => {
@@ -239,14 +264,12 @@ test("webp lossy quality", async ({ page }) => {
   if (fallback) {
     await expect(page2.locator(".notice").first()).toContainText(/lossless WebP/i);
   }
-  // Firefox shows .webp in a tab instead of saving it; the bytes may then be unreadable, so check the document type.
+  // On Firefox the file is saved and opened in a tab; its bytes are read from the saved file, so the checks are the same everywhere.
   for (const f of [low, high]) if (f.shownInTab) expect(f.shownInTab.contentType).toBe("image/webp");
-  if (low.bytes.length > 0 && high.bytes.length > 0) {
-    expect(magic.webp(low.bytes) && magic.webp(high.bytes)).toBe(true);
-    if (!fallback) expect(low.bytes.length).not.toBe(high.bytes.length);
-  } else {
-    expect(low.shownInTab && high.shownInTab).toBeTruthy();
-  }
+  expect(low.bytes.length).toBeGreaterThan(0);
+  expect(high.bytes.length).toBeGreaterThan(0);
+  expect(magic.webp(low.bytes) && magic.webp(high.bytes)).toBe(true);
+  if (!fallback) expect(low.bytes.length).not.toBe(high.bytes.length);
 });
 
 test("privacy line is visible in EN and VI exactly", async ({ page }) => {

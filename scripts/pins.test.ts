@@ -50,3 +50,14 @@ ${"c".repeat(64)}  other.txt
 `, ["image-forge-wasm-v1.tgz"], "v1")).toThrow(/does not list/);
   });
 });
+
+describe("duplicate entries", () => {
+  it("parsePins rejects the same asset listed twice (even with the same hash)", () => {
+    expect(() => parsePins(`${H}  a.tgz\n${"b".repeat(64)}  a.tgz\n`)).toThrow(/duplicate/);
+    expect(() => parsePins(`${H}  a.tgz\n${H}  a.tgz\n`)).toThrow(/duplicate/);
+  });
+  it("buildPinText rejects an asset listed twice with different hashes", () => {
+    const sums = `${H}  a.tgz\n${"b".repeat(64)}  a.tgz\n`;
+    expect(() => buildPinText(sums, ["a.tgz"], "v1")).toThrow(/duplicate|more than once/);
+  });
+});

@@ -39,6 +39,7 @@ jobs:
           fi
           test "$(tr -d '[:space:]' < forge.version)" != "local"
           test -s forge.sha256
+      # Same allow-list as ci.yml (see the comment there).
       - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build esbuild,workerd
       - run: pnpm forge:fetch
       - run: pnpm build

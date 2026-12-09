@@ -36,6 +36,8 @@ jobs:
           fi
           test -s forge.sha256 || { echo "forge.sha256 is missing; run 'pnpm forge:fetch --pin' and commit it." >&2; exit 1; }
           echo "Using image-forge release $v"
+      # pnpm 12 fails a CI install on ignored build scripts. `--ignore-workspace` also ignores allowBuilds in pnpm-workspace.yaml
+      # and package.json (tried: onlyBuiltDependencies, allowBuilds), so the two packages that need their scripts are named here.
       - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build esbuild,workerd
       - run: pnpm forge:fetch
       - run: pnpm test

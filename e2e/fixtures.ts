@@ -117,7 +117,7 @@ export async function gotoApp(page: Page): Promise<void> {
   pageLog.set(page, log);
   page.on("console", (m) => { if (log.length < 60 && m.type() !== "debug") log.push(`console.${m.type()}: ${m.text().slice(0, 300)}`); });
   page.on("pageerror", (e) => { if (log.length < 60) log.push(`pageerror: ${String(e).slice(0, 300)}`); });
-  page.on("worker", (w) => log.push(`worker started: ${w.url().slice(-60)}`));
+  page.on("worker", (w) => { if (log.length < 60) log.push(`worker started: ${w.url().slice(-60)}`); });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
