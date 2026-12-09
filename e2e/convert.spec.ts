@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import {
-  animatedGif, clearAll, countStatus, downloadRow, gotoApp, HOSTILE_SVG, magic, makeImage, MIME, pngFile, randomBytes,
+  animatedGif, bigPng, clearAll, countStatus, downloadRow, gotoApp, HOSTILE_SVG, magic, makeImage, MIME, pngFile, randomBytes,
   pageLog, readDownload, rows, SAFE_SVG, setQuality, setTarget, trackWorkerMessages, truncate, uploadFiles, uploadHugeFile,
   waitSettled, workerBytes,
 } from "./fixtures";
@@ -297,6 +297,48 @@ test("page is cross-origin isolated, Trusted Types block foreign workers, conver
   await uploadFiles(page, pngFile("iso.png", await makeImage(page, MIME.png)));
   await waitSettled(page, 1);
   await expect(rows(page).first()).toHaveAttribute("data-status", "done");
+});
+
+test.describe("thumbnails", () => {
+  const thumb = (page: import("@playwright/test").Page, i = 0) => rows(page).nth(i).locator(".row__thumb img");
+  const size = (page: import("@playwright/test").Page, i = 0) => thumb(page, i).evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight]);
+
+  test("a decodable source gets a small preview whose short side is twice the box", async ({ page }) => {
+    await gotoApp(page);
+    await uploadFiles(page, [pngFile("wide.png", await makeImage(page, MIME.png, 400, 100)), pngFile("tall.png", await makeImage(page, MIME.png, 100, 400))]);
+    await expect(thumb(page, 0)).toBeVisible();
+    await expect(thumb(page, 1)).toBeVisible();
+    expect(await size(page, 0)).toEqual([192, 96]);
+    expect(await size(page, 1)).toEqual([96, 192]);
+  });
+
+  test("a file over 8 MiB (no longer limited) still gets a preview", async ({ page }) => {
+    await gotoApp(page);
+    const big = bigPng(2400, 1200);
+    expect(big.length).toBeGreaterThan(8 * 1024 * 1024);
+    await uploadFiles(page, pngFile("big.png", big));
+    await expect(thumb(page)).toBeVisible({ timeout: 30_000 });
+    const [w, h] = await size(page);
+    expect(Math.min(w!, h!)).toBe(96);
+  });
+
+  test("a tiny file that declares a gigantic canvas gets the icon (no decode attempted) and is refused by the converter", async ({ page }) => {
+    await gotoApp(page);
+    // 8-bit grey PNG header declaring 30000 x 30000 (900 MP) with no pixel data: far over the 50 MP rule.
+    const header = Buffer.from("89504e470d0a1a0a0000000d49484452000075300000753008000000", "hex");
+    await uploadFiles(page, pngFile("huge-canvas.png", header));
+    await waitSettled(page, 1);
+    await expect(rows(page).first()).toHaveAttribute("data-status", "error");
+    await expect(thumb(page)).toHaveCount(0);
+  });
+
+  test("a source that is not decodable falls back to the icon and the row still converts", async ({ page }) => {
+    await gotoApp(page);
+    await uploadFiles(page, { name: "logo.svg", mimeType: MIME.svg, buffer: Buffer.from(SAFE_SVG) });
+    await waitSettled(page, 1);
+    await expect(rows(page).first()).toHaveAttribute("data-status", "done");
+    await expect(thumb(page)).toHaveCount(0);
+  });
 });
 
 test("privacy line is visible in EN and VI exactly", async ({ page }) => {

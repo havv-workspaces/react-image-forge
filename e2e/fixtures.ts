@@ -1,5 +1,6 @@
 // Test helpers. Every image is generated at test time (canvas in the page, or a tiny encoder in Node);
 // no binary fixtures are committed.
+import { deflateSync } from "node:zlib";
 import { expect, type Download, type Page } from "@playwright/test";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -246,3 +247,37 @@ export const magic = {
   webp: (b: Buffer) => b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP",
   avif: (b: Buffer) => b.subarray(4, 8).toString() === "ftyp" && /avif|avis/.test(b.subarray(8, 32).toString("latin1")),
 };
+
+/** A valid RGB PNG of about w*h*3 bytes (stored deflate blocks, so it does not compress): for "large file" tests. */
+export function bigPng(w: number, h: number): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Buffer) => {
+    let x = 0xffffffff;
+    for (const b of buf) x = crcTable[(x ^ b) & 255]! ^ (x >>> 8);
+    return (x ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([len, body, sum]);
+  };
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  let seed = 7;
+  for (let i = 0; i < raw.length; i++) {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    raw[i] = i % (w * 3 + 1) === 0 ? 0 : seed >> 16;
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 0 })), chunk("IEND", Buffer.alloc(0))]);
+}
