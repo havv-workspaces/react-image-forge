@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { expect, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import {
@@ -265,19 +266,35 @@ test("security headers present", async ({ request }) => {
   expect((await request.get("/api/foo")).status()).toBe(404);
 });
 
-// Temporary diagnostic: prints how long each target format takes in every browser (no assertions on time).
-test("diag: conversion time per target", async ({ page }) => {
-  test.setTimeout(300_000);
+// Temporary diagnostic: for each target, does the download event fire and does the file finish writing? (each phase has its own timeout)
+test("diag: download phases per target", async ({ page }) => {
+  test.setTimeout(240_000);
   await gotoApp(page);
   const png = await makeImage(page, MIME.png, 160, 120);
   const out: string[] = [];
-  for (const target of ["jpeg", "png", "bmp", "gif", "tiff", "webp", "avif"]) {
+  const within = async <T,>(p: Promise<T>, ms: number): Promise<T | "TIMEOUT"> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const t = new Promise<"TIMEOUT">((res) => { timer = setTimeout(() => res("TIMEOUT"), ms); });
+    try { return await Promise.race([p, t]); } finally { clearTimeout(timer); }
+  };
+  for (const target of ["png", "jpeg", "bmp", "webp", "avif"]) {
     await setTarget(page, target);
     if ((await rows(page).count()) > 0) await clearAll(page);
-    const t0 = Date.now();
     await uploadFiles(page, pngFile("t.png", png));
-    await waitSettled(page, 1, 200_000);
-    out.push(`${target}=${Date.now() - t0}ms/${await rows(page).first().getAttribute("data-status")}`);
+    await waitSettled(page, 1, 60_000);
+    const t0 = Date.now();
+    const evt = page.waitForEvent("download", { timeout: 15_000 }).catch(() => null);
+    const click = within(rows(page).first().getByRole("button", { name: /^Download / }).click({ timeout: 15_000 }).then(() => "clicked"), 16_000);
+    const dl = await evt;
+    const tEvt = Date.now() - t0;
+    let fin = "no-event";
+    let size = -1;
+    if (dl) {
+      const path = await within(dl.path(), 15_000);
+      fin = path === "TIMEOUT" ? "path-TIMEOUT" : `ok:${String(await dl.failure())}`;
+      if (typeof path === "string") size = fs.statSync(path).size;
+    }
+    out.push(`${target}: click=${String(await click)} event=${dl ? `${tEvt}ms name=${dl.suggestedFilename()}` : "none"} finish=${fin} bytes=${size}`);
   }
-  console.log(`TIMING [${test.info().project.name}] ${out.join(" ")}`);
+  console.log(["DLDIAG [" + test.info().project.name + "]", ...out].join(String.fromCharCode(10) + "  "));
 });
