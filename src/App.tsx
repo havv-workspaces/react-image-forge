@@ -3,10 +3,13 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { DropZone } from "./components/DropZone";
 import { EmptyState } from "./components/EmptyState";
 import { FileList } from "./components/FileList";
+import { InspectorSheet } from "./components/InspectorSheet";
 import { Header } from "./components/Header";
 import { OptionsBar } from "./components/OptionsBar";
 import { Privacy } from "./components/Privacy";
 import { timeoutFor } from "./forge/timeouts";
+import { dhashFile, stripFile } from "./meta/api";
+import { duplicateOf } from "./meta/duplicates";
 import { errorMessage, detectLang, makeT, saveLang, type Lang } from "./i18n";
 import { Telemetry } from "./lib/telemetry";
 import { zipFiles } from "./lib/zip";
@@ -25,6 +28,9 @@ export default function App() {
   const [live, setLive] = useState("");
   const [zipping, setZipping] = useState(false);
   const [zipError, setZipError] = useState<string | null>(null);
+  const [inspecting, setInspecting] = useState<string | null>(null);
+  const [stripError, setStripError] = useState<string | null>(null);
+  const [hashes, setHashes] = useState<ReadonlyMap<string, string>>(new Map());
 
   const t = useMemo(() => makeT(lang), [lang]);
   const tRef = useRef(t);
@@ -141,12 +147,65 @@ export default function App() {
     saveLang(l);
   }, []);
 
+  const onInspect = useCallback((id: string) => setInspecting(id), []);
+
+  const onStrip = useCallback(async (id: string) => {
+    const row = rowsRef.current.find((r) => r.id === id);
+    if (!row) return;
+    const r = await stripFile(row.file, true);
+    if (!r.ok) {
+      setStripError(tRef.current("insp.failed"));
+      setLive(tRef.current("insp.failed"));
+      return;
+    }
+    setStripError(null);
+    const ext = row.src === "jpeg" ? "jpg" : (row.src ?? "bin");
+    const dot = row.file.name.lastIndexOf(".");
+    const base = dot > 0 ? row.file.name.slice(0, dot) : row.file.name;
+    saveBlob(new Blob([r.value], { type: row.file.type || "application/octet-stream" }), `${base}.clean.${ext}`);
+  }, []);
+
+  // Difference hashes for duplicate detection: each row is requested once (the set survives re-renders), results
+  // are kept only for rows that still exist.
+  const hashRequested = useRef(new Set<string>());
+  useEffect(() => {
+    for (const row of rows) {
+      if (hashRequested.current.has(row.id) || row.src === "svg" || row.src === undefined) continue;
+      hashRequested.current.add(row.id);
+      const { id, file } = row;
+      void dhashFile(file).then((r) => {
+        if (r.ok && rowsRef.current.some((x) => x.id === id)) setHashes((m) => new Map(m).set(id, r.value));
+      });
+    }
+    setHashes((m) => {
+      const live = new Set(rows.map((r) => r.id));
+      if ([...m.keys()].every((k) => live.has(k))) return m;
+      return new Map([...m].filter(([k]) => live.has(k)));
+    });
+  }, [rows]);
+
+  const duplicates = useMemo(() => {
+    const order = rows.map((r) => r.id);
+    const names = new Map(rows.map((r) => [r.id, r.file.name]));
+    const out: Record<string, string> = {};
+    for (const id of order) {
+      const other = duplicateOf(order, hashes, id);
+      if (other) out[id] = names.get(other) ?? "";
+    }
+    return out;
+  }, [rows, hashes]);
+
   const hasSvg = rows.some((r) => r.src === "svg");
 
   return (
     <div className="app">
       <Header t={t} lang={lang} theme={theme} onLang={onLang} onTheme={onTheme} />
       <main className="main" id="main">
+        {stripError && (
+          <p className="alert" role="alert">
+            {stripError}
+          </p>
+        )}
         {converterDown && (
           <p className="alert" role="alert">
             {t("fatal.noWasm")}
@@ -169,12 +228,16 @@ export default function App() {
               onTarget={onRowTarget}
               onRemove={onRemove}
               onDownload={onDownload}
+              onInspect={onInspect}
+              onStrip={onStrip}
+              duplicates={duplicates}
               onZip={onZip}
               onClear={onClear}
             />
           )}
         </div>
       </main>
+      <InspectorSheet t={t} row={rows.find((r) => r.id === inspecting) ?? null} onClose={() => setInspecting(null)} onStrip={onStrip} />
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {live}
       </div>

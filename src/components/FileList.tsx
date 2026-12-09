@@ -12,11 +12,14 @@ interface Props {
   onTarget: (id: string, target: string) => void;
   onRemove: (id: string) => void;
   onDownload: (id: string) => void;
+  onInspect: (id: string) => void;
+  onStrip: (id: string) => void;
+  duplicates: Readonly<Record<string, string>>;
   onZip: () => void;
   onClear: () => void;
 }
 
-export function FileList({ t, rows, zipping, zipError, onTarget, onRemove, onDownload, onZip, onClear }: Props) {
+export function FileList({ t, rows, zipping, zipError, onTarget, onRemove, onDownload, onInspect, onStrip, duplicates, onZip, onClear }: Props) {
   if (rows.length === 0) return null;
   const doneCount = rows.filter((r) => r.status === "done").length;
   return (
@@ -45,7 +48,7 @@ export function FileList({ t, rows, zipping, zipError, onTarget, onRemove, onDow
       )}
       <ul className="rows">
         {rows.map((row) => (
-          <FileRow key={row.id} row={row} t={t} onTarget={onTarget} onRemove={onRemove} onDownload={onDownload} />
+          <FileRow key={row.id} row={row} t={t} onTarget={onTarget} onRemove={onRemove} onDownload={onDownload} onInspect={onInspect} onStrip={onStrip} duplicate={duplicates[row.id]} />
         ))}
       </ul>
     </section>

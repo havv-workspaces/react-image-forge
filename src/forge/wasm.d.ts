@@ -27,6 +27,29 @@ declare module "*/vendor/wasm/image_forge_wasm.js" {
     height: number;
     rgba: Uint8Array;
   }
+  export interface Inspection {
+    format: "jpeg" | "png" | "webp";
+    hasExif: boolean;
+    hasGps: boolean;
+    gps?: { lat: number; lon: number };
+    camera?: string;
+    takenAt?: string;
+    software?: string;
+    orientation?: number;
+    hasXmp: boolean;
+    hasIptc: boolean;
+    hasIcc: boolean;
+    c2pa: { present: boolean; bytes: number };
+  }
+  export interface TargetResult {
+    bytes: Uint8Array;
+    quality: number;
+    reached: boolean;
+  }
+  export function inspect(bytes: Uint8Array): Inspection;
+  export function stripMetadata(bytes: Uint8Array, keepIcc: boolean): Uint8Array;
+  export function dhashRgba(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): string;
+  export function convertToTarget(bytes: Uint8Array, options: Options, targetBytes: number): TargetResult;
   export function formats(): FormatInfo[];
   export function probe(bytes: Uint8Array): ProbeResult;
   export function convert(bytes: Uint8Array, options: Options): Uint8Array;

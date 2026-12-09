@@ -6,10 +6,12 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { buildPinText, parsePins, verifyPinned } from "./pins.mjs";
 import { verifyAttestation } from "./attest.mjs";
+import { selectAssets } from "./assets.mjs";
 import { installAsset } from "./install-asset.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const version = fs.readFileSync(path.join(root, "forge.version"), "utf8").trim();
+// FORGE_VERSION=local (or a tag) overrides the committed forge.version for one run, e.g. to try unreleased Rust work.
+const version = process.env.FORGE_VERSION?.trim() || fs.readFileSync(path.join(root, "forge.version"), "utf8").trim();
 const vendor = path.join(root, "vendor");
 const REPO = "havv-workspaces/rust-image-forge";
 
@@ -30,6 +32,7 @@ if (verifyProvenance && (version === "local" || process.argv.includes("--pin")))
 function fetchLocal() {
   const base = path.resolve(root, "../../../rust/apps/image-forge");
   const wasmSrc = path.join(base, "crates/wasm/pkg");
+  const provSrc = path.join(base, "crates/provenance/pkg");
   const buildSrc = path.join(base, "crates/worker/build");
   const migSrc = path.join(base, "migrations");
   const needed = wasmOnly ? [wasmSrc] : [wasmSrc, buildSrc, migSrc];
@@ -41,6 +44,11 @@ function fetchLocal() {
   }
   resetDir(path.join(vendor, "wasm"));
   fs.cpSync(wasmSrc, path.join(vendor, "wasm"), { recursive: true });
+  // optional: only built when working on Content Credentials; the app degrades to presence-only without it
+  if (fs.existsSync(provSrc)) {
+    resetDir(path.join(vendor, "provenance"));
+    fs.cpSync(provSrc, path.join(vendor, "provenance"), { recursive: true });
+  }
   if (wasmOnly) {
     console.log("forge:fetch: copied local wasm package into vendor/wasm (--wasm-only)");
     return;
@@ -115,24 +123,22 @@ function extractTar(buf, dest) {
 async function fetchRelease() {
   const tag = /^v/.test(version) ? version : `v${version}`;
   const base = `https://github.com/${REPO}/releases/download/${tag}`;
-  const assets = [
-    [`image-forge-wasm-${tag}.tgz`, path.join(vendor, "wasm")],
-    [`image-forge-worker-${tag}.tgz`, path.join(vendor, "worker")],
-  ];
-  const selected = wasmOnly ? assets.slice(0, 1) : assets;
+  const assetNames = ["wasm", "worker", "provenance"].map((k) => `image-forge-${k}-${tag}.tgz`);
   const pinFile = path.join(root, "forge.sha256");
 
   if (process.argv.includes("--pin")) {
     // Owner step: review the printed hashes against the release, then commit forge.sha256.
     const sums = (await get(`${base}/SHA256SUMS`)).toString("utf8");
-    fs.writeFileSync(pinFile, buildPinText(sums, assets.map(([n]) => n), tag));
+    // provenance is pinned only when the release has it (v0.2.0 and later)
+    fs.writeFileSync(pinFile, buildPinText(sums, assetNames.filter((n) => /-provenance-/.test(n) ? sums.includes(n) : true), tag));
     console.log(`forge:fetch: wrote forge.sha256 for ${tag}; review it, then commit`);
     return;
   }
 
   if (!fs.existsSync(pinFile)) throw new Error("forge.sha256 is missing; run `pnpm forge:fetch --pin` and commit it");
   const pins = parsePins(fs.readFileSync(pinFile, "utf8"));
-  for (const [name, dest] of selected) {
+  for (const { name, dir } of selectAssets(tag, pins, { wasmOnly })) {
+    const dest = path.join(vendor, dir);
     const tgz = await get(`${base}/${name}`);
     installAsset({
       name,

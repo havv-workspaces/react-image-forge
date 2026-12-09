@@ -281,3 +281,52 @@ export function bigPng(w: number, h: number): Buffer {
   ihdr[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 0 })), chunk("IEND", Buffer.alloc(0))]);
 }
+
+/** Little-endian TIFF with Make, Model, Orientation and a GPS position (as an EXIF block would carry it). */
+export function exifTiff(opts: { make: string; model: string; orientation: number; lat: [number, number, number]; lon: [number, number, number] }): Buffer {
+  type Entry = { tag: number; type: number; count: number; data: Buffer };
+  const ascii = (tag: number, s: string): Entry => ({ tag, type: 2, count: s.length + 1, data: Buffer.from(s + "\0") });
+  const rationals = (tag: number, v: [number, number, number]): Entry => {
+    const b = Buffer.alloc(24);
+    v.forEach((n, i) => {
+      b.writeUInt32LE(n, i * 8);
+      b.writeUInt32LE(1, i * 8 + 4);
+    });
+    return { tag, type: 5, count: 3, data: b };
+  };
+  const u16 = (tag: number, n: number): Entry => ({ tag, type: 3, count: 1, data: Buffer.from([n & 255, n >> 8, 0, 0]) });
+  const ifd0: Entry[] = [ascii(0x010f, opts.make), ascii(0x0110, opts.model), u16(0x0112, opts.orientation), { tag: 0x8825, type: 4, count: 1, data: Buffer.alloc(4) }];
+  const gps: Entry[] = [ascii(0x0001, "N"), rationals(0x0002, opts.lat), ascii(0x0003, "E"), rationals(0x0004, opts.lon)];
+  const size = (n: number) => 2 + n * 12 + 4;
+  const gpsAt = 8 + size(ifd0.length);
+  ifd0[3]!.data.writeUInt32LE(gpsAt, 0);
+  const dataAt = gpsAt + size(gps.length);
+  const extra: Buffer[] = [];
+  const write = (entries: Entry[]) => {
+    const out: Buffer[] = [Buffer.from([entries.length & 255, entries.length >> 8])];
+    for (const e of entries) {
+      const h = Buffer.alloc(12);
+      h.writeUInt16LE(e.tag, 0);
+      h.writeUInt16LE(e.type, 2);
+      h.writeUInt32LE(e.count, 4);
+      if (e.data.length <= 4) e.data.copy(h, 8);
+      else {
+        h.writeUInt32LE(dataAt + extra.reduce((n, b) => n + b.length, 0), 8);
+        extra.push(e.data.length % 2 ? Buffer.concat([e.data, Buffer.alloc(1)]) : e.data);
+      }
+      out.push(h);
+    }
+    out.push(Buffer.alloc(4));
+    return Buffer.concat(out);
+  };
+  const a = write(ifd0);
+  const b = write(gps);
+  return Buffer.concat([Buffer.from([0x49, 0x49, 42, 0, 8, 0, 0, 0]), a, b, ...extra]);
+}
+
+/** The JPEG with an APP1 EXIF segment inserted right after SOI. */
+export function withExif(jpeg: Buffer, tiff: Buffer): Buffer {
+  const payload = Buffer.concat([Buffer.from("Exif\0\0"), tiff]);
+  const seg = Buffer.concat([Buffer.from([0xff, 0xe1, (payload.length + 2) >> 8, (payload.length + 2) & 255]), payload]);
+  return Buffer.concat([jpeg.subarray(0, 2), seg, jpeg.subarray(2)]);
+}

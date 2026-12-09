@@ -555,3 +555,59 @@ output {
     opacity: 0.6;
   }
 }
+
+/* ---------- inspector sheet and row menu ---------- */
+.row:has(.menu__list) {
+  content-visibility: visible;
+}
+.row__actions .menu {
+  display: inline-flex;
+}
+.notice--dup {
+  color: var(--muted);
+}
+.insp__name {
+  margin-bottom: 12px;
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.insp__h {
+  margin: 16px 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.insp__facts {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.insp__fact {
+  display: grid;
+  grid-template-columns: minmax(96px, 30%) minmax(0, 1fr);
+  gap: 12px;
+}
+.insp__fact dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.insp__fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.insp__warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  color: var(--warn);
+  font-weight: 600;
+}
+.insp__note {
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}

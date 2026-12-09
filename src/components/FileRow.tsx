@@ -1,5 +1,5 @@
-import { AlertCircle, ArrowRight, CheckCircle2, Download, Info, X } from "lucide-react";
-import { Button, IconButton } from "@workspaces/shared";
+import { AlertCircle, ArrowRight, CheckCircle2, Copy, Download, FileSearch, Info, ShieldOff, X } from "lucide-react";
+import { Button, IconButton, Menu } from "@workspaces/shared";
 import { memo } from "react";
 import { fmtBytes, pctChange } from "../format";
 import { formatLabel, WRITABLE_FORMATS } from "../formats";
@@ -14,6 +14,10 @@ interface Props {
   onTarget: (id: string, target: string) => void;
   onRemove: (id: string) => void;
   onDownload: (id: string) => void;
+  onInspect: (id: string) => void;
+  onStrip: (id: string) => void;
+  /** Name of an earlier file this one looks like. */
+  duplicate?: string;
 }
 
 function Status({ row, t }: { row: Row; t: Translate }) {
@@ -55,11 +59,12 @@ function Status({ row, t }: { row: Row; t: Translate }) {
   return null;
 }
 
-function FileRowImpl({ row, t, onTarget, onRemove, onDownload }: Props) {
+function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStrip, duplicate }: Props) {
   const r = row.result;
   const done = row.status === "done" && r?.ok;
   const locked = row.status === "working" || (r?.ok === false && r.code === "too_large");
   const notice = r?.ok && r.notice ? noticeMessage(t, r.notice) : null;
+  const detailable = row.src === "jpeg" || row.src === "png" || row.src === "webp";
   return (
     <li className="row card" data-status={row.status} aria-busy={row.status === "working"}>
       <div className="row__file">
@@ -91,6 +96,12 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload }: Props) {
 
       <div className="row__state">
         <Status row={row} t={t} />
+        {duplicate && (
+          <p className="notice notice--dup">
+            <Copy size={16} aria-hidden="true" />
+            <span>{t("row.duplicate", { name: duplicate })}</span>
+          </p>
+        )}
         {notice && (
           <p className="notice">
             <Info size={16} aria-hidden="true" />
@@ -106,6 +117,13 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload }: Props) {
             <span aria-hidden="true">{t("row.downloadShort")}</span>
           </Button>
         )}
+        <Menu
+          label={t("row.more", { name: row.file.name })}
+          items={[
+            { id: "inspect", label: t("menu.inspect"), icon: <FileSearch size={18} aria-hidden="true" />, disabled: !detailable, onSelect: () => onInspect(row.id) },
+            { id: "strip", label: t("menu.strip"), icon: <ShieldOff size={18} aria-hidden="true" />, disabled: !detailable, onSelect: () => onStrip(row.id) },
+          ]}
+        />
         <IconButton data-remove={row.id} label={t("row.remove", { name: row.file.name })} onClick={() => onRemove(row.id)}>
           <X size={20} aria-hidden="true" />
         </IconButton>
