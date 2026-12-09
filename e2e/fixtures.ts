@@ -165,18 +165,54 @@ export async function setQuality(page: Page, q: number): Promise<void> {
   await page.locator('input[type="range"]').fill(String(q));
 }
 
-export async function downloadRow(page: Page, index: number): Promise<{ name: string; bytes: Buffer }> {
+export type Downloaded = {
+  name: string;
+  bytes: Buffer;
+  /** Set when the browser showed the file in a new tab instead of saving it (Firefox does this for .webp and .avif). */
+  shownInTab?: { contentType: string };
+};
+
+/**
+ * Clicks the row's download button and returns the saved file. Firefox opens .webp and .avif in a new tab
+ * instead of firing a download event (observed on CI: no `download` event, one extra tab), so that outcome
+ * is accepted too: the bytes are then read back from the tab when the page allows it (they may be empty
+ * because the CSP `connect-src 'self'` can refuse fetching a blob: URL) and the document type is reported.
+ */
+export async function downloadRow(page: Page, index: number): Promise<Downloaded> {
   const row = rows(page).nth(index);
-  try {
-    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 20_000 }), row.getByRole("button", { name: /^Download / }).click()]);
-    return await readDownload(dl);
-  } catch (e) {
-    // Make CI failures self-explanatory: no screenshot or trace is needed to see what the row looked like.
-    const info = await row
-      .evaluate((el) => ({ status: el.getAttribute("data-status"), text: (el.textContent ?? "").trim().slice(0, 200), buttons: [...el.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")) }))
-      .catch(() => null);
-    throw new Error(`download did not start (${String(e).split(/\r?\n/)[0]}); row=${JSON.stringify(info)}`);
+  const button = row.getByRole("button", { name: /^Download / });
+  const label = (await button.getAttribute("aria-label")) ?? "";
+  const downloadP = page.waitForEvent("download", { timeout: 15_000 }).catch(() => null);
+  const popupP = page.context().waitForEvent("page", { timeout: 15_000 }).catch(() => null);
+  await button.click({ noWaitAfter: true, timeout: 15_000 });
+  const winner = await new Promise<{ dl?: Download; popup?: Page } | null>((resolve) => {
+    let pending = 2;
+    const settle = (v: { dl?: Download; popup?: Page } | null) => {
+      if (v) resolve(v);
+      else if (--pending === 0) resolve(null);
+    };
+    void downloadP.then((dl) => settle(dl && { dl }));
+    void popupP.then((popup) => settle(popup && { popup }));
+  });
+  if (winner?.dl) return readDownload(winner.dl);
+  if (winner?.popup) {
+    const popup = winner.popup;
+    try {
+      await popup.waitForURL(/^blob:/, { timeout: 10_000 });
+      const contentType = await popup.evaluate(() => document.contentType);
+      const bytes = await popup
+        .evaluate(async () => Array.from(new Uint8Array(await (await fetch(location.href)).arrayBuffer())))
+        .then((a) => Buffer.from(a), () => Buffer.alloc(0));
+      return { name: label.replace(/^Download /, ""), bytes, shownInTab: { contentType } };
+    } finally {
+      await popup.close().catch(() => undefined);
+    }
   }
+  // Make CI failures self-explanatory: no screenshot or trace is needed to see what the row looked like.
+  const info = await row
+    .evaluate((el) => ({ status: el.getAttribute("data-status"), text: (el.textContent ?? "").trim().slice(0, 200), buttons: [...el.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")) }))
+    .catch(() => null);
+  throw new Error(`neither a download nor a new tab appeared; row=${JSON.stringify(info)}`);
 }
 
 export async function readDownload(dl: Download): Promise<{ name: string; bytes: Buffer }> {
