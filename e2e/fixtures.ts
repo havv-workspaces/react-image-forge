@@ -207,6 +207,9 @@ export async function downloadRow(page: Page, index: number): Promise<Downloaded
       return { name: label.replace(/^Download /, ""), bytes, shownInTab: { contentType } };
     } finally {
       await popup.close().catch(() => undefined);
+      // The app tab lost focus when the saved file opened; a background tab does not run animation frames,
+      // so the next click would wait forever for the element to be "stable".
+      await page.bringToFront();
     }
   }
   // Make CI failures self-explanatory: no screenshot or trace is needed to see what the row looked like.
