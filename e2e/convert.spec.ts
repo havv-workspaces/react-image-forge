@@ -224,12 +224,19 @@ test("webp lossy quality", async ({ page }) => {
   await waitSettled(page, 1);
   const lowRow = rows(page).first();
   const noticeLow = await lowRow.locator(".notice").count();
+  const dbg = (s: string) => console.log(`DBG [${test.info().project.name}] ${s}`);
+  dbg("low: downloading");
   const low = await downloadRow(page, 0);
+  dbg(`low: got ${low.bytes.length} bytes, tab=${String(!!low.shownInTab)}; clearing`);
   await clearAll(page);
+  dbg("cleared; setting quality 100");
   await setQuality(page, 100);
+  dbg("quality set; uploading");
   await uploadFiles(page, pngFile("w.png", png));
   await waitSettled(page, 1);
+  dbg("settled; downloading high");
   const high = await downloadRow(page, 0);
+  dbg(`high: got ${high.bytes.length} bytes`);
   const fallback = noticeLow > 0 || (await rows(page).first().locator(".notice").count()) > 0;
   if (fallback) {
     await expect(page.locator(".notice").first()).toContainText(/lossless WebP/i);
