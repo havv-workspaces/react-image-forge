@@ -53,7 +53,7 @@ Cổng dành riêng: 5180 (dev), 4180 (preview), 8787 và 8788 (wrangler). Test 
 
 ## Triển khai
 
-Thủ công và chỉ chủ dự án làm: không có gì tự triển khai. Trước lần triển khai đầu, chủ dự án ghim artifact release của repo Rust bằng SHA-256: đặt `forge.version` thành tag release, chạy `pnpm forge:fetch --pin` rồi commit `forge.sha256` (chưa có; CI và Deploy sẽ lỗi nếu thiếu). Workflow **Deploy** chỉ chạy bằng tay trên `main`. Các bước, token Cloudflare và D1: `docs/deploy.md`. Kiểm tra Safari thủ công: `docs/safari-checklist.md`.
+Thủ công và chỉ chủ dự án làm: không có gì tự triển khai (đang chạy tại <https://image-forge.havv-tools.workers.dev>). Artifact release của repo Rust được ghim bằng SHA-256 trong `forge.sha256` (hiện là `v0.1.0`); muốn dùng Release mới hơn, đặt `forge.version`, chạy `pnpm forge:fetch --pin`, đối chiếu hash với trang Release rồi commit. Workflow **Deploy** chỉ chạy bằng tay trên `main`; push hay merge không bao giờ tự triển khai. Các bước, token Cloudflare và D1: `docs/deploy.md`. Kiểm tra Safari thủ công: `docs/safari-checklist.md`.
 
 ## Giấy phép
 

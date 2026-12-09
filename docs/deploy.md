@@ -47,6 +47,22 @@ wrangler d1 execute image-forge --remote --command "SELECT day, src, dst, ok, fa
 
 Rows older than 7 days are removed by the daily cron (`17 3 * * *`). Only counters are stored: no IP, user agent, file name or size.
 
-## Abuse protection (owner, in the Cloudflare dashboard)
+## Status (2026-12-09)
 
-`POST /api/events` is unauthenticated by design (no IP/User-Agent is read or stored). A script could burn the free 100,000 Worker requests per day and add junk counters. After the first deploy add a rate-limiting rule for `URI Path starts with /api/` (Security > WAF > Rate limiting rules; free plan allows one rule). Counters are advisory only; losing beacons never affects conversion.
+Deployed once by the owner with the manual **Deploy** workflow: `https://image-forge.havv-tools.workers.dev` (Worker `image-forge`, D1 database `image-forge`). Nothing deploys on push or merge: `deploy.yml` runs only on `workflow_dispatch`, on `main`, in the `production` environment (secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, allowed branch `main`). `ci.yml` runs on pushes to `dev` and on pull requests only.
+
+To ship a change: work on `dev` (CI must be green), open a pull request `dev` to `main`, merge it, then run **Actions > Deploy** on `main`. A change in the Rust repo reaches the site only through a new Release of `rust-image-forge`, then `forge.version` and `forge.sha256` here (`pnpm forge:fetch --pin`, compare the hashes with the Release page), then a Deploy.
+
+## Abuse protection
+
+`POST /api/events` is unauthenticated by design (no IP or User-Agent is read or stored). A script could burn the free 100,000 Worker requests per day (over the limit only `/api/*` answers 429; static files and conversion keep working) and add junk counters. Counters are advisory only; losing beacons never affects conversion.
+
+Not configured yet. Cloudflare's WAF rate-limiting rules are zone-level and the site runs on a `workers.dev` address, which is not a zone of the account, so the dashboard rule suggested earlier probably cannot be created until a custom domain is attached (not verified: confirm in the dashboard under Security > WAF, which needs a domain to be selected). Options when it matters: a custom domain plus a WAF rate-limiting rule for `URI Path starts with /api/`, or the Workers Rate Limiting binding (`[[ratelimits]]` in `wrangler.toml`, called from the Worker; needs a change in the Rust Worker and a new Release).
+
+## Dependency updates (Dependabot)
+
+Dependabot opens weekly pull requests against `dev` in both repos and security updates against the default branch. Merging one into `dev` only changes `dev`; it does not publish or deploy anything. Rules of thumb:
+
+- Merge only when CI is green. Development-only packages (for example `criterion`, benchmarks) are low risk.
+- The SVG packages (`resvg`, `usvg`, `svgtypes`, `roxmltree`) are the security boundary for SVG input (see the core repo's SVG limits): update them together in one change and re-run the whole SVG test suite and the fuzz smoke test before merging. Do not merge them one by one.
+- A major version of a tool (for example `vitest` 4 to 5) needs its own check; if CI is red, leave it.

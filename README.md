@@ -53,7 +53,7 @@ Reserved ports: 5180 (dev), 4180 (preview), 8787 and 8788 (wrangler). End-to-end
 
 ## Deploy
 
-Manual and owner-only: nothing deploys automatically. Before the first deploy the owner pins the Rust release artifacts by SHA-256: set `forge.version` to the release tag, run `pnpm forge:fetch --pin` and commit `forge.sha256` (not committed yet; CI and Deploy fail without it). The **Deploy** workflow runs only by hand on `main`. Steps, Cloudflare token and D1 setup: `docs/deploy.md`. Safari manual checks: `docs/safari-checklist.md`.
+Manual and owner-only: nothing deploys automatically (live at <https://image-forge.havv-tools.workers.dev>). The Rust release artifacts are pinned by SHA-256 in `forge.sha256` (currently `v0.1.0`); to use a newer Release, set `forge.version`, run `pnpm forge:fetch --pin`, compare the hashes with the Release page and commit. The **Deploy** workflow runs only by hand on `main`, and merging or pushing never deploys. Steps, Cloudflare token and D1 setup: `docs/deploy.md`. Safari manual checks: `docs/safari-checklist.md`.
 
 ## License
 
