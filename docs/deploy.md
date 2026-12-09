@@ -8,7 +8,7 @@ Source: <https://developers.cloudflare.com/workers/static-assets/billing-and-lim
 
 - Requests for static assets are free and unlimited; only requests that invoke Worker code count toward the Free plan limit of 100,000 per day.
 - With `run_worker_first = ["/api/*"]` (set in `wrangler.toml`), only `/api/*` requests invoke the Worker. If the daily limit is exceeded, those requests get 429; static files keep being served from the platform.
-- `public/_headers` applies to Worker static assets: verified locally with `wrangler dev --local` (the CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS headers were present on `/`, and the e2e test `security headers present` passed against `http://127.0.0.1:8788`). The docs page above does not state it explicitly, so confirm the headers once on the live URL after the first deploy.
+- `public/_headers` applies to Worker static assets: verified locally with `wrangler dev --local` (the CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS headers were present on `/`, and the e2e test `security headers present` passed against `http://127.0.0.1:8788`). The docs page above does not state it explicitly, so the headers were also checked on the live URL after the first deploy (2026-12-09, `https://image-forge.havv-tools.workers.dev`): `GET /` returns 200 with the same CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS headers; `/assets/*` (js, worker, `.wasm` as `application/wasm`) is `public, max-age=31536000, immutable`; `GET /api/foo` is 404, `GET` and `PUT` on `/api/events` are 405 with `Allow: POST`, and an empty `POST` is 400.
 
 Result: the single-Worker setup stays; the Cloudflare Pages fallback is not needed.
 
