@@ -159,7 +159,9 @@ export async function setTarget(page: Page, target: string): Promise<void> {
 }
 
 export async function clearAll(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /Clear all|Xóa tất cả/ }).click();
+  // noWaitAfter: after Firefox saves a .webp/.avif and opens it in a tab, the download navigation of this page
+  // never completes, and a normal click would wait for it ("scheduled navigations") until the test times out.
+  await page.getByRole("button", { name: /Clear all|Xóa tất cả/ }).click({ noWaitAfter: true });
 }
 
 export async function setQuality(page: Page, q: number): Promise<void> {
