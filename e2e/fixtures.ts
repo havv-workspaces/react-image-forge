@@ -198,7 +198,9 @@ export async function downloadRow(page: Page, index: number): Promise<Downloaded
   if (winner?.popup) {
     const popup = winner.popup;
     try {
-      await popup.waitForURL(/^blob:/, { timeout: 10_000 });
+      await popup.waitForURL(/^blob:/, { timeout: 5_000 }).catch(() => {
+        throw new Error(`a new tab opened but never showed a blob (url=${popup.url().slice(0, 80)}, closed=${popup.isClosed()}, tabs=${page.context().pages().length})`);
+      });
       const contentType = await popup.evaluate(() => document.contentType);
       const bytes = await popup
         .evaluate(async () => Array.from(new Uint8Array(await (await fetch(location.href)).arrayBuffer())))
