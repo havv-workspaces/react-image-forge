@@ -31,6 +31,8 @@
   --danger-soft: rgba(248, 113, 113, 0.12);
   --shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.6);
   --focus: #7dd3fc;
+  --ember: #fbbf24;
+  --glow: rgba(14, 165, 233, 0.16);
 }
 
 :root[data-theme="light"] {
@@ -54,6 +56,8 @@
   --danger-soft: rgba(185, 28, 28, 0.07);
   --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.18);
   --focus: #0369a1;
+  --ember: #b45309;
+  --glow: rgba(3, 105, 161, 0.1);
 }
 
 *,
@@ -71,8 +75,10 @@ body {
   font-family: var(--font);
   font-size: 1rem;
   line-height: 1.55;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
-  background: var(--bg);
+  background: radial-gradient(900px 360px at 50% -120px, var(--glow), transparent 70%) no-repeat, var(--bg);
+  background-color: var(--bg);
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.25s, color 0.25s;
 }
@@ -118,6 +124,13 @@ ul {
   display: grid;
   gap: 16px;
 }
+.side,
+.results {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
 .card {
   background: var(--card);
   border: 1px solid var(--border);
@@ -139,20 +152,17 @@ ul {
   gap: 10px;
   min-width: 0;
 }
-.brand__mark {
-  display: grid;
-  place-items: center;
+.brand__logo {
   flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--accent);
-}
-.brand__mark span {
-  width: 12px;
-  height: 12px;
-  border: 3px solid var(--accent-ink);
-  border-radius: 3px;
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  object-fit: contain;
+  /* crops the empty margin around the artwork where supported; elsewhere the whole image shows */
+  object-view-box: inset(10% 14% 6% 16%);
 }
 .brand__name {
   font-family: var(--mono);
@@ -220,10 +230,10 @@ ul {
 .hero {
   display: grid;
   gap: 12px;
-  padding: 8px 0 24px;
+  padding: 4px 0 20px;
 }
 .hero__title {
-  font-size: clamp(1.75rem, 6vw, 2.75rem);
+  font-size: clamp(1.625rem, 5.5vw, 2.5rem);
   line-height: 1.15;
   letter-spacing: -0.02em;
   font-weight: 800;
@@ -233,8 +243,8 @@ ul {
   display: inline-flex;
   align-items: flex-start;
   gap: 8px;
-  justify-self: start;
-  padding: 8px 14px;
+  align-self: start;
+  padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--accent-soft);
@@ -390,6 +400,7 @@ output {
 .list__title {
   font-size: 1.125rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .list__count {
   margin-left: 6px;
@@ -470,9 +481,28 @@ output {
   gap: 10px;
   min-width: 0;
 }
-.row__icon {
+.row__thumb {
+  display: grid;
+  place-items: center;
   flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--accent-soft);
   color: var(--accent-text);
+}
+.row__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.btn--dl {
+  padding: 0 12px;
+}
+.btn--dl span {
+  display: none;
 }
 .row__text {
   display: grid;
@@ -486,6 +516,9 @@ output {
 }
 .row__meta {
   color: var(--muted);
+}
+.sizes {
+  white-space: nowrap;
 }
 .row__convert {
   grid-area: convert;
@@ -534,7 +567,14 @@ output {
 }
 .status--working {
   align-items: center;
-  color: var(--text);
+  color: var(--ember);
+  font-weight: 600;
+}
+.pct {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-weight: 700;
 }
 .pct[data-dir="down"] {
   color: var(--ok);
@@ -558,6 +598,64 @@ output {
   margin-top: 2px;
 }
 
+/* ---------- empty state ---------- */
+.empty {
+  display: grid;
+  gap: 14px;
+  padding: 24px 20px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+.empty__title {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.empty__steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  color: var(--muted);
+}
+.empty__steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.empty__steps li::before {
+  content: counter(step);
+  counter-increment: step;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font: 700 0.8125rem var(--mono);
+}
+.empty__label {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+}
+
 /* indeterminate progress: CSS only */
 .bar {
   position: relative;
@@ -566,7 +664,7 @@ output {
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--ember) 22%, transparent);
 }
 .bar::after {
   content: "";
@@ -574,7 +672,7 @@ output {
   inset: 0 auto 0 0;
   width: 40%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--ember);
   animation: slide 1.1s var(--ease) infinite;
 }
 @keyframes slide {
@@ -610,21 +708,50 @@ output {
     align-items: center;
   }
   .row {
-    grid-template-columns: minmax(0, 1.6fr) auto minmax(0, 1.4fr) auto;
+    grid-template-columns: minmax(140px, 1.8fr) auto minmax(0, 1.5fr) auto;
     grid-template-areas: "file convert state actions";
     align-items: center;
   }
   .row__convert .control {
     width: 120px;
   }
+  .btn--dl {
+    padding: 0 16px;
+  }
+  .btn--dl span {
+    display: inline;
+  }
 }
 
 @media (min-width: 1024px) {
+  .app {
+    max-width: 1160px;
+  }
   .hero {
-    padding: 24px 0 32px;
+    padding: 16px 0 28px;
+  }
+  .main {
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .side {
+    position: sticky;
+    top: 16px;
+  }
+  .side .options {
+    grid-template-columns: 1fr;
+  }
+  .side .field--grow,
+  .side .field--check,
+  .side .field:first-child {
+    grid-column: auto;
+  }
+  .alert {
+    grid-column: 1 / -1;
   }
   .drop__btn {
-    min-height: 200px;
+    min-height: 220px;
   }
 }
 

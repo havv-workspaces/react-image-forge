@@ -161,7 +161,12 @@ test.describe("375 px layout", () => {
       const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, locale, colorScheme, baseURL: process.env.PLAYWRIGHT_BASE_URL?.trim() || "http://localhost:4180" });
       const page = await ctx.newPage();
       await gotoApp(page);
-      await expect(page.locator("html")).toHaveAttribute("lang", locale.startsWith("vi") ? "vi" : "en");
+      // English is the default whatever the browser locale; Vietnamese is an explicit choice.
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      if (locale.startsWith("vi")) {
+        await page.locator('.seg__btn[lang="vi"]').click();
+        await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+      }
       await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
       const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
       expect(await noScroll()).toBe(true);
