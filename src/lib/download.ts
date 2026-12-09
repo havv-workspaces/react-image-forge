@@ -2,7 +2,9 @@ const live = new Set<string>();
 
 /** Starts a download through a short-lived object URL; the URL is revoked shortly after the click. */
 export function saveBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
+  // A displayable type (image/webp, image/avif...) can make a browser open the file instead of saving it.
+  // octet-stream forces a download; the extension in `filename` still tells the OS what the file is.
+  const url = URL.createObjectURL(new Blob([blob], { type: "application/octet-stream" }));
   live.add(url);
   const a = document.createElement("a");
   a.href = url;
