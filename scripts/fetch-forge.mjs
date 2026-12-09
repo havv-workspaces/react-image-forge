@@ -5,6 +5,8 @@ import https from "node:https";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { buildPinText, parsePins, verifyPinned } from "./pins.mjs";
+import { verifyAttestation } from "./attest.mjs";
+import { installAsset } from "./install-asset.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const version = fs.readFileSync(path.join(root, "forge.version"), "utf8").trim();
@@ -17,6 +19,13 @@ function resetDir(dir) {
 }
 
 const wasmOnly = process.argv.includes("--wasm-only");
+// Releases from v0.2.0 on carry a build attestation; CI passes this flag (older tags have none).
+const verifyProvenance = process.argv.includes("--verify-attestation");
+if (verifyProvenance && (version === "local" || process.argv.includes("--pin"))) {
+  // Nothing would be verified: say so instead of printing a success.
+  console.error("forge:fetch: --verify-attestation needs a released forge.version (not `local`) and is not used with --pin");
+  process.exit(2);
+}
 
 function fetchLocal() {
   const base = path.resolve(root, "../../../rust/apps/image-forge");
@@ -125,9 +134,19 @@ async function fetchRelease() {
   const pins = parsePins(fs.readFileSync(pinFile, "utf8"));
   for (const [name, dest] of selected) {
     const tgz = await get(`${base}/${name}`);
-    verifyPinned(name, tgz, pins);
-    resetDir(dest);
-    extractTar(zlib.gunzipSync(tgz), dest);
+    installAsset({
+      name,
+      tgz,
+      pins,
+      dest,
+      repo: REPO,
+      provenance: verifyProvenance,
+      verifyPinned,
+      verifyAttestation,
+      reset: resetDir,
+      extract: (buf, to) => extractTar(zlib.gunzipSync(buf), to),
+    });
+    if (verifyProvenance) console.log(`forge:fetch: ${name} build attestation verified`);
     console.log(`forge:fetch: ${name} verified against forge.sha256 and extracted to ${path.relative(root, dest)}`);
   }
 }
