@@ -268,26 +268,34 @@ test("security headers present", async ({ request }) => {
 
 // Temporary diagnostic: for each target, does the download event fire and does the file finish writing? (each phase has its own timeout)
 test("diag: download phases per target", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(90_000);
+  test.skip(test.info().retry > 0, "diagnostic runs once");
   await gotoApp(page);
   const png = await makeImage(page, MIME.png, 160, 120);
-  const out: string[] = [];
+  // Printed immediately, so a hang still shows how far the test got.
+  const stage = (s: string) => console.log("DLSTAGE [" + test.info().project.name + "] " + s);
+  const out = { push: stage };
   const within = async <T,>(p: Promise<T>, ms: number): Promise<T | "TIMEOUT"> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const t = new Promise<"TIMEOUT">((res) => { timer = setTimeout(() => res("TIMEOUT"), ms); });
     try { return await Promise.race([p, t]); } finally { clearTimeout(timer); }
   };
-  for (const target of ["png", "jpeg", "bmp", "webp", "avif"]) {
+  for (const target of ["png", "webp"]) {
+    stage(`${target}: start`);
     await setTarget(page, target);
     if ((await rows(page).count()) > 0) await clearAll(page);
+    stage(`${target}: uploading`);
     await uploadFiles(page, pngFile("t.png", png));
-    await waitSettled(page, 1, 60_000);
+    await waitSettled(page, 1, 30_000);
+    stage(`${target}: converted, clicking download`);
     const t0 = Date.now();
     const evt = page.waitForEvent("download", { timeout: 6_000 }).catch(() => null);
     // noWaitAfter: do not wait for the navigation Firefox schedules for some downloads; we inspect the result ourselves.
     const click = await rows(page).first().getByRole("button", { name: /^Download / }).click({ timeout: 10_000, noWaitAfter: true }).then(() => "clicked", (e: unknown) => "click-failed:" + String(e).slice(0, 60));
+    stage(`${target}: click returned (${click}) after ${Date.now() - t0}ms; url=${page.url().slice(0, 40)} tabs=${page.context().pages().length}`);
     const dl = await evt;
     const tEvt = Date.now() - t0;
+    stage(`${target}: download event ${dl ? "fired" : "did not fire"} after ${tEvt}ms`);
     let fin = "no-event";
     let size = -1;
     if (dl) {
@@ -298,5 +306,4 @@ test("diag: download phases per target", async ({ page }) => {
     const url = page.url().slice(0, 40);
     out.push(`${target}: ${click} event=${dl ? `${tEvt}ms name=${dl.suggestedFilename()}` : "none"} finish=${fin} bytes=${size} pageUrl=${url} tabs=${page.context().pages().length}`);
   }
-  console.log(["DLDIAG [" + test.info().project.name + "]", ...out].join(String.fromCharCode(10) + "  "));
 });
