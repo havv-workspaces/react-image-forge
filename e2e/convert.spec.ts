@@ -277,6 +277,28 @@ test("webp lossy quality", async ({ page }) => {
   if (!fallback) expect(low.bytes.length).not.toBe(high.bytes.length);
 });
 
+// Needs the real headers (wrangler dev / deployed): vite preview does not apply public/_headers.
+test("page is cross-origin isolated, Trusted Types block foreign workers, conversion still works", async ({ page, browserName }) => {
+  test.skip(!process.env.PLAYWRIGHT_BASE_URL?.trim(), "needs wrangler dev / a deployed Worker");
+  await gotoApp(page);
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+  if (browserName === "chromium") {
+    const message = await page.evaluate(() => {
+      try {
+        new Worker("https://example.com/x.js");
+        return "created";
+      } catch (e) {
+        return (e as Error).message;
+      }
+    });
+    expect(message).toBe("Blocked script URL by the Trusted Types policy");
+  }
+  await setTarget(page, "webp");
+  await uploadFiles(page, pngFile("iso.png", await makeImage(page, MIME.png)));
+  await waitSettled(page, 1);
+  await expect(rows(page).first()).toHaveAttribute("data-status", "done");
+});
+
 test("privacy line is visible in EN and VI exactly", async ({ page }) => {
   await gotoApp(page);
   await expect(page.locator(".privacy")).toBeVisible();
@@ -294,9 +316,12 @@ test("security headers present", async ({ request }) => {
   expect(res.status()).toBe(200);
   const h = res.headers();
   const csp = h["content-security-policy"] ?? "";
-  for (const part of ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self' blob:", "connect-src 'self'", "object-src 'none'", "frame-ancestors 'none'"]) {
+  for (const part of ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self' blob:", "connect-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "require-trusted-types-for 'script'", "trusted-types default"]) {
     expect(csp).toContain(part);
   }
+  expect(h["cross-origin-opener-policy"]).toBe("same-origin");
+  expect(h["cross-origin-embedder-policy"]).toBe("require-corp");
+  expect(h["cross-origin-resource-policy"]).toBe("same-origin");
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["referrer-policy"]).toBe("no-referrer");
   expect(h["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
