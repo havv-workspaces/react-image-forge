@@ -224,22 +224,20 @@ test("webp lossy quality", async ({ page }) => {
   await waitSettled(page, 1);
   const lowRow = rows(page).first();
   const noticeLow = await lowRow.locator(".notice").count();
-  const dbg = (s: string) => console.log(`DBG [${test.info().project.name}] ${s}`);
-  dbg("low: downloading");
   const low = await downloadRow(page, 0);
-  dbg(`low: got ${low.bytes.length} bytes, tab=${String(!!low.shownInTab)}; clearing`);
-  await clearAll(page);
-  dbg("cleared; setting quality 100");
-  await setQuality(page, 100);
-  dbg("quality set; uploading");
-  await uploadFiles(page, pngFile("w.png", png));
-  await waitSettled(page, 1);
-  dbg("settled; downloading high");
-  const high = await downloadRow(page, 0);
-  dbg(`high: got ${high.bytes.length} bytes`);
-  const fallback = noticeLow > 0 || (await rows(page).first().locator(".notice").count()) > 0;
+  // Second conversion on a fresh page: on Firefox the first page is left with a download navigation that never
+  // completes after a .webp is saved and opened in a tab, and further clicks on it hang (observed on CI).
+  const page2 = await page.context().newPage();
+  await gotoApp(page2);
+  await setTarget(page2, "webp");
+  await setQuality(page2, 100);
+  await uploadFiles(page2, pngFile("w.png", png));
+  await waitSettled(page2, 1);
+  const noticeHigh = await rows(page2).first().locator(".notice").count();
+  const high = await downloadRow(page2, 0);
+  const fallback = noticeLow > 0 || noticeHigh > 0;
   if (fallback) {
-    await expect(page.locator(".notice").first()).toContainText(/lossless WebP/i);
+    await expect(page2.locator(".notice").first()).toContainText(/lossless WebP/i);
   }
   // Firefox shows .webp in a tab instead of saving it; the bytes may then be unreadable, so check the document type.
   for (const f of [low, high]) if (f.shownInTab) expect(f.shownInTab.contentType).toBe("image/webp");
