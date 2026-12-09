@@ -1,3 +1,4 @@
+import { createTranslator, readChoice, writeChoice, type Translate as SharedTranslate } from "@workspaces/shared";
 import type { ConvertNotice, ErrorCode } from "./forge/types";
 
 export type Lang = "en" | "vi";
@@ -135,34 +136,20 @@ const vi: Record<Key, string> = {
   "empty.step3": "Tải từng tệp hoặc cả ZIP",
 };
 
-const dict: Record<Lang, Record<Key, string>> = { en, vi };
+export type Translate = SharedTranslate<Key>;
 
-export type Translate = (key: Key, vars?: Record<string, string | number>) => string;
+const forLang = createTranslator<Lang, Key>({ en, vi });
+export const makeT = (lang: Lang): Translate => forLang(lang);
 
-export function makeT(lang: Lang): Translate {
-  const d = dict[lang];
-  return (key, vars) => {
-    const s = d[key];
-    return vars ? s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? "")) : s;
-  };
-}
+const LANGS = ["en", "vi"] as const;
 
+/** Stored choice only: English is the default whatever the browser language is. */
 export function detectLang(): Lang {
-  try {
-    const stored = localStorage.getItem(LANG_KEY);
-    if (stored === "en" || stored === "vi") return stored;
-  } catch {
-    // storage unavailable: fall through to the default
-  }
-  return "en";
+  return readChoice(LANG_KEY, LANGS) ?? "en";
 }
 
 export function saveLang(lang: Lang): void {
-  try {
-    localStorage.setItem(LANG_KEY, lang);
-  } catch {
-    // ignore: preference is simply not persisted
-  }
+  writeChoice(LANG_KEY, lang);
   document.documentElement.lang = lang;
 }
 

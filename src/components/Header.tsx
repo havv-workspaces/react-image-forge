@@ -1,6 +1,5 @@
-import { Moon, Sun } from "lucide-react";
+import { Segmented, ThemeToggle, type Theme } from "@workspaces/shared";
 import type { Lang, Translate } from "../i18n";
-import type { Theme } from "../theme";
 
 interface Props {
   t: Translate;
@@ -9,6 +8,11 @@ interface Props {
   onLang: (l: Lang) => void;
   onTheme: () => void;
 }
+
+const LANG_ITEMS = [
+  { value: "en", label: "EN" },
+  { value: "vi", label: "VI" },
+] as const;
 
 export function Header({ t, lang, theme, onLang, onTheme }: Props) {
   return (
@@ -19,22 +23,8 @@ export function Header({ t, lang, theme, onLang, onTheme }: Props) {
           <span className="brand__name">{t("app.name")}</span>
         </p>
         <div className="header__controls">
-          <div className="seg" role="group" aria-label={t("nav.language")}>
-            {(["en", "vi"] as const).map((l) => (
-              <button key={l} type="button" className="seg__btn" aria-pressed={lang === l} lang={l} onClick={() => onLang(l)}>
-                {l.toUpperCase()}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onTheme}
-            aria-label={theme === "dark" ? t("theme.light") : t("theme.dark")}
-            title={theme === "dark" ? t("theme.light") : t("theme.dark")}
-          >
-            {theme === "dark" ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
-          </button>
+          <Segmented items={LANG_ITEMS} value={lang} onChange={onLang} label={t("nav.language")} />
+          <ThemeToggle theme={theme} onToggle={onTheme} labelToLight={t("theme.light")} labelToDark={t("theme.dark")} />
         </div>
       </div>
       <div className="hero">

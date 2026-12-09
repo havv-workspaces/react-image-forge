@@ -1,3 +1,4 @@
+import "@workspaces/shared/styles.css";
 import "@fontsource-variable/figtree";
 import "@fontsource-variable/jetbrains-mono";
 import { StrictMode } from "react";

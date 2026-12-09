@@ -1,3 +1,4 @@
+import { revokeAllSaved, saveBlob, useTheme } from "@workspaces/shared";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { DropZone } from "./components/DropZone";
 import { EmptyState } from "./components/EmptyState";
@@ -7,12 +8,10 @@ import { OptionsBar } from "./components/OptionsBar";
 import { Privacy } from "./components/Privacy";
 import { timeoutFor } from "./forge/timeouts";
 import { errorMessage, detectLang, makeT, saveLang, type Lang } from "./i18n";
-import { saveBlob, revokeAll } from "./lib/download";
 import { Telemetry } from "./lib/telemetry";
 import { zipFiles } from "./lib/zip";
 import { DEFAULT_OPTIONS, type UiOptions } from "./options";
 import { rowsReducer, type Row } from "./state";
-import { applyTheme, detectTheme, type Theme } from "./theme";
 import { useRunner } from "./useRunner";
 import type { ConvertResult } from "./forge/types";
 
@@ -20,7 +19,7 @@ const SMALL_BATCH = 5;
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
-  const [theme, setTheme] = useState<Theme>(detectTheme);
+  const [theme, onTheme] = useTheme();
   const [options, setOptions] = useState<UiOptions>(DEFAULT_OPTIONS);
   const [rows, dispatch] = useReducer(rowsReducer, []);
   const [live, setLive] = useState("");
@@ -47,7 +46,7 @@ export default function App() {
     return () => {
       tel.dispose();
       telemetry.current = null;
-      revokeAll();
+      revokeAllSaved();
     };
   }, []);
 
@@ -141,11 +140,6 @@ export default function App() {
     setLang(l);
     saveLang(l);
   }, []);
-  const onTheme = useCallback(() => {
-    const next: Theme = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    applyTheme(next, true);
-  }, [theme]);
 
   const hasSvg = rows.some((r) => r.src === "svg");
 

@@ -1,3 +1,4 @@
+import { Button } from "@workspaces/shared";
 import { Archive, Trash2 } from "lucide-react";
 import type { Translate } from "../i18n";
 import type { Row } from "../state";
@@ -26,15 +27,15 @@ export function FileList({ t, rows, zipping, zipError, onTarget, onRemove, onDow
         </h2>
         <div className="list__actions">
           {doneCount >= 2 && (
-            <button type="button" className="btn btn--primary" disabled={zipping} onClick={onZip}>
+            <Button variant="primary" disabled={zipping} onClick={onZip}>
               <Archive size={18} aria-hidden="true" />
               {zipping ? t("list.zipping") : t("list.downloadAll")}
-            </button>
+            </Button>
           )}
-          <button type="button" className="btn" onClick={onClear}>
+          <Button onClick={onClear}>
             <Trash2 size={18} aria-hidden="true" />
             {t("list.clear")}
-          </button>
+          </Button>
         </div>
       </div>
       {zipError && (

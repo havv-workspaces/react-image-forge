@@ -1,4 +1,5 @@
 import { AlertCircle, ArrowRight, CheckCircle2, Download, Info, X } from "lucide-react";
+import { Button, IconButton } from "@workspaces/shared";
 import { memo } from "react";
 import { fmtBytes, pctChange } from "../format";
 import { formatLabel, WRITABLE_FORMATS } from "../formats";
@@ -100,14 +101,14 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload }: Props) {
 
       <div className="row__actions">
         {done && row.outName && (
-          <button type="button" className="btn btn--primary btn--dl" aria-label={t("row.download", { name: row.outName })} title={t("row.download", { name: row.outName })} onClick={() => onDownload(row.id)}>
+          <Button variant="primary" className="btn--dl" aria-label={t("row.download", { name: row.outName })} title={t("row.download", { name: row.outName })} onClick={() => onDownload(row.id)}>
             <Download size={20} aria-hidden="true" />
             <span aria-hidden="true">{t("row.downloadShort")}</span>
-          </button>
+          </Button>
         )}
-        <button type="button" className="icon-btn" data-remove={row.id} aria-label={t("row.remove", { name: row.file.name })} title={t("row.remove", { name: row.file.name })} onClick={() => onRemove(row.id)}>
+        <IconButton data-remove={row.id} label={t("row.remove", { name: row.file.name })} onClick={() => onRemove(row.id)}>
           <X size={20} aria-hidden="true" />
-        </button>
+        </IconButton>
       </div>
     </li>
   );
