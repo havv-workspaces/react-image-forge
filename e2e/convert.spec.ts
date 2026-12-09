@@ -283,18 +283,20 @@ test("diag: download phases per target", async ({ page }) => {
     await uploadFiles(page, pngFile("t.png", png));
     await waitSettled(page, 1, 60_000);
     const t0 = Date.now();
-    const evt = page.waitForEvent("download", { timeout: 15_000 }).catch(() => null);
-    const click = within(rows(page).first().getByRole("button", { name: /^Download / }).click({ timeout: 15_000 }).then(() => "clicked"), 16_000);
+    const evt = page.waitForEvent("download", { timeout: 6_000 }).catch(() => null);
+    // noWaitAfter: do not wait for the navigation Firefox schedules for some downloads; we inspect the result ourselves.
+    const click = await rows(page).first().getByRole("button", { name: /^Download / }).click({ timeout: 10_000, noWaitAfter: true }).then(() => "clicked", (e: unknown) => "click-failed:" + String(e).slice(0, 60));
     const dl = await evt;
     const tEvt = Date.now() - t0;
     let fin = "no-event";
     let size = -1;
     if (dl) {
-      const path = await within(dl.path(), 15_000);
+      const path = await within(dl.path(), 10_000);
       fin = path === "TIMEOUT" ? "path-TIMEOUT" : `ok:${String(await dl.failure())}`;
       if (typeof path === "string") size = fs.statSync(path).size;
     }
-    out.push(`${target}: click=${String(await click)} event=${dl ? `${tEvt}ms name=${dl.suggestedFilename()}` : "none"} finish=${fin} bytes=${size}`);
+    const url = page.url().slice(0, 40);
+    out.push(`${target}: ${click} event=${dl ? `${tEvt}ms name=${dl.suggestedFilename()}` : "none"} finish=${fin} bytes=${size} pageUrl=${url} tabs=${page.context().pages().length}`);
   }
   console.log(["DLDIAG [" + test.info().project.name + "]", ...out].join(String.fromCharCode(10) + "  "));
 });
