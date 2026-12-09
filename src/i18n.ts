@@ -31,6 +31,7 @@ const en = {
   "row.done": "Done",
   "row.error": "Failed",
   "row.same": "same size",
+  "row.downloadShort": "Download",
   "list.title": "Files",
   "list.count": "{n} files",
   "list.downloadAll": "Download all (.zip)",
@@ -60,6 +61,11 @@ const en = {
   "notice.webp_lossless_fallback": "This browser cannot encode lossy WebP, so lossless WebP was used (larger file).",
   "notice.first_frame_only": "Animated image: only the first frame was converted.",
   "fatal.noWasm": "The converter could not be loaded. Reload the page and try again.",
+  "empty.title": "Your converted files will appear here",
+  "empty.formats": "Supported formats",
+  "empty.step1": "Drop or paste images",
+  "empty.step2": "Pick a format and quality",
+  "empty.step3": "Download one by one or as a ZIP",
 } as const;
 
 export type Key = keyof typeof en;
@@ -92,6 +98,7 @@ const vi: Record<Key, string> = {
   "row.done": "Xong",
   "row.error": "Lỗi",
   "row.same": "cùng dung lượng",
+  "row.downloadShort": "Tải",
   "list.title": "Tệp",
   "list.count": "{n} tệp",
   "list.downloadAll": "Tải tất cả (.zip)",
@@ -121,6 +128,11 @@ const vi: Record<Key, string> = {
   "notice.webp_lossless_fallback": "Trình duyệt này không mã hóa được WebP có suy hao nên đã dùng WebP không suy hao (tệp lớn hơn).",
   "notice.first_frame_only": "Ảnh động: chỉ chuyển đổi khung hình đầu tiên.",
   "fatal.noWasm": "Không tải được bộ chuyển đổi. Hãy tải lại trang và thử lại.",
+  "empty.title": "Các tệp đã chuyển đổi sẽ hiện ở đây",
+  "empty.formats": "Định dạng hỗ trợ",
+  "empty.step1": "Thả hoặc dán ảnh",
+  "empty.step2": "Chọn định dạng và chất lượng",
+  "empty.step3": "Tải từng tệp hoặc cả ZIP",
 };
 
 const dict: Record<Lang, Record<Key, string>> = { en, vi };
@@ -140,9 +152,9 @@ export function detectLang(): Lang {
     const stored = localStorage.getItem(LANG_KEY);
     if (stored === "en" || stored === "vi") return stored;
   } catch {
-    // storage unavailable: fall through to the browser language
+    // storage unavailable: fall through to the default
   }
-  return typeof navigator !== "undefined" && /^vi\b/i.test(navigator.language ?? "") ? "vi" : "en";
+  return "en";
 }
 
 export function saveLang(lang: Lang): void {

@@ -1,10 +1,11 @@
-import { AlertCircle, ArrowRight, CheckCircle2, Download, FileImage, Info, X } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Download, Info, X } from "lucide-react";
 import { memo } from "react";
 import { fmtBytes, pctChange } from "../format";
 import { formatLabel, WRITABLE_FORMATS } from "../formats";
 import { timeoutFor } from "../forge/timeouts";
 import { errorMessage, noticeMessage, type Translate } from "../i18n";
 import type { Row } from "../state";
+import { Thumb } from "./Thumb";
 
 interface Props {
   row: Row;
@@ -31,7 +32,10 @@ function Status({ row, t }: { row: Row; t: Translate }) {
       <div className="status status--done">
         <CheckCircle2 size={18} aria-hidden="true" />
         <span>
-          {t("row.done")} <span className="mono">{fmtBytes(r.bytes.byteLength)}</span>{" "}
+          {t("row.done")}{" "}
+          <span className="mono sizes">
+            {fmtBytes(row.file.size)} → {fmtBytes(r.bytes.byteLength)}
+          </span>{" "}
           <span className="mono pct" data-dir={pct < 0 ? "down" : pct > 0 ? "up" : "same"}>
             {pct === 0 ? t("row.same") : `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`}
           </span>
@@ -58,7 +62,7 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload }: Props) {
   return (
     <li className="row card" data-status={row.status} aria-busy={row.status === "working"}>
       <div className="row__file">
-        <FileImage size={22} className="row__icon" aria-hidden="true" />
+        <Thumb file={row.file} src={row.src} />
         <div className="row__text">
           <span className="row__name">{row.file.name}</span>
           <span className="row__meta mono">
@@ -96,8 +100,9 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload }: Props) {
 
       <div className="row__actions">
         {done && row.outName && (
-          <button type="button" className="icon-btn icon-btn--accent" aria-label={t("row.download", { name: row.outName })} title={t("row.download", { name: row.outName })} onClick={() => onDownload(row.id)}>
+          <button type="button" className="btn btn--primary btn--dl" aria-label={t("row.download", { name: row.outName })} title={t("row.download", { name: row.outName })} onClick={() => onDownload(row.id)}>
             <Download size={20} aria-hidden="true" />
+            <span aria-hidden="true">{t("row.downloadShort")}</span>
           </button>
         )}
         <button type="button" className="icon-btn" data-remove={row.id} aria-label={t("row.remove", { name: row.file.name })} title={t("row.remove", { name: row.file.name })} onClick={() => onRemove(row.id)}>

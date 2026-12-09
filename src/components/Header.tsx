@@ -1,4 +1,4 @@
-import { Moon, ShieldCheck, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import type { Lang, Translate } from "../i18n";
 import type { Theme } from "../theme";
 
@@ -15,9 +15,7 @@ export function Header({ t, lang, theme, onLang, onTheme }: Props) {
     <header className="header">
       <div className="header__bar">
         <p className="brand">
-          <span className="brand__mark" aria-hidden="true">
-            <span />
-          </span>
+          <img className="brand__logo" src="/brand/mun-logo.webp" alt="" width={40} height={40} />
           <span className="brand__name">{t("app.name")}</span>
         </p>
         <div className="header__controls">
@@ -41,10 +39,6 @@ export function Header({ t, lang, theme, onLang, onTheme }: Props) {
       </div>
       <div className="hero">
         <h1 className="hero__title">{t("app.tagline")}</h1>
-        <p className="privacy">
-          <ShieldCheck size={18} aria-hidden="true" />
-          <span>{t("privacy")}</span>
-        </p>
       </div>
     </header>
   );

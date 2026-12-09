@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { DropZone } from "./components/DropZone";
+import { EmptyState } from "./components/EmptyState";
 import { FileList } from "./components/FileList";
 import { Header } from "./components/Header";
 import { OptionsBar } from "./components/OptionsBar";
+import { Privacy } from "./components/Privacy";
 import { timeoutFor } from "./forge/timeouts";
 import { errorMessage, detectLang, makeT, saveLang, type Lang } from "./i18n";
 import { saveBlob, revokeAll } from "./lib/download";
@@ -156,19 +158,28 @@ export default function App() {
             {t("fatal.noWasm")}
           </p>
         )}
-        <DropZone t={t} onFiles={addFiles} />
-        <OptionsBar t={t} value={options} showSvg={hasSvg} onChange={onOptions} onTarget={onGlobalTarget} />
-        <FileList
-          t={t}
-          rows={rows}
-          zipping={zipping}
-          zipError={zipError}
-          onTarget={onRowTarget}
-          onRemove={onRemove}
-          onDownload={onDownload}
-          onZip={onZip}
-          onClear={onClear}
-        />
+        <div className="side">
+          <DropZone t={t} onFiles={addFiles} />
+          <Privacy t={t} />
+          <OptionsBar t={t} value={options} showSvg={hasSvg} onChange={onOptions} onTarget={onGlobalTarget} />
+        </div>
+        <div className="results">
+          {rows.length === 0 ? (
+            <EmptyState t={t} />
+          ) : (
+            <FileList
+              t={t}
+              rows={rows}
+              zipping={zipping}
+              zipError={zipError}
+              onTarget={onRowTarget}
+              onRemove={onRemove}
+              onDownload={onDownload}
+              onZip={onZip}
+              onClear={onClear}
+            />
+          )}
+        </div>
       </main>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {live}
