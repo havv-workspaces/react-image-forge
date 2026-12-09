@@ -2,6 +2,7 @@
 // no binary fixtures are committed.
 import { expect, type Download, type Page } from "@playwright/test";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
 export interface UploadFile {
   name: string;
@@ -168,15 +169,15 @@ export async function setQuality(page: Page, q: number): Promise<void> {
 export type Downloaded = {
   name: string;
   bytes: Buffer;
-  /** Set when the browser showed the file in a new tab instead of saving it (Firefox does this for .webp and .avif). */
+  /** Set when Firefox saved the file and then opened it in a tab (it does this for .webp and .avif, with no `download` event). */
   shownInTab?: { contentType: string };
 };
 
 /**
- * Clicks the row's download button and returns the saved file. Firefox opens .webp and .avif in a new tab
- * instead of firing a download event (observed on CI: no `download` event, one extra tab), so that outcome
- * is accepted too: the bytes are then read back from the tab when the page allows it (they may be empty
- * because the CSP `connect-src 'self'` can refuse fetching a blob: URL) and the document type is reported.
+ * Clicks the row's download button and returns the saved file. For .webp and .avif Firefox saves the file and then
+ * opens the saved copy in a new tab, and Playwright reports no `download` event (observed on CI: one extra tab whose
+ * URL is a file: path in the test output directory). That outcome is accepted too: the bytes are read from that
+ * saved file and the tab's document type is reported. The name is taken from the button label in that case.
  */
 export async function downloadRow(page: Page, index: number): Promise<Downloaded> {
   const row = rows(page).nth(index);
@@ -198,13 +199,11 @@ export async function downloadRow(page: Page, index: number): Promise<Downloaded
   if (winner?.popup) {
     const popup = winner.popup;
     try {
-      await popup.waitForURL(/^blob:/, { timeout: 5_000 }).catch(() => {
-        throw new Error(`a new tab opened but never showed a blob (url=${popup.url().slice(0, 80)}, closed=${popup.isClosed()}, tabs=${page.context().pages().length})`);
+      await popup.waitForURL(/^file:/, { timeout: 5_000 }).catch(() => {
+        throw new Error(`a new tab opened but not on the saved file (url=${popup.url().slice(0, 80)}, closed=${popup.isClosed()}, tabs=${page.context().pages().length})`);
       });
       const contentType = await popup.evaluate(() => document.contentType);
-      const bytes = await popup
-        .evaluate(async () => Array.from(new Uint8Array(await (await fetch(location.href)).arrayBuffer())))
-        .then((a) => Buffer.from(a), () => Buffer.alloc(0));
+      const bytes = fs.readFileSync(fileURLToPath(popup.url()));
       return { name: label.replace(/^Download /, ""), bytes, shownInTab: { contentType } };
     } finally {
       await popup.close().catch(() => undefined);
