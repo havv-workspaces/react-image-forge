@@ -22,6 +22,7 @@
 /* ---------- header ---------- */
 .header__bar {
   display: flex;
+  flex-wrap: wrap; /* four theme choices plus language and background do not fit one line at 320px */
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -53,7 +54,9 @@
 }
 .header__controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 .hero {
@@ -317,7 +320,8 @@ output {
   color: var(--muted);
 }
 .sizes {
-  white-space: nowrap;
+  /* may wrap: in the four-column row the status column is narrow and the text must not run under the buttons */
+  overflow-wrap: anywhere;
 }
 .row__convert {
   grid-area: convert;
@@ -923,7 +927,7 @@ output {
   background: repeating-conic-gradient(var(--bg-soft) 0 25%, var(--card) 0 50%) 0 0 / 16px 16px;
 }
 
-/* the header controls (language, three themes, change background) leave no room for the name on a phone: the logo stays */
+/* the header controls (language, four scenes, change background) leave no room for the name on a phone: the logo stays */
 @media (max-width: 480px) {
   .brand__name {
     position: absolute;

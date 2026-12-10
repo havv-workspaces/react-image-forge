@@ -1,0 +1,156 @@
+/* The look of every card and control in each scene, over an unchanged layout: the shape tokens (corner radius, border
+   width, shadow, heading font) and decoration drawn with backgrounds and pseudo-elements. frames.test.ts keeps it to
+   that: no display/flex/grid/margin/padding, decoration pseudo-elements inert, text-free and confined to the card's
+   padding zone (a strip or corner within 18px of an edge), textures under text at most 6 % opaque (so the AA pairs
+   contrast.test.ts measures on flat colours still hold), the focus ring untouched. Loaded after palettes.css. */
+
+/* ---- decoration anchors: pseudo-elements are positioned against their card ---- */
+.card,
+.privacy,
+.drop__btn,
+.empty {
+  position: relative;
+}
+
+/* ================= Notebook: paper, ink, square stamps ================= */
+:root[data-theme="notebook"] {
+  --radius-card: 3px;
+  --radius-control: 3px;
+  --radius-medium: 3px;
+  --radius-small: 2px;
+  --radius-tiny: 2px;
+  --radius-pill: 6px;
+  --border-w: 2px;
+  --shadow-card: 5px 5px 0 rgba(29, 28, 25, 0.2);
+  --font-head: Georgia, "Times New Roman", serif;
+  --pad-card: 16px;
+}
+:root[data-theme="notebook"] .card,
+:root[data-theme="notebook"] .privacy {
+  background-image: repeating-linear-gradient(0deg, transparent 0 27px, rgba(29, 28, 25, 0.05) 27px 28px);
+}
+:root[data-theme="notebook"] .card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: rgba(200, 60, 50, 0.55);
+  pointer-events: none;
+}
+:root[data-theme="notebook"] .btn {
+  box-shadow: 2px 2px 0 var(--border-strong);
+}
+:root[data-theme="notebook"] .btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--border-strong);
+}
+
+/* ================= Workshop: riveted steel plates, switch buttons ================= */
+:root[data-theme="workshop"] {
+  --radius-card: 10px;
+  --radius-control: 7px;
+  --radius-medium: 8px;
+  --radius-small: 6px;
+  --radius-tiny: 4px;
+  --radius-pill: 12px;
+  --border-w: 2px;
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 10px 22px -10px rgba(0, 0, 0, 0.8);
+  --font-head: var(--font);
+  --pad-card: 16px;
+}
+:root[data-theme="workshop"] .card,
+:root[data-theme="workshop"] .privacy,
+:root[data-theme="workshop"] .drop__btn {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 45%), repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+}
+:root[data-theme="workshop"] .card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 7px 7px, #aab0b8 0 2px, #2c2f33 2.5px 3.5px, transparent 4px),
+    radial-gradient(circle at calc(100% - 7px) 7px, #aab0b8 0 2px, #2c2f33 2.5px 3.5px, transparent 4px),
+    radial-gradient(circle at 7px calc(100% - 7px), #aab0b8 0 2px, #2c2f33 2.5px 3.5px, transparent 4px),
+    radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #aab0b8 0 2px, #2c2f33 2.5px 3.5px, transparent 4px);
+  pointer-events: none;
+}
+:root[data-theme="workshop"] .btn {
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+:root[data-theme="workshop"] .btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+/* ================= Starry night: soft corners, brushed gold edge ================= */
+:root[data-theme="starry"] {
+  --radius-card: 24px;
+  --radius-control: 18px;
+  --radius-medium: 20px;
+  --radius-small: 14px;
+  --radius-tiny: 10px;
+  --radius-pill: 999px;
+  --border-w: 2px;
+  --shadow-card: 0 12px 36px -12px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(242, 194, 48, 0.18);
+  --font-head: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --pad-card: 16px;
+}
+:root[data-theme="starry"] .card,
+:root[data-theme="starry"] .privacy,
+:root[data-theme="starry"] .drop__btn {
+  background-image: radial-gradient(120% 90% at 100% 0, rgba(242, 194, 48, 0.05), transparent 60%);
+}
+:root[data-theme="starry"] .options::after,
+:root[data-theme="starry"] .empty::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  border-top-right-radius: inherit;
+  background: repeating-radial-gradient(circle at 100% 0, rgba(242, 194, 48, 0.4) 0 2px, transparent 2px 7px);
+  pointer-events: none;
+}
+
+/* ================= Terminal: black glass windows with a green glow ================= */
+:root[data-theme="terminal"] {
+  --radius-card: 0;
+  --radius-control: 0;
+  --radius-medium: 0;
+  --radius-small: 0;
+  --radius-tiny: 0;
+  --radius-pill: 2px;
+  --border-w: 1px;
+  --shadow-card: 0 0 0 1px rgba(45, 255, 143, 0.12), 0 0 26px -6px rgba(45, 255, 143, 0.38);
+  --font-head: var(--mono);
+  --pad-card: 14px;
+}
+:root[data-theme="terminal"] .card,
+:root[data-theme="terminal"] .privacy,
+:root[data-theme="terminal"] .drop__btn {
+  background-image: repeating-linear-gradient(0deg, rgba(45, 255, 143, 0.045) 0 1px, transparent 1px 3px);
+}
+:root[data-theme="terminal"] .options::before,
+:root[data-theme="terminal"] .empty::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  width: 30px;
+  height: 6px;
+  background:
+    radial-gradient(circle at 3px 3px, #ff8a4c 0 2.5px, transparent 3px),
+    radial-gradient(circle at 15px 3px, #ffc857 0 2.5px, transparent 3px),
+    radial-gradient(circle at 27px 3px, #2dff8f 0 2.5px, transparent 3px);
+  pointer-events: none;
+}
+:root[data-theme="terminal"] .btn:hover:not(:disabled),
+:root[data-theme="terminal"] .control:focus {
+  box-shadow: 0 0 12px -2px var(--accent);
+}
+:root[data-theme="terminal"] .hero__title {
+  text-shadow: 0 0 14px rgba(45, 255, 143, 0.35);
+}
