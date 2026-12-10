@@ -45,11 +45,17 @@ jobs:
           test "$(tr -d '[:space:]' < forge.version)" != "local"
           test -s forge.sha256
       # Same allow-list as ci.yml (see the comment there).
-      - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build esbuild,workerd
+      - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build "esbuild,workerd,!protobufjs"
       # Releases from v0.2.0 carry a build attestation: the tarballs must come from rust-image-forge's release workflow.
       - run: pnpm forge:fetch --verify-attestation
         env:
           GH_TOKEN: ${{ github.token }}
+      # The pinned on-device models (models.lock, about 180 MiB) are downloaded by `pnpm build`; the cache key is the
+      # lock file, so they are fetched again only when a pin changes. The build still verifies every hash.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/models
+          key: models-${{ hashFiles('models.lock') }}
       - run: pnpm build
       - name: Apply D1 migrations (remote)
         run: pnpm exec wrangler d1 migrations apply image-forge --remote

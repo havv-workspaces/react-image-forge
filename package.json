@@ -7,7 +7,8 @@
   "scripts": {
     "shared:link": "node scripts/link-shared.mjs --name react-shared --target ../../shared",
     "dev": "pnpm run shared:link && vite",
-    "build": "pnpm run shared:link && tsc --noEmit && vite build",
+    "build": "pnpm run shared:link && tsc --noEmit && vite build && node scripts/fetch-models.mjs",
+    "models:fetch": "node scripts/fetch-models.mjs",
     "preview": "vite preview",
     "test": "pnpm run shared:link && vitest run",
     "e2e": "pnpm build && playwright test",
@@ -21,6 +22,7 @@
     "@workspaces/shared": "link:vendor/react-shared",
     "fflate": "^0.8.2",
     "lucide-react": "^1.85.0",
+    "onnxruntime-web": "1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

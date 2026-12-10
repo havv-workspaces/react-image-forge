@@ -43,6 +43,10 @@ describe("buildPrecacheList", () => {
     const l = buildPrecacheList([...dist, "assets/image_forge_avif_mt_bg-a.wasm", "assets/image_forge_avif_mt-b.js"]);
     expect(l.some((p) => p.includes("avif_mt"))).toBe(false);
   });
+  it("never precaches the self-hosted ONNX Runtime files or the models: they are large and used on demand", () => {
+    const l = buildPrecacheList([...dist, "ort/ort.jspi.min.mjs", "ort/ort-wasm-simd-threaded.jspi.wasm", "models/isnet-general-use/manifest.json", "models/isnet-general-use/p/x.part0"]);
+    expect(l.some((p) => p.startsWith("/ort/") || p.startsWith("/models/"))).toBe(false);
+  });
   it("never lists an API path", () => {
     expect(buildPrecacheList([...dist, "api/events"]).some((p) => p.startsWith("/api"))).toBe(false);
   });

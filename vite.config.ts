@@ -1,10 +1,11 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { serviceWorkerPlugin } from "./vite-plugin-sw.ts";
+import { ortPlugin } from "./vite-plugin-ort.ts";
 
 // Reserved ports: 5180 (dev), 4180 (preview). Never 5173.
 export default defineConfig({
-  plugins: [react(), serviceWorkerPlugin()],
+  plugins: [react(), ortPlugin(), serviceWorkerPlugin()],
   // The shared library is linked from vendor/ (a junction locally, a checkout in CI): force one copy of
   // React whichever node_modules the shared sources resolve from.
   resolve: { dedupe: ["react", "react-dom"] },

@@ -5,6 +5,7 @@ const EXCLUDED = new Set(["_headers", "sw.js", "brand/mun-favicon.png"]);
 
 /** Large optional pieces: stored by the runtime cache the first time they are used, not at install (the Content
  *  Credentials verifier; the threads AVIF encoder, whose single-thread twin is precached for offline use). */
+const ON_DEMAND_DIRS = /^(ort|models)\//; // self-hosted ONNX Runtime and the on-device models: tens of MiB, used only by the AI features
 const OPTIONAL = /(^|\/)(image_forge_provenance[^/]*|provenance\.worker-[^/]*|image_forge_avif_mt[^/]*)$/;
 
 /**
@@ -15,7 +16,7 @@ export function buildPrecacheList(distFiles: readonly string[]): string[] {
   const out = new Set<string>(["/", "/index.html"]);
   for (const raw of distFiles) {
     const file = raw.replaceAll("\\", "/").replace(/^\/+/, "");
-    if (EXCLUDED.has(file) || file.endsWith(".map") || OPTIONAL.test(file) || file === "api" || file.startsWith("api/")) continue;
+    if (EXCLUDED.has(file) || file.endsWith(".map") || OPTIONAL.test(file) || ON_DEMAND_DIRS.test(file) || file === "api" || file.startsWith("api/")) continue;
     out.add(`/${file}`);
   }
   return [...out].sort();

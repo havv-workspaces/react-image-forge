@@ -16,3 +16,14 @@
 /sw.js
   Cache-Control: no-cache
   Service-Worker-Allowed: /
+
+# Model parts are content-addressed (hash in the file name) and never change; the manifest and the self-hosted
+# ONNX Runtime files keep their names across versions, so they are revalidated.
+/models/:id/p/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/models/:id/manifest.json
+  Cache-Control: no-cache
+
+/ort/*
+  Cache-Control: no-cache

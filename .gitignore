@@ -2,6 +2,7 @@ node_modules/
 dist/
 vendor/
 .wrangler/
+.cache/
 .env
 .env.*
 !.env.example

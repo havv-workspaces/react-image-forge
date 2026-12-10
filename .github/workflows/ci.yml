@@ -44,12 +44,18 @@ jobs:
           echo "Using image-forge release $v"
       # pnpm 12 fails a CI install on ignored build scripts. `--ignore-workspace` also ignores allowBuilds in pnpm-workspace.yaml
       # and package.json (tried: onlyBuiltDependencies, allowBuilds), so the two packages that need their scripts are named here.
-      - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build esbuild,workerd
+      - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build "esbuild,workerd,!protobufjs"
       # Releases from v0.2.0 carry a build attestation: the tarballs must come from rust-image-forge's release workflow.
       - run: pnpm forge:fetch --verify-attestation
         env:
           GH_TOKEN: ${{ github.token }}
       - run: pnpm test
+      # The pinned on-device models (models.lock, about 180 MiB) are downloaded by `pnpm build`; the cache key is the
+      # lock file, so they are fetched again only when a pin changes. The build still verifies every hash.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/models
+          key: models-${{ hashFiles('models.lock') }}
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm exec wrangler d1 migrations apply image-forge --local
