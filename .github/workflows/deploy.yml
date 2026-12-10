@@ -46,7 +46,10 @@ jobs:
           test -s forge.sha256
       # Same allow-list as ci.yml (see the comment there).
       - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build esbuild,workerd
-      - run: pnpm forge:fetch
+      # Releases from v0.2.0 carry a build attestation: the tarballs must come from rust-image-forge's release workflow.
+      - run: pnpm forge:fetch --verify-attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: pnpm build
       - name: Apply D1 migrations (remote)
         run: pnpm exec wrangler d1 migrations apply image-forge --remote
