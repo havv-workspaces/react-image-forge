@@ -1,0 +1,78 @@
+/* The three Van Gogh themes. Loaded after the shared styles, so each block overrides (or, for neutral, defines)
+   the shared colour tokens. contrast.test.ts keeps every pair at WCAG AA.
+   light   = Wheatfield  (cream and straw, cobalt accent)
+   dark    = Starry Night (night blue, chrome yellow accent)
+   neutral = Cafe Terrace (blue night, lamp orange accent) */
+
+:root[data-theme="light"] {
+  --bg: #fbf5e6;
+  --bg-soft: #f4ead0;
+  --card: #fffdf6;
+  --card-hover: #fbf5e6;
+  --field: #fffdf6;
+  --border: #e2d6b5;
+  --border-strong: #7a6a43;
+  --text: #2a2412;
+  --muted: #5c5133;
+  --accent: #1f4e9c;
+  --accent-ink: #ffffff;
+  --accent-text: #1f4e9c;
+  --accent-soft: rgba(31, 78, 156, 0.09);
+  --ok: #1f6b3d;
+  --warn: #8a4b08;
+  --danger: #a61b1b;
+  --danger-soft: rgba(166, 27, 27, 0.07);
+  --shadow: 0 10px 30px -12px rgba(42, 36, 18, 0.22);
+  --focus: #1f4e9c;
+  --ember: #a35a00;
+  --glow: rgba(31, 78, 156, 0.1);
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b1733;
+  --bg-soft: #0f1d42;
+  --card: #101f45;
+  --card-hover: #14264f;
+  --field: #0d1a3b;
+  --border: rgba(255, 255, 255, 0.18);
+  --border-strong: rgba(255, 255, 255, 0.5);
+  --text: #eef2fc;
+  --muted: #a9b6d6;
+  --accent: #f2c230;
+  --accent-ink: #1a1300;
+  --accent-text: #f2c230;
+  --accent-soft: rgba(242, 194, 48, 0.14);
+  --ok: #6ee7b7;
+  --warn: #fcd34d;
+  --danger: #fca5a5;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.65);
+  --focus: #f7d96a;
+  --ember: #f7a531;
+  --glow: rgba(242, 194, 48, 0.14);
+}
+
+:root[data-theme="neutral"] {
+  color-scheme: dark;
+  --bg: #0e1f2e;
+  --bg-soft: #12283a;
+  --card: #13293c;
+  --card-hover: #17314a;
+  --field: #0f2234;
+  --border: rgba(255, 255, 255, 0.18);
+  --border-strong: rgba(255, 255, 255, 0.5);
+  --text: #eef3f7;
+  --muted: #a9bccb;
+  --accent: #e8833a;
+  --accent-ink: #1e0d00;
+  --accent-text: #f0a060;
+  --accent-soft: rgba(232, 131, 58, 0.14);
+  --ok: #6ee7b7;
+  --warn: #fcd34d;
+  --danger: #fca5a5;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.65);
+  --focus: #f6c070;
+  --ember: #f3d36b;
+  --glow: rgba(232, 131, 58, 0.14);
+}

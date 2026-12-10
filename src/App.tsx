@@ -23,6 +23,7 @@ import { canStreamZip, checkStreamable, pickZipHandle, zipFiles, zipToFile } fro
 import { DEFAULT_OPTIONS, type UiOptions } from "./options";
 import { guessFormat, MAX_FILE_BYTES, rowsReducer, type Row } from "./state";
 import { registerServiceWorker } from "./sw/register";
+import { systemTheme, THEMES, type AppTheme } from "./theme/themes";
 import { useRunner } from "./useRunner";
 import type { ConvertResult } from "./forge/types";
 
@@ -30,7 +31,7 @@ const SMALL_BATCH = 5;
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
-  const [theme, onTheme] = useTheme();
+  const [theme, onTheme] = useTheme("theme", THEMES, systemTheme) as [AppTheme, (t: AppTheme) => void];
   const toast = useToast();
   const [options, setOptions] = useState<UiOptions>(DEFAULT_OPTIONS);
   const [rows, dispatch] = useReducer(rowsReducer, []);

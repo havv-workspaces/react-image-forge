@@ -1,12 +1,14 @@
-import { Segmented, ThemeToggle, type Theme } from "@workspaces/shared";
+import { Segmented, ThemeSwitch } from "@workspaces/shared";
+import { Moon, Palette, Sun } from "lucide-react";
 import type { Lang, Translate } from "../i18n";
+import type { AppTheme } from "../theme/themes";
 
 interface Props {
   t: Translate;
   lang: Lang;
-  theme: Theme;
+  theme: AppTheme;
   onLang: (l: Lang) => void;
-  onTheme: () => void;
+  onTheme: (theme: AppTheme) => void;
 }
 
 const LANG_ITEMS = [
@@ -24,7 +26,16 @@ export function Header({ t, lang, theme, onLang, onTheme }: Props) {
         </p>
         <div className="header__controls">
           <Segmented items={LANG_ITEMS} value={lang} onChange={onLang} label={t("nav.language")} />
-          <ThemeToggle theme={theme} onToggle={onTheme} labelToLight={t("theme.light")} labelToDark={t("theme.dark")} />
+          <ThemeSwitch
+            label={t("nav.theme")}
+            value={theme}
+            onChange={(v) => onTheme(v as AppTheme)}
+            themes={[
+              { value: "light", label: t("theme.light"), icon: <Sun size={18} aria-hidden="true" /> },
+              { value: "dark", label: t("theme.dark"), icon: <Moon size={18} aria-hidden="true" /> },
+              { value: "neutral", label: t("theme.neutral"), icon: <Palette size={18} aria-hidden="true" /> },
+            ]}
+          />
         </div>
       </div>
       <div className="hero">
