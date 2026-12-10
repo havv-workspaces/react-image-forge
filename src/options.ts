@@ -7,6 +7,8 @@ export interface UiOptions {
   maxWidth: string;
   maxHeight: string;
   svgWidth: string;
+  /** Output size budget in KB; empty = off. Applies to jpeg and webp. */
+  targetKb: string;
 }
 
 export const DEFAULT_OPTIONS: UiOptions = {
@@ -16,11 +18,13 @@ export const DEFAULT_OPTIONS: UiOptions = {
   maxWidth: "",
   maxHeight: "",
   svgWidth: "1024",
+  targetKb: "",
 };
 
 export const SVG_MIN = 16;
 export const SVG_MAX = 16384;
 const DIM_MAX = 65535;
+export const TARGET_KB_MAX = 100_000;
 
 /** Positive integer within [min, max] (clamped), or undefined when empty/invalid. */
 export function parseDim(raw: string, min = 1, max = DIM_MAX): number | undefined {
@@ -35,6 +39,10 @@ export function toConvertOptions(ui: UiOptions, target: string): ConvertOptions 
     quality: Math.min(100, Math.max(1, Math.round(ui.quality))),
     svgWidth: parseDim(ui.svgWidth, SVG_MIN, SVG_MAX) ?? 1024,
   };
+  if (target === "jpeg" || target === "webp") {
+    const kb = parseDim(ui.targetKb, 1, TARGET_KB_MAX);
+    if (kb !== undefined) out.targetBytes = kb * 1024;
+  }
   if (ui.resize) {
     const w = parseDim(ui.maxWidth);
     const h = parseDim(ui.maxHeight);

@@ -16,9 +16,11 @@ export interface ConvertOptions {
   maxWidth?: number;
   maxHeight?: number;
   svgWidth?: number;
+  /** Output size budget in bytes (jpeg/webp only; other targets ignore it). */
+  targetBytes?: number;
 }
 
-export type ConvertNotice = "webp_lossless_fallback" | "first_frame_only";
+export type ConvertNotice = "webp_lossless_fallback" | "first_frame_only" | "target_unreachable";
 
 export type ConvertResult =
   | { ok: true; bytes: ArrayBuffer; mime: string; extension: string; notice?: ConvertNotice; srcFormat?: string }

@@ -12,6 +12,16 @@ describe("toConvertOptions", () => {
     expect(toConvertOptions({ ...DEFAULT_OPTIONS, svgWidth: "99999" }, "png").svgWidth).toBe(16384);
     expect(toConvertOptions({ ...DEFAULT_OPTIONS, svgWidth: "" }, "png").svgWidth).toBe(1024);
   });
+  it("target size (KB) applies only to jpeg and webp, as bytes", () => {
+    const ui = { ...DEFAULT_OPTIONS, targetKb: "20" };
+    expect(toConvertOptions(ui, "jpeg").targetBytes).toBe(20 * 1024);
+    expect(toConvertOptions(ui, "webp").targetBytes).toBe(20 * 1024);
+    expect(toConvertOptions(ui, "png").targetBytes).toBeUndefined();
+    expect(toConvertOptions({ ...ui, targetKb: "" }, "jpeg").targetBytes).toBeUndefined();
+    expect(toConvertOptions({ ...ui, targetKb: "abc" }, "jpeg").targetBytes).toBeUndefined();
+    expect(toConvertOptions({ ...ui, targetKb: "0" }, "jpeg").targetBytes).toBe(1024);
+    expect(toConvertOptions({ ...ui, targetKb: "999999999" }, "jpeg").targetBytes).toBe(100_000 * 1024);
+  });
   it("parseDim rejects non-integers", () => {
     expect(parseDim("1e3")).toBeUndefined();
     expect(parseDim("-4")).toBeUndefined();

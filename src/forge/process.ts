@@ -1,4 +1,5 @@
 import { choosePath } from "./route";
+import { searchTarget } from "./target";
 import type { ConvertNotice, ConvertOptions, ConvertResult, ErrorCode } from "./types";
 
 /** Structural view of the wasm package (kept independent of the vendored .d.ts). */
@@ -15,6 +16,7 @@ export interface WasmApi {
   convert(bytes: Uint8Array, options: WasmOptions): Uint8Array;
   prepare(bytes: Uint8Array, options: WasmOptions): { width: number; height: number; rgba: Uint8Array };
   convertRgba(rgba: Uint8Array, width: number, height: number, options: WasmOptions): Uint8Array;
+  convertToTarget(bytes: Uint8Array, options: WasmOptions, targetBytes: number): { bytes: Uint8Array; quality: number; reached: boolean };
 }
 
 interface BitmapLike {
@@ -93,6 +95,11 @@ export function isAvif(buf: ArrayBuffer): boolean {
   return false;
 }
 
+function isJpeg(target: string): boolean {
+  const t = target.toLowerCase();
+  return t === "jpeg" || t === "jpg";
+}
+
 function wasmOptions(o: ConvertOptions): WasmOptions {
   const out: WasmOptions = { target: o.target, quality: o.quality };
   if (o.maxWidth !== undefined) out.maxWidth = o.maxWidth;
@@ -143,7 +150,16 @@ async function run(wasm: WasmApi, file: ArrayBuffer, opts: ConvertOptions, env: 
       if (!ctx) return { ok: false, code: "unsupported" };
       ctx.drawImage(bitmap, 0, 0);
       const d = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
-      const out = wasm.convertRgba(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), bitmap.width, bitmap.height, wo);
+      const rgba = new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+      if (opts.targetBytes !== undefined && isJpeg(opts.target)) {
+        const t = await searchTarget(
+          async (q) => wasm.convertRgba(rgba, bitmap.width, bitmap.height, { ...wo, quality: q }),
+          (u) => u.byteLength,
+          opts.targetBytes,
+        );
+        if (t) return ok(wasm, opts, exactBuffer(t.value), "avif", t.reached ? undefined : "target_unreachable");
+      }
+      const out = wasm.convertRgba(rgba, bitmap.width, bitmap.height, wo);
       return ok(wasm, opts, exactBuffer(out), "avif");
     } finally {
       bitmap.close();
@@ -154,12 +170,32 @@ async function run(wasm: WasmApi, file: ArrayBuffer, opts: ConvertOptions, env: 
   const info = wasm.probe(bytes);
   let notice: ConvertNotice | undefined = info.animated ? "first_frame_only" : undefined;
 
-  const lossyPossible = opts.target === "webp" && opts.quality < 100 && (await env.detectLossyWebp());
+  if (opts.targetBytes !== undefined && isJpeg(opts.target)) {
+    const t = wasm.convertToTarget(bytes, wo, opts.targetBytes);
+    return ok(wasm, opts, exactBuffer(t.bytes), info.format, t.reached ? notice : "target_unreachable");
+  }
+
+  const lossyPossible = opts.target === "webp" && (opts.quality < 100 || opts.targetBytes !== undefined) && (await env.detectLossyWebp());
   const path = choosePath(info.format, opts, lossyPossible);
 
   if (path === "webp_lossy") {
     const p = wasm.prepare(bytes, wo);
     const img = new env.ImageData(new Uint8ClampedArray(p.rgba.buffer as ArrayBuffer, p.rgba.byteOffset, p.rgba.byteLength), p.width, p.height);
+    if (opts.targetBytes !== undefined) {
+      const t = await searchTarget((q) => env.encodeWebpLossy(img, q), (b) => b.size, opts.targetBytes);
+      if (t) {
+        return {
+          ok: true,
+          bytes: await t.value.arrayBuffer(),
+          mime: "image/webp",
+          extension: "webp",
+          srcFormat: info.format,
+          ...(!t.reached ? { notice: "target_unreachable" as const } : notice ? { notice } : {}),
+        };
+      }
+      notice = "webp_lossless_fallback";
+      return ok(wasm, opts, exactBuffer(wasm.convert(bytes, wo)), info.format, notice);
+    }
     const blob = await env.encodeWebpLossy(img, opts.quality);
     if (blob) {
       return { ok: true, bytes: await blob.arrayBuffer(), mime: "image/webp", extension: "webp", srcFormat: info.format, ...(notice ? { notice } : {}) };

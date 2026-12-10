@@ -18,6 +18,7 @@ function makeWasm(over: Partial<WasmApi> = {}): WasmApi {
     convert: () => new Uint8Array([1, 2, 3]),
     prepare: () => ({ width: 1, height: 1, rgba: new Uint8Array([0, 0, 0, 255]) }),
     convertRgba: () => new Uint8Array([9, 9]),
+    convertToTarget: () => ({ bytes: new Uint8Array([5, 5]), quality: 70, reached: true }),
     ...over,
   };
 }
@@ -148,6 +149,74 @@ describe("processFile", () => {
     const r = await processFile(wasm, bytes(1), jpegToPng, makeEnv());
     expect(r).toEqual({ ok: false, code: "corrupt" });
     expect(JSON.stringify(r)).not.toContain(MARKER);
+  });
+});
+
+describe("target size", () => {
+  const png = { target: "jpeg", quality: 80, targetBytes: 2000 };
+
+  it("jpeg uses wasm.convertToTarget with the byte budget and ignores quality", async () => {
+    const wasm = makeWasm();
+    const spy = vi.spyOn(wasm, "convertToTarget");
+    const r = await processFile(wasm, bytes(1), png, makeEnv());
+    expect(spy).toHaveBeenCalledOnce();
+    expect(spy.mock.calls[0][2]).toBe(2000);
+    expect(r.ok && new Uint8Array(r.bytes)).toEqual(new Uint8Array([5, 5]));
+    expect(r.ok && r.notice).toBeUndefined();
+    expect(r.ok && r.mime).toBe("image/jpeg");
+  });
+
+  it("unreached jpeg target adds notice target_unreachable", async () => {
+    const wasm = makeWasm({ convertToTarget: () => ({ bytes: new Uint8Array([1]), quality: 1, reached: false }) });
+    const r = await processFile(wasm, bytes(1), png, makeEnv());
+    expect(r.ok && r.notice).toBe("target_unreachable");
+  });
+
+  it("webp target searches the browser lossy encoder, at most 8 encodes", async () => {
+    const sizes: number[] = [];
+    const env = makeEnv({
+      encodeWebpLossy: vi.fn(async (_img: ImageData, q: number) => {
+        sizes.push(q);
+        return new Blob([new Uint8Array(q * 10)], { type: "image/webp" });
+      }),
+    });
+    const r = await processFile(makeWasm(), bytes(1), { target: "webp", quality: 80, targetBytes: 500 }, env);
+    expect(r.ok && r.bytes.byteLength).toBe(500);
+    expect(sizes.length).toBeLessThanOrEqual(8);
+    expect(r.ok && r.notice).toBeUndefined();
+  });
+
+  it("webp target too small returns the smallest result with target_unreachable", async () => {
+    const env = makeEnv({
+      encodeWebpLossy: vi.fn(async (_i: ImageData, q: number) => new Blob([new Uint8Array(q * 10)], { type: "image/webp" })),
+    });
+    const r = await processFile(makeWasm(), bytes(1), { target: "webp", quality: 80, targetBytes: 5 }, env);
+    expect(r.ok && r.bytes.byteLength).toBe(10);
+    expect(r.ok && r.notice).toBe("target_unreachable");
+  });
+
+  it("webp target without a lossy encoder falls back to lossless, not target_unreachable", async () => {
+    const env = makeEnv({ detectLossyWebp: async () => false });
+    const r = await processFile(makeWasm(), bytes(1), { target: "webp", quality: 80, targetBytes: 500 }, env);
+    expect(r.ok && r.notice).not.toBe("target_unreachable");
+    expect(r.ok && new Uint8Array(r.bytes)).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("jpeg from AVIF searches convertRgba (convertToTarget takes encoded bytes)", async () => {
+    const wasm = makeWasm({ convertRgba: (_r, _w, _h, o) => new Uint8Array((o.quality ?? 0) * 10) });
+    const spy = vi.spyOn(wasm, "convertToTarget");
+    const ftyp = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0]).buffer;
+    const r = await processFile(wasm, ftyp, { target: "jpeg", quality: 80, targetBytes: 300 }, makeEnv());
+    expect(spy).not.toHaveBeenCalled();
+    expect(r.ok && r.bytes.byteLength).toBe(300);
+  });
+
+  it("targetBytes on a non-jpeg/webp target is ignored", async () => {
+    const wasm = makeWasm();
+    const spy = vi.spyOn(wasm, "convertToTarget");
+    const r = await processFile(wasm, bytes(1), { target: "png", quality: 80, targetBytes: 10 }, makeEnv());
+    expect(spy).not.toHaveBeenCalled();
+    expect(r.ok && new Uint8Array(r.bytes)).toEqual(new Uint8Array([1, 2, 3]));
   });
 });
 
