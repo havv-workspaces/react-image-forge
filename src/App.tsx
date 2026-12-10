@@ -6,6 +6,8 @@ import { FileList } from "./components/FileList";
 import { AiWorkbench } from "./components/AiWorkbench";
 import { ModeBar } from "./components/ModeBar";
 import { AiJobsProvider } from "./ai/AiJobsContext";
+import { rowsBusy } from "./theme/motion/layer";
+import { MotionLayer } from "./theme/motion/MotionLayer";
 import { isAiMode, type Mode } from "./mode";
 import { CompareSheet } from "./components/CompareSheet";
 import { EditorSheet } from "./components/EditorSheet";
@@ -292,6 +294,7 @@ export default function App() {
     <div className="app">
       <Header t={t} lang={lang} theme={theme} onLang={onLang} onTheme={onTheme} onBackground={onBackground} />
       <AiJobsProvider>
+      <MotionLayer theme={theme} convertBusy={rowsBusy(rows)} />
       <main id="main">
         <ModeBar t={t} mode={mode} onChange={setMode} />
         <div className="main" role="tabpanel" id="mode-panel" aria-labelledby={`tab-${mode}`}>
