@@ -34,6 +34,7 @@ function fetchLocal() {
   const wasmSrc = path.join(base, "crates/wasm/pkg");
   const provSrc = path.join(base, "crates/provenance/pkg");
   const avifSrc = path.join(base, "crates/wasm-avif/pkg");
+  const avifMtSrc = path.join(base, "crates/wasm-avif/pkg-mt");
   const buildSrc = path.join(base, "crates/worker/build");
   const migSrc = path.join(base, "migrations");
   const needed = wasmOnly ? [wasmSrc] : [wasmSrc, buildSrc, migSrc];
@@ -54,6 +55,14 @@ function fetchLocal() {
   if (fs.existsSync(avifSrc)) {
     resetDir(path.join(vendor, "avif"));
     fs.cpSync(avifSrc, path.join(vendor, "avif"), { recursive: true });
+  }
+  // the threads build (nightly, see the Rust repo's docs/threads.md): optional, the single-thread package is the fallback
+  // (a stale copy from an earlier build is removed, or the app would pair it with the fresh single-thread package)
+  if (fs.existsSync(avifMtSrc)) {
+    resetDir(path.join(vendor, "avif-mt"));
+    fs.cpSync(avifMtSrc, path.join(vendor, "avif-mt"), { recursive: true });
+  } else {
+    fs.rmSync(path.join(vendor, "avif-mt"), { recursive: true, force: true });
   }
   if (wasmOnly) {
     console.log("forge:fetch: copied local wasm package into vendor/wasm (--wasm-only)");
@@ -129,21 +138,24 @@ function extractTar(buf, dest) {
 async function fetchRelease() {
   const tag = /^v/.test(version) ? version : `v${version}`;
   const base = `https://github.com/${REPO}/releases/download/${tag}`;
-  const assetNames = ["wasm", "worker", "provenance", "avif"].map((k) => `image-forge-${k}-${tag}.tgz`);
+  const assetNames = ["wasm", "worker", "provenance", "avif", "avif-mt"].map((k) => `image-forge-${k}-${tag}.tgz`);
   const pinFile = path.join(root, "forge.sha256");
 
   if (process.argv.includes("--pin")) {
     // Owner step: review the printed hashes against the release, then commit forge.sha256.
     const sums = (await get(`${base}/SHA256SUMS`)).toString("utf8");
     // provenance (v0.2.0 and later) and avif (releases that split the encoder out) are pinned only when the release has them
-    fs.writeFileSync(pinFile, buildPinText(sums, assetNames.filter((n) => /-(provenance|avif)-/.test(n) ? sums.includes(n) : true), tag));
+    fs.writeFileSync(pinFile, buildPinText(sums, assetNames.filter((n) => /-(provenance|avif|avif-mt)-/.test(n) ? sums.includes(n) : true), tag));
     console.log(`forge:fetch: wrote forge.sha256 for ${tag}; review it, then commit`);
     return;
   }
 
   if (!fs.existsSync(pinFile)) throw new Error("forge.sha256 is missing; run `pnpm forge:fetch --pin` and commit it");
   const pins = parsePins(fs.readFileSync(pinFile, "utf8"));
-  for (const { name, dir } of selectAssets(tag, pins, { wasmOnly })) {
+  const selected = selectAssets(tag, pins, { wasmOnly });
+  // a threads package left by an earlier fetch must not outlive the pin that no longer lists it
+  if (!selected.some((a) => a.dir === "avif-mt")) fs.rmSync(path.join(vendor, "avif-mt"), { recursive: true, force: true });
+  for (const { name, dir } of selected) {
     const dest = path.join(vendor, dir);
     const tgz = await get(`${base}/${name}`);
     installAsset({

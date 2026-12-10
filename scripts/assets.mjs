@@ -8,6 +8,8 @@ export function selectAssets(tag, pins, { wasmOnly }) {
     { name: `image-forge-worker-${tag}.tgz`, dir: "worker", required: true, server: true },
     { name: `image-forge-provenance-${tag}.tgz`, dir: "provenance", required: false },
     { name: `image-forge-avif-${tag}.tgz`, dir: "avif", required: false },
+    // the same encoder built for threads (v0.3.0 and later): used only on a cross-origin-isolated page with 3+ cores
+    { name: `image-forge-avif-mt-${tag}.tgz`, dir: "avif-mt", required: false },
   ];
   const wanted = all.filter((a) => !(wasmOnly && a.server));
   const missing = wanted.filter((a) => a.required && !pins.has(a.name));

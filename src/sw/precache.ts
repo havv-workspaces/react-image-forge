@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 /** Files of `dist/` that are not worth (or must not be) in the offline cache. */
 const EXCLUDED = new Set(["_headers", "sw.js", "brand/mun-favicon.png"]);
 
-/** Large optional pieces: stored by the runtime cache the first time they are used, not at install. */
-const OPTIONAL = /(^|\/)(image_forge_provenance[^/]*|provenance\.worker-[^/]*)$/;
+/** Large optional pieces: stored by the runtime cache the first time they are used, not at install (the Content
+ *  Credentials verifier; the threads AVIF encoder, whose single-thread twin is precached for offline use). */
+const OPTIONAL = /(^|\/)(image_forge_provenance[^/]*|provenance\.worker-[^/]*|image_forge_avif_mt[^/]*)$/;
 
 /**
  * URL paths the service worker stores at install, from the relative file list of `dist/`.

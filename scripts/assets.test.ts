@@ -4,7 +4,7 @@ import { selectAssets } from "./assets.mjs";
 
 const H = "a".repeat(64);
 const TAG = "v0.2.0";
-const names = { wasm: `image-forge-wasm-${TAG}.tgz`, worker: `image-forge-worker-${TAG}.tgz`, provenance: `image-forge-provenance-${TAG}.tgz`, avif: `image-forge-avif-${TAG}.tgz` };
+const names = { wasm: `image-forge-wasm-${TAG}.tgz`, worker: `image-forge-worker-${TAG}.tgz`, provenance: `image-forge-provenance-${TAG}.tgz`, avif: `image-forge-avif-${TAG}.tgz`, avifMt: `image-forge-avif-mt-${TAG}.tgz` };
 const pins = (...n: string[]) => new Map(n.map((x) => [x, H]));
 
 describe("selectAssets", () => {
@@ -19,6 +19,15 @@ describe("selectAssets", () => {
     expect(sel.map((s: { dir: string }) => s.dir)).toEqual(["wasm", "worker", "provenance", "avif"]);
     const wasmOnly = selectAssets(TAG, pins(names.wasm, names.avif), { wasmOnly: true });
     expect(wasmOnly.map((s: { dir: string }) => s.dir)).toEqual(["wasm", "avif"]);
+  });
+
+  it("takes the threads AVIF package into vendor/avif-mt only when it is pinned", () => {
+    const all = selectAssets(TAG, pins(names.wasm, names.worker, names.avif, names.avifMt), { wasmOnly: false });
+    expect(all.map((s: { dir: string }) => s.dir)).toEqual(["wasm", "worker", "avif", "avif-mt"]);
+    const without = selectAssets(TAG, pins(names.wasm, names.worker, names.avif), { wasmOnly: false });
+    expect(without.map((s: { dir: string }) => s.dir)).toEqual(["wasm", "worker", "avif"]);
+    const wasmOnly = selectAssets(TAG, pins(names.wasm, names.avifMt), { wasmOnly: true });
+    expect(wasmOnly.map((s: { dir: string }) => s.dir)).toEqual(["wasm", "avif-mt"]);
   });
 
   it("an older release without the provenance asset still works", () => {

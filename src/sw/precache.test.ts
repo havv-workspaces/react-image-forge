@@ -39,6 +39,10 @@ describe("buildPrecacheList", () => {
     expect(l).toContain("/assets/image_forge_avif_bg-a.wasm");
     expect(l).toContain("/assets/image_forge_avif-b.js");
   });
+  it("leaves the threads AVIF encoder to the runtime cache: it only helps online, the single-thread one covers offline", () => {
+    const l = buildPrecacheList([...dist, "assets/image_forge_avif_mt_bg-a.wasm", "assets/image_forge_avif_mt-b.js"]);
+    expect(l.some((p) => p.includes("avif_mt"))).toBe(false);
+  });
   it("never lists an API path", () => {
     expect(buildPrecacheList([...dist, "api/events"]).some((p) => p.startsWith("/api"))).toBe(false);
   });
