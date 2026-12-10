@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { loadModel, parseManifest, type Manifest, type ModelDeps } from "./cache";
+import { isHtmlResponse, loadModel, parseManifest, type Manifest, type ModelDeps } from "./cache";
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const bytesOf = (n: number, seed: number) => Uint8Array.from({ length: n }, (_, i) => (i * 7 + seed) & 255);
@@ -184,7 +184,28 @@ describe("loadModel", () => {
     await expect(loadModel("m1", d)).rejects.toThrow("model_unavailable");
   });
 
+  it("a manifest answered with an HTML page (a dev server without the built assets) says the assets are missing", async () => {
+    const d = deps({ fetch: (async () => new Response("<!doctype html><title>app</title>", { headers: { "content-type": "text/html; charset=utf-8" } })) as typeof fetch });
+    await expect(loadModel("m1", d)).rejects.toThrow("ai_assets_missing");
+  });
+
+  it("an HTML answer does not hide a model that was already downloaded: the remembered manifest is used", async () => {
+    await loadModel("m1", deps());
+    const html = deps({ fetch: (async () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } })) as typeof fetch });
+    const out = await loadModel("m1", html);
+    expect(new Uint8Array(out)).toEqual(whole);
+  });
+
   it("refuses an id that is not a plain model name", async () => {
     await expect(loadModel("../x", deps())).rejects.toThrow("model_unavailable");
+  });
+});
+
+describe("isHtmlResponse", () => {
+  it("recognises an HTML content type and nothing else", () => {
+    expect(isHtmlResponse("text/html")).toBe(true);
+    expect(isHtmlResponse("text/html; charset=utf-8")).toBe(true);
+    expect(isHtmlResponse("TEXT/HTML")).toBe(true);
+    for (const other of ["application/json", "application/json; charset=utf-8", "text/javascript", "application/wasm", "", null]) expect(isHtmlResponse(other)).toBe(false);
   });
 });

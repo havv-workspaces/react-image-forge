@@ -30,6 +30,8 @@ const ERROR_KEYS: Record<string, Key> = {
   ai_failed: "err.ai_failed",
   ai_too_large: "err.ai_too_large",
   model_unavailable: "err.model_unavailable",
+  // the build/preview hint is for developers only: a deployed site shows the plain message
+  ai_assets_missing: import.meta.env.DEV ? "err.ai_assets_missing_dev" : "err.ai_assets_missing",
   model_corrupt: "err.model_corrupt",
   too_large: "err.too_large",
   too_many_pixels: "err.too_many_pixels",

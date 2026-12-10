@@ -66,7 +66,12 @@ export function browserDeps(): ModelDeps {
   };
 }
 
-const err = (code: "model_unavailable" | "model_corrupt" | "aborted") => new Error(code);
+const err = (code: "model_unavailable" | "model_corrupt" | "aborted" | "ai_assets_missing") => new Error(code);
+
+/** A dev server answers an unknown path with the app's HTML page: that is not a model or a runtime file. */
+export function isHtmlResponse(contentType: string | null): boolean {
+  return contentType !== null && contentType.toLowerCase().includes("text/html");
+}
 
 /** Reads a response body in chunks (for progress). */
 async function readAll(res: Response, onChunk: (n: number) => void, signal?: AbortSignal): Promise<Uint8Array> {
@@ -120,19 +125,22 @@ export async function loadModel(id: string, deps: ModelDeps, opts: LoadOptions =
     try {
       const res = await deps.fetch(manifestKey, { cache: "no-cache", signal });
       if (!res.ok) throw err("model_unavailable");
+      // an HTML page where JSON should be (a dev server without the built assets, a host's fallback page): not a manifest
+      if (isHtmlResponse(res.headers.get("content-type"))) throw err("ai_assets_missing");
       text = await res.text();
     } catch (e) {
       if (aborted()) throw err("aborted");
       if (e instanceof Error && e.message === "model_unavailable") throw e; // the server answered: no fallback
-      const remembered = await (await memory())?.match(manifestKey); // the network is down
-      if (!remembered) throw err("model_unavailable");
+      // the network is down, or it answered with a page that is not a manifest: a model downloaded before still works
+      const remembered = await (await memory())?.match(manifestKey);
+      if (!remembered) throw e instanceof Error && e.message === "ai_assets_missing" ? e : err("model_unavailable");
       text = await remembered.text();
     }
     manifest = parseManifest(text);
     if (manifest.id !== id) throw err("model_unavailable");
     await (await memory())?.put(manifestKey, new Response(text)).catch(() => undefined);
   } catch (e) {
-    throw aborted() ? err("aborted") : e instanceof Error && e.message === "model_unavailable" ? e : err("model_unavailable");
+    throw aborted() ? err("aborted") : e instanceof Error && (e.message === "model_unavailable" || e.message === "ai_assets_missing") ? e : err("model_unavailable");
   }
 
   const name = `models-${manifest.sha256}`;

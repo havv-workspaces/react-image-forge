@@ -7,13 +7,13 @@ import init, * as wasm from "../../vendor/wasm/image_forge_wasm.js";
 import { MAX_FILE_BYTES } from "../state";
 import type { AiRequest, AiResponse } from "./client";
 import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
-import { browserDeps, loadModel } from "./cache";
+import { browserDeps, isHtmlResponse, loadModel } from "./cache";
 import { removeBackground, upscale, type Decoded, type JobDeps } from "./jobs";
 import { backgroundModelFor, cleanFeather, isKnownModelId, UPSCALE_MODEL } from "./models";
 import { chooseRuntime, detectRuntimeEnv, ortUrl, type Runtime } from "./ort-runtime";
 import { SessionCache, type OrtLike } from "./session";
 
-const KNOWN = new Set(["ai_too_large", "ai_failed", "aborted", "model_unavailable", "model_corrupt", "too_large", "too_many_pixels", "corrupt"]);
+const KNOWN = new Set(["ai_too_large", "ai_failed", "ai_assets_missing", "aborted", "model_unavailable", "model_corrupt", "too_large", "too_many_pixels", "corrupt"]);
 /** Only fixed codes leave this worker; anything else is `ai_failed` (never echo text from a library). */
 const codeOf = (e: unknown): string => (e instanceof Error && KNOWN.has(e.message) ? e.message : "ai_failed");
 
@@ -29,6 +29,12 @@ async function session(): Promise<SessionCache> {
   // ONNX Runtime starts its own threads from same-origin script URLs: allow exactly those under Trusted Types
   allowOwnOriginWorkerUrls(self as unknown as Parameters<typeof allowOwnOriginWorkerUrls>[0], self.location.origin);
   runtime = chooseRuntime(detectRuntimeEnv(self as never));
+  if (import.meta.env.DEV) {
+    // `pnpm dev` does not serve /ort (only a build does): the dev server answers with the app's HTML, which would
+    // otherwise surface as a module syntax error. Say what is missing instead.
+    const probe = await fetch(ortUrl(runtime.bundle), { method: "HEAD" }).catch(() => null);
+    if (probe && isHtmlResponse(probe.headers.get("content-type"))) throw new Error("ai_assets_missing");
+  }
   const ort = (await import(/* @vite-ignore */ ortUrl(runtime.bundle))) as unknown as OrtLike;
   const deps = browserDeps();
   sessions = new SessionCache(ort, runtime, (id) => loadModel(id, deps, { onProgress: ({ loaded, total }) => report(loaded, total) }), [["isnet-general-use", "u2netp"]]);
