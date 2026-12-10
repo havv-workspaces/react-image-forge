@@ -4,6 +4,13 @@
    dark    = Starry Night (night blue, chrome yellow accent)
    neutral = Cafe Terrace (blue night, lamp orange accent) */
 
+:root {
+  /* shape tokens only the app reads (the shared ones are defined by react-shared's tokens.css) */
+  --radius-medium: 14px;
+  --font-head: var(--font);
+  --pad-card: 14px;
+}
+
 :root[data-theme="light"] {
   --bg: #fbf5e6;
   --bg-soft: #f4ead0;
