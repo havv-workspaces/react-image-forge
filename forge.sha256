@@ -1,5 +1,6 @@
-# pinned for v0.2.0; regenerate with: pnpm forge:fetch --pin
-97b789abbd36d35be2136e5baac441afe42ceb0632d91b396e1005b9125b7d93  image-forge-wasm-v0.2.0.tgz
-741fbd4f6ab4f24265d698827e0be701962d8928bb9af99ddfde1921b7ff1d0e  image-forge-worker-v0.2.0.tgz
-a6eafe333f3a4724814fd538d75d5c64134c6ab827fa4e8eda55e03a4323498a  image-forge-provenance-v0.2.0.tgz
-f480910b2e440f5abd6e7e30206c5ff7e3f5522309f15e9305beb2d6d0f2afc9  image-forge-avif-v0.2.0.tgz
+# pinned for v0.3.0; regenerate with: pnpm forge:fetch --pin
+e6f551fdcee41deff350c06dac21b1c1d901f7ed4ec707cdc362901ff7c507d5  image-forge-wasm-v0.3.0.tgz
+0c5f91d95795a4a77142271a3e13ed91441def7f6471c2abf44ec99916ec24ed  image-forge-worker-v0.3.0.tgz
+1a9e04b3d7b5151d2b1b29094f7dc4936b29c497322ce566b6d45d1ab216ec98  image-forge-provenance-v0.3.0.tgz
+ce93856465977e8629540bbf7b34c232c0fecf90ec2be337fd731c52a62e5b0d  image-forge-avif-v0.3.0.tgz
+2082a6839b480a6b0b33a9c21ff52d05e3423d644303a23b5b9881807769926c  image-forge-avif-mt-v0.3.0.tgz
