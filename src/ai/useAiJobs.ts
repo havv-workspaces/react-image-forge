@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { prefetchModel, removeBackgroundOf, upscaleOf } from "./api";
+import { purgeIncompleteModels } from "./cache";
 import { aiJobsReducer, revokeResults, type AiJob, type AiKind } from "./jobsState";
 import type { BackgroundChoice } from "./models";
 import { runAiJob, type RunApi } from "./runJob";
@@ -49,13 +50,23 @@ export function useAiJobs() {
     });
   }, [jobs, tick]);
 
+  // aborting ends the worker mid-download; the page then removes what the worker could not
+  const purge = () => void purgeIncompleteModels(typeof caches === "undefined" ? undefined : caches);
+
+  /** Aborts a job that is running; true when there was one (only then can a download have been cut short). */
+  const abortRunning = (id: string): boolean => {
+    const ctl = controllers.current.get(id);
+    ctl?.abort();
+    return ctl !== undefined;
+  };
+
   const cancel = useCallback((id: string) => {
-    controllers.current.get(id)?.abort();
+    if (abortRunning(id)) purge();
     dispatch({ type: "cancel", id });
   }, []);
 
   const remove = useCallback((id: string) => {
-    controllers.current.get(id)?.abort();
+    if (abortRunning(id)) purge();
     revokeResults(jobsRef.current.filter((j) => j.id === id));
     dispatch({ type: "remove", id });
   }, []);
@@ -63,7 +74,9 @@ export function useAiJobs() {
   /** Clears the given jobs, or all of them without `ids`. */
   const clear = useCallback((ids?: readonly string[]) => {
     const doomed = jobsRef.current.filter((j) => !ids || ids.includes(j.id));
-    for (const j of doomed) controllers.current.get(j.id)?.abort();
+    let aborted = false;
+    for (const j of doomed) aborted = abortRunning(j.id) || aborted;
+    if (aborted) purge();
     revokeResults(doomed);
     dispatch({ type: "clear", ids });
   }, []);

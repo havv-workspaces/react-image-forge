@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { isHtmlResponse, loadModel, parseManifest, type Manifest, type ModelDeps } from "./cache";
+import { isHtmlResponse, loadModel, parseManifest, purgeIncompleteModels, type Manifest, type ModelDeps } from "./cache";
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const bytesOf = (n: number, seed: number) => Uint8Array.from({ length: n }, (_, i) => (i * 7 + seed) & 255);
@@ -12,6 +12,7 @@ class FakeCaches {
     const entries = this.store.get(name) ?? new Map<string, Uint8Array>();
     this.store.set(name, entries);
     return {
+      keys: async () => [...entries.keys()].map((url) => new Request("https://forge.test" + url)),
       match: async (url: string) => (entries.has(url) ? new Response(entries.get(url)! as BodyInit) : undefined),
       put: async (url: string, res: Response) => void entries.set(url, new Uint8Array(await res.arrayBuffer())),
     };
@@ -207,5 +208,26 @@ describe("isHtmlResponse", () => {
     expect(isHtmlResponse("text/html; charset=utf-8")).toBe(true);
     expect(isHtmlResponse("TEXT/HTML")).toBe(true);
     for (const other of ["application/json", "application/json; charset=utf-8", "text/javascript", "application/wasm", "", null]) expect(isHtmlResponse(other)).toBe(false);
+  });
+});
+
+describe("purgeIncompleteModels", () => {
+  it("deletes model caches that never got their completion marker and keeps finished ones and the manifest memory", async () => {
+    const caches = new FakeCaches();
+    const done = await caches.open("models-done");
+    await done.put("/models/a/p/a.part0", new Response("x"));
+    await done.put("/models/a/.complete", new Response("ok"));
+    const half = await caches.open("models-half");
+    await half.put("/models/b/p/b.part0", new Response("x"));
+    await caches.open("models-empty");
+    await (await caches.open("models-manifests")).put("/models/a/manifest.json", new Response("{}"));
+    await (await caches.open("forge-123")).put("/index.html", new Response("<html>"));
+    await purgeIncompleteModels(caches as unknown as CacheStorage);
+    expect((await caches.keys()).sort()).toEqual(["forge-123", "models-done", "models-manifests"]);
+  });
+  it("never throws: no Cache Storage, or one that fails", async () => {
+    await expect(purgeIncompleteModels(undefined)).resolves.toBeUndefined();
+    const broken = { keys: async () => { throw new Error("blocked"); } } as unknown as CacheStorage;
+    await expect(purgeIncompleteModels(broken)).resolves.toBeUndefined();
   });
 });

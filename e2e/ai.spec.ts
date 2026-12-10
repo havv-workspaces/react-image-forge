@@ -122,7 +122,8 @@ test("cancelling during the download leaves no model in Cache Storage and no res
   await cards(page).first().getByRole("button", { name: "Cancel" }).click();
   await expect(cards(page).first()).toHaveAttribute("data-status", "cancelled");
   await expect(cards(page).first().getByRole("img")).toHaveCount(0);
-  expect(await cacheNames(page)).toEqual([]);
+  // the page removes the half-finished entry right after the worker is stopped: wait for that, do not race it
+  await expect.poll(() => cacheNames(page)).toEqual([]);
 });
 
 test("a model that fails its integrity check is refused and discarded", async ({ page }) => {

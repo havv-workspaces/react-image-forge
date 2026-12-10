@@ -218,3 +218,22 @@ export async function loadModel(id: string, deps: ModelDeps, opts: LoadOptions =
   }
   return joined.buffer as ArrayBuffer;
 }
+
+/**
+ * Deletes every model cache that never got its completion marker. A cancelled download ends by terminating the
+ * worker, which cannot clean up after itself, so the page calls this afterwards: no cancelled or failed download
+ * leaves anything behind (finished models and the remembered manifests stay).
+ */
+export async function purgeIncompleteModels(storage: CacheStorage | undefined): Promise<void> {
+  if (!storage) return;
+  try {
+    for (const name of await storage.keys()) {
+      if (!name.startsWith("models-") || name === "models-manifests") continue;
+      const cache = await storage.open(name);
+      const complete = (await cache.keys()).some((r) => new URL(r.url).pathname.endsWith("/.complete"));
+      if (!complete) await storage.delete(name);
+    }
+  } catch {
+    /* Cache Storage refused: nothing to clean */
+  }
+}
