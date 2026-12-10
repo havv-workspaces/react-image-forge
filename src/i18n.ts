@@ -193,6 +193,12 @@ const en = {
   "empty.step1": "Drop or paste images",
   "empty.step2": "Pick a format and quality",
   "empty.step3": "Download one by one or as a ZIP",
+  "empty.editTitle": "Your edited pictures will appear here",
+  "empty.editStep1": "Drop or paste images",
+  "empty.editStep2": "Press Edit on a picture: crop, rotate, light and colour",
+  "empty.editStep3": "Download it, or press Edit again to change it",
+  "opts.saveAs": "Save as",
+  "opts.keep": "Same as the original",
 } as const;
 
 export type Key = keyof typeof en;
@@ -386,6 +392,12 @@ const vi: Record<Key, string> = {
   "empty.step1": "Thả hoặc dán ảnh",
   "empty.step2": "Chọn định dạng và chất lượng",
   "empty.step3": "Tải từng tệp hoặc cả ZIP",
+  "empty.editTitle": "Các ảnh đã chỉnh sửa sẽ hiện ở đây",
+  "empty.editStep1": "Thả hoặc dán ảnh",
+  "empty.editStep2": "Bấm Chỉnh sửa trên một ảnh: cắt, xoay, ánh sáng và màu",
+  "empty.editStep3": "Tải về, hoặc bấm Chỉnh sửa lần nữa để đổi",
+  "opts.saveAs": "Lưu thành",
+  "opts.keep": "Giống ảnh gốc",
 };
 
 export type Translate = SharedTranslate<Key>;

@@ -932,13 +932,15 @@ output {
   }
 }
 
-/* Edit mode adds a button to the row: the status moves to its own line instead of being squeezed */
+/* an Edit row has no format picker (the format is chosen once for the area): the status takes its own line */
+.row--edit {
+  grid-template-areas:
+    "file actions"
+    "state state";
+}
 @media (min-width: 640px) {
   .row--edit {
-    grid-template-columns: minmax(140px, 1.8fr) auto auto;
-    grid-template-areas:
-      "file convert actions"
-      "state state state";
+    grid-template-columns: minmax(140px, 1fr) auto;
   }
 }
 /* the AI options are a short list, not a row of fields */

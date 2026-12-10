@@ -87,22 +87,24 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStri
         </div>
       </div>
 
-      <div className="row__convert">
-        <ArrowRight size={16} className="row__arrow" aria-hidden="true" />
-        <select
-          className="control control--sm"
-          aria-label={t("row.target", { name: row.file.name })}
-          value={row.target}
-          disabled={locked}
-          onChange={(e) => onTarget(row.id, e.target.value)}
-        >
-          {WRITABLE_FORMATS.map((f) => (
-            <option key={f} value={f}>
-              {formatLabel(f)}
-            </option>
-          ))}
-        </select>
-      </div>
+      {!emphasizeEdit && (
+        <div className="row__convert">
+          <ArrowRight size={16} className="row__arrow" aria-hidden="true" />
+          <select
+            className="control control--sm"
+            aria-label={t("row.target", { name: row.file.name })}
+            value={row.target}
+            disabled={locked}
+            onChange={(e) => onTarget(row.id, e.target.value)}
+          >
+            {WRITABLE_FORMATS.map((f) => (
+              <option key={f} value={f}>
+                {formatLabel(f)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="row__state">
         <Status row={row} t={t} />

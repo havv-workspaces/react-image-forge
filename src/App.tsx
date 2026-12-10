@@ -23,6 +23,7 @@ import { duplicateOf } from "./meta/duplicates";
 import { errorMessage, detectLang, makeT, saveLang, type Lang } from "./i18n";
 import { Telemetry } from "./lib/telemetry";
 import { canStreamZip, checkStreamable, pickZipHandle, zipFiles, zipToFile } from "./lib/zip";
+import { KEEP } from "./formats";
 import { DEFAULT_OPTIONS, type UiOptions } from "./options";
 import { guessFormat, MAX_FILE_BYTES, rowsReducer, type Row } from "./state";
 import { registerServiceWorker } from "./sw/register";
@@ -39,6 +40,7 @@ export default function App() {
   const { change: onBackground } = useBackground(theme);
   const toast = useToast();
   const [options, setOptions] = useState<UiOptions>(DEFAULT_OPTIONS);
+  const [editOptions, setEditOptions] = useState<UiOptions>({ ...DEFAULT_OPTIONS, target: KEEP });
   const [rows, dispatch] = useReducer(rowsReducer, []);
   const [live, setLive] = useState("");
   const [zipping, setZipping] = useState(false);
@@ -47,6 +49,8 @@ export default function App() {
   const [comparing, setComparing] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("convert");
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const [stripError, setStripError] = useState<string | null>(null);
   const [hashes, setHashes] = useState<ReadonlyMap<string, string>>(new Map());
 
@@ -55,6 +59,8 @@ export default function App() {
   tRef.current = t;
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  const editOptionsRef = useRef(editOptions);
+  editOptionsRef.current = editOptions;
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   const telemetry = useRef<Telemetry | null>(null);
@@ -86,7 +92,7 @@ export default function App() {
     );
   }, []);
 
-  const { releaseName, resetNames, converterDown } = useRunner({ rows, dispatch, options: optionsRef, telemetry, onResult });
+  const { releaseName, converterDown } = useRunner({ rows, dispatch, options: optionsRef, editOptions: editOptionsRef, telemetry, onResult });
 
   // Summary announcement when a larger batch finishes.
   const pendingPrev = useRef(0);
@@ -114,7 +120,7 @@ export default function App() {
   const storeRef = useRef(store);
   storeRef.current = store;
   const adding = useRef<Promise<void>>(Promise.resolve());
-  const addFiles = useCallback((files: File[]) => {
+  const addFiles = useCallback((files: File[], origin?: "edit") => {
     // One drop at a time and one file hashed at a time: rows keep their order and only one file is read into
     // memory for hashing at once. Edits saved for the same picture (same bytes) come back with it, before its
     // first conversion; nothing is hashed when nothing is saved, or for pictures the editor cannot open.
@@ -131,14 +137,20 @@ export default function App() {
       } catch {
         recipes = undefined;
       }
-      dispatch({ type: "add", files, target: targetRef.current, recipes });
+      dispatch({ type: "add", files, target: origin === "edit" ? KEEP : targetRef.current, ...(origin ? { origin } : {}), recipes });
     });
   }, []);
 
+  const onEditFiles = useCallback((files: File[]) => addFiles(files, "edit"), [addFiles]);
   const onOptions = useCallback((patch: Partial<UiOptions>) => setOptions((o) => ({ ...o, ...patch })), []);
   const onGlobalTarget = useCallback((target: string) => {
     setOptions((o) => ({ ...o, target }));
-    dispatch({ type: "setTarget", id: "all", target });
+    dispatch({ type: "setTarget", id: "all", target, origin: "convert" });
+  }, []);
+  const onEditOptions = useCallback((patch: Partial<UiOptions>) => setEditOptions((o) => ({ ...o, ...patch })), []);
+  const onEditTarget = useCallback((target: string) => {
+    setEditOptions((o) => ({ ...o, target }));
+    dispatch({ type: "setTarget", id: "all", target, origin: "edit" });
   }, []);
   const onRowTarget = useCallback((id: string, target: string) => dispatch({ type: "setTarget", id, target }), []);
 
@@ -156,12 +168,14 @@ export default function App() {
   );
 
   const onClear = useCallback(() => {
-    resetNames();
+    const origin = modeRef.current === "edit" ? "edit" : "convert";
+    // only the names of the cleared list are given back: the other list keeps its files and their names
+    for (const r of rowsRef.current) if ((r.origin ?? "convert") === origin) releaseName(r.id);
     setZipError(null);
     focusAfterRemove.current = "";
-    dispatch({ type: "clear" });
+    dispatch({ type: "clear", origin });
     setLive(tRef.current("live.cleared"));
-  }, [resetNames]);
+  }, [releaseName]);
 
   const onDownload = useCallback((id: string) => {
     const row = rowsRef.current.find((r) => r.id === id);
@@ -169,8 +183,9 @@ export default function App() {
   }, []);
 
   const onZip = useCallback(async () => {
+    const origin = modeRef.current === "edit" ? "edit" : "convert";
     const files = rowsRef.current.flatMap((r) =>
-      r.status === "done" && r.result?.ok && r.outName ? [{ name: r.outName, bytes: new Uint8Array(r.result.bytes) }] : [],
+      (r.origin ?? "convert") === origin && r.status === "done" && r.result?.ok && r.outName ? [{ name: r.outName, bytes: new Uint8Array(r.result.bytes) }] : [],
     );
     if (files.length < 2) return;
     setZipping(true);
@@ -246,18 +261,21 @@ export default function App() {
     });
   }, [rows]);
 
+  // Convert and Edit are separate lists: what is shown, zipped and compared for duplicates belongs to one of them
+  const inEditMode = mode === "edit";
+  const viewRows = useMemo(() => rows.filter((r) => (r.origin === "edit") === inEditMode), [rows, inEditMode]);
   const duplicates = useMemo(() => {
-    const order = rows.map((r) => r.id);
-    const names = new Map(rows.map((r) => [r.id, r.file.name]));
+    const order = viewRows.map((r) => r.id);
+    const names = new Map(viewRows.map((r) => [r.id, r.file.name]));
     const out: Record<string, string> = {};
     for (const id of order) {
       const other = duplicateOf(order, hashes, id);
       if (other) out[id] = names.get(other) ?? "";
     }
     return out;
-  }, [rows, hashes]);
+  }, [viewRows, hashes]);
 
-  const hasSvg = rows.some((r) => r.src === "svg");
+  const hasSvg = rows.some((r) => r.origin !== "edit" && r.src === "svg");
 
   return (
     <div className="app">
@@ -281,17 +299,21 @@ export default function App() {
           ) : (
             <>
               <div className="side">
-                <DropZone t={t} onFiles={addFiles} />
+                <DropZone t={t} onFiles={inEditMode ? onEditFiles : addFiles} />
                 <Privacy t={t} />
-                <OptionsBar t={t} value={options} showSvg={hasSvg} onChange={onOptions} onTarget={onGlobalTarget} onClearEdits={() => void onClearEdits()} />
+                {inEditMode ? (
+                  <OptionsBar t={t} variant="edit" value={editOptions} showSvg={false} onChange={onEditOptions} onTarget={onEditTarget} onClearEdits={() => void onClearEdits()} />
+                ) : (
+                  <OptionsBar t={t} value={options} showSvg={hasSvg} onChange={onOptions} onTarget={onGlobalTarget} onClearEdits={() => void onClearEdits()} />
+                )}
               </div>
               <div className="results">
-                {rows.length === 0 ? (
-                  <EmptyState t={t} />
+                {viewRows.length === 0 ? (
+                  <EmptyState t={t} variant={inEditMode ? "edit" : "convert"} />
                 ) : (
                   <FileList
                     t={t}
-                    rows={rows}
+                    rows={viewRows}
                     zipping={zipping}
                     zipError={zipError}
                     onTarget={onRowTarget}
@@ -301,7 +323,7 @@ export default function App() {
                     onStrip={onStrip}
                     onCompare={onCompare}
                     onEdit={onEdit}
-                    emphasizeEdit={mode === "edit"}
+                    emphasizeEdit={inEditMode}
                     duplicates={duplicates}
                     onZip={onZip}
                     onClear={onClear}
