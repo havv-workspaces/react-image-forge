@@ -1,9 +1,10 @@
 import { Button, CompareSlider, IconButton, Sheet, Slider } from "@workspaces/shared";
-import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { FlipHorizontal2, FlipVertical2, Redo2, RotateCcw, RotateCw, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { buildRecipe, controlsFromRecipe, defaultControls, MAX_CROP, type Controls } from "../editor/model";
 import { createPreview, PREVIEW_LONG_SIDE, type Preview, type PreviewMode } from "../editor/preview";
 import { sha256Hex } from "../editor/hash";
+import { History } from "../editor/history";
 import type { Recipe } from "../editor/recipe";
 import type { RecipeStore } from "../editor/store";
 import { loadPreviewWasm } from "../editor/wasm";
@@ -46,6 +47,8 @@ export function EditorSheet({ t, row, store, onClose, onDone }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [c, setC] = useState<Controls>(defaultControls);
+  const cRef = useRef<Controls>(c);
+  const hist = useRef(new History<Controls>(defaultControls()));
   const [compare, setCompare] = useState<{ before: string; after: string } | null>(null);
   const file = row?.file;
   const id = row?.id;
@@ -57,7 +60,9 @@ export function EditorSheet({ t, row, store, onClose, onDone }: Props) {
     setLoaded(null);
     setFailed(false);
     setCompare(null);
-    setC(defaultControls());
+    cRef.current = defaultControls();
+    hist.current.reset(cRef.current);
+    setC(cRef.current);
     const savedInRow = row?.recipe;
     void (async () => {
       let opened: ImageBitmap | undefined;
@@ -88,7 +93,9 @@ export function EditorSheet({ t, row, store, onClose, onDone }: Props) {
         small.current = bmp;
         preview.current = p;
         p.onModeChange((mode) => setLoaded((l) => (l ? { ...l, mode } : l)));
-        setC(saved ? controlsFromRecipe(saved, w, h) : defaultControls());
+        cRef.current = saved ? controlsFromRecipe(saved, w, h) : defaultControls();
+        hist.current.reset(cRef.current); // what was saved is the starting point: nothing to undo yet
+        setC(cRef.current);
         setLoaded({ hash, w, h, pw: bmp.width, ph: bmp.height, mode: p.mode });
       } catch {
         // whatever was decoded before the failure is released (a retry must not pile up bitmaps)
@@ -125,8 +132,32 @@ export function EditorSheet({ t, row, store, onClose, onDone }: Props) {
     [compare],
   );
 
-  const patch = useCallback((p: Partial<Controls>) => setC((old) => ({ ...old, ...p })), []);
-  const turn = (d: 90 | 270) => patch({ rotate: ((c.rotate + d) % 360) as Controls["rotate"] });
+  /** A change made through control `key`; quick changes of one control (a drag) are one undo step. */
+  const patch = useCallback((p: Partial<Controls>, key: string) => {
+    const next = { ...cRef.current, ...p };
+    hist.current.record(next, key);
+    cRef.current = next;
+    setC(next);
+  }, []);
+  const stepKey = () => `step${Math.random()}`; // buttons never merge into one another
+  const turn = (d: 90 | 270) => patch({ rotate: ((c.rotate + d) % 360) as Controls["rotate"] }, stepKey());
+  const undo = () => {
+    cRef.current = hist.current.undo();
+    setC(cRef.current);
+  };
+  const redo = () => {
+    cRef.current = hist.current.redo();
+    setC(cRef.current);
+  };
+  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes, wherever the focus is inside the editor
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "z" && !e.shiftKey) undo();
+    else if ((k === "z" && e.shiftKey) || k === "y") redo();
+    else return;
+    e.preventDefault();
+  };
 
   const toggleCompare = async () => {
     if (compare) {
@@ -153,12 +184,12 @@ export function EditorSheet({ t, row, store, onClose, onDone }: Props) {
 
   const hint = t("editor.resetHint");
   const slider = (key: "exposure" | "contrast" | "saturation" | "temperature", min: number, max: number, step: number, label: string) => (
-    <Slider label={label} value={c[key]} min={min} max={max} step={step} defaultValue={0} format={fmt} resetHint={hint} onChange={(v) => patch({ [key]: v })} />
+    <Slider label={label} value={c[key]} min={min} max={max} step={step} defaultValue={0} format={fmt} resetHint={hint} onChange={(v) => patch({ [key]: v }, key)} />
   );
   // opposite margins share 90 %, so the crop can never close up
   const opposite = { cropL: c.cropR, cropR: c.cropL, cropT: c.cropB, cropB: c.cropT } as const;
   const crop = (key: "cropL" | "cropT" | "cropR" | "cropB", label: string) => (
-    <Slider label={label} value={c[key]} min={0} max={MAX_CROP - opposite[key]} step={1} defaultValue={0} format={pct} resetHint={hint} onChange={(v) => patch({ [key]: v })} />
+    <Slider label={label} value={c[key]} min={0} max={MAX_CROP - opposite[key]} step={1} defaultValue={0} format={pct} resetHint={hint} onChange={(v) => patch({ [key]: v }, key)} />
   );
 
   return (
@@ -166,7 +197,7 @@ export function EditorSheet({ t, row, store, onClose, onDone }: Props) {
       {row && <p className="insp__name">{row.file.name}</p>}
       {failed && <p role="alert">{t("editor.failed")}</p>}
       {!failed && !loaded && <p role="status">{t("editor.loading")}</p>}
-      <div className="editor__layout" hidden={!loaded}>
+      <div className="editor__layout" hidden={!loaded} onKeyDown={onKeyDown}>
         <div className="editor__stage">
           <div ref={host} className="editor__host" hidden={compare !== null} />
           {compare && <CompareSlider before={compare.before} after={compare.after} beforeLabel={t("editor.original")} afterLabel={t("editor.edited")} label={t("compare.slider")} />}
@@ -174,7 +205,13 @@ export function EditorSheet({ t, row, store, onClose, onDone }: Props) {
         </div>
         <div className="editor__panel">
           <div className="editor__actions">
-            <Button onClick={() => setC(defaultControls())}>{t("editor.reset")}</Button>
+            <IconButton label={t("editor.undo")} disabled={!hist.current.canUndo} onClick={undo}>
+              <Undo2 size={20} aria-hidden="true" />
+            </IconButton>
+            <IconButton label={t("editor.redo")} disabled={!hist.current.canRedo} onClick={redo}>
+              <Redo2 size={20} aria-hidden="true" />
+            </IconButton>
+            <Button onClick={() => patch(defaultControls(), stepKey())}>{t("editor.reset")}</Button>
             <Button aria-pressed={compare !== null} onClick={() => void toggleCompare()}>
               {compare ? t("editor.compareBack") : t("editor.compare")}
             </Button>
@@ -191,10 +228,10 @@ export function EditorSheet({ t, row, store, onClose, onDone }: Props) {
               <IconButton label={t("editor.rotateRight")} onClick={() => turn(90)}>
                 <RotateCw size={20} aria-hidden="true" />
               </IconButton>
-              <IconButton label={t("editor.flipH")} aria-pressed={c.flipH} onClick={() => patch({ flipH: !c.flipH })}>
+              <IconButton label={t("editor.flipH")} aria-pressed={c.flipH} onClick={() => patch({ flipH: !c.flipH }, stepKey())}>
                 <FlipHorizontal2 size={20} aria-hidden="true" />
               </IconButton>
-              <IconButton label={t("editor.flipV")} aria-pressed={c.flipV} onClick={() => patch({ flipV: !c.flipV })}>
+              <IconButton label={t("editor.flipV")} aria-pressed={c.flipV} onClick={() => patch({ flipV: !c.flipV }, stepKey())}>
                 <FlipVertical2 size={20} aria-hidden="true" />
               </IconButton>
             </div>
@@ -215,7 +252,7 @@ export function EditorSheet({ t, row, store, onClose, onDone }: Props) {
           </fieldset>
           <fieldset className="editor__group">
             <legend>{t("editor.g.curve")}</legend>
-            <CurveEditor values={c.curve} onChange={(curve) => patch({ curve })} label={t("editor.curve")} pointLabel={(n, total) => t("editor.curvePoint", { n, total })} />
+            <CurveEditor values={c.curve} onChange={(curve) => patch({ curve }, "curve")} label={t("editor.curve")} pointLabel={(n, total) => t("editor.curvePoint", { n, total })} />
           </fieldset>
           <p className="insp__note">{t("editor.note")}</p>
         </div>

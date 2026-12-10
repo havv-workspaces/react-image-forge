@@ -159,3 +159,61 @@ test("formats the browser cannot show have no editor", async ({ page }) => {
   await menu(page).click();
   await expect(page.getByRole("menuitem", { name: "Edit picture" })).toBeDisabled();
 });
+
+test("undo and redo step back and forward through the edits, by button and by keyboard", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "png");
+  await addPicture(page);
+  await openEditor(page);
+  const undo = dialog(page).getByRole("button", { name: "Undo" });
+  const redo = dialog(page).getByRole("button", { name: "Redo" });
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+
+  await slider(page, "Exposure").fill("1");
+  await dialog(page).getByRole("button", { name: "Rotate right" }).click();
+  await slider(page, "Contrast").fill("0.5");
+  await expect(undo).toBeEnabled();
+
+  await undo.click(); // contrast
+  await expect(slider(page, "Contrast")).toHaveValue("0");
+  await expect(slider(page, "Exposure")).toHaveValue("1");
+  await undo.click(); // the quarter turn
+  await undo.click(); // exposure
+  await expect(slider(page, "Exposure")).toHaveValue("0");
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeEnabled();
+
+  await redo.click();
+  await expect(slider(page, "Exposure")).toHaveValue("1");
+  await slider(page, "Exposure").focus();
+  await page.keyboard.press("Control+Shift+Z"); // redo: the quarter turn
+  await page.keyboard.press("Control+y"); // redo: contrast
+  await expect(slider(page, "Contrast")).toHaveValue("0.5");
+  await expect(redo).toBeDisabled();
+  await page.keyboard.press("Control+z");
+  await expect(slider(page, "Contrast")).toHaveValue("0");
+
+  // a change after undoing drops the redo steps; Reset all is itself one undoable step
+  await slider(page, "Saturation").fill("0.4");
+  await expect(redo).toBeDisabled();
+  await dialog(page).getByRole("button", { name: "Reset all" }).click();
+  await expect(slider(page, "Saturation")).toHaveValue("0");
+  await undo.click();
+  await expect(slider(page, "Saturation")).toHaveValue("0.4");
+  await expect(slider(page, "Exposure")).toHaveValue("1");
+});
+
+test("a drag of one slider is a single undo step", async ({ page }) => {
+  await gotoApp(page);
+  await setTarget(page, "png");
+  await addPicture(page);
+  await openEditor(page);
+  const s = slider(page, "Exposure");
+  await s.focus();
+  for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowRight");
+  await expect(s).toHaveValue("0.4");
+  await dialog(page).getByRole("button", { name: "Undo" }).click();
+  await expect(s).toHaveValue("0");
+  await expect(dialog(page).getByRole("button", { name: "Undo" })).toBeDisabled();
+});
