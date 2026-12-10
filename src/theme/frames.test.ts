@@ -50,7 +50,7 @@ describe("frames.css", () => {
       const d = Object.fromEntries(decls(r.body));
       if (d.inset === "0") {
         // the rivets: circles centred 7px from a corner and 4px wide
-        const centres = [...(d.background ?? "").matchAll(/circle at ([^,]+?) ([^,]+?),/g)].map((m) => [m[1], m[2]]);
+        const centres = [...(d.background ?? "").matchAll(/circle at (calc\([^)]*\)|[\d.]+px) (calc\([^)]*\)|[\d.]+px),/g)].map((m) => [m[1], m[2]]);
         expect(centres.length, `${r.selector} rivets`).toBe(4);
         for (const [x, y] of centres) for (const c of [x, y]) expect(["7px", "calc(100% - 7px)"], `${r.selector} ${c}`).toContain(c);
         continue;
