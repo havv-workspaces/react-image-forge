@@ -13,7 +13,7 @@ import { dhashFile, stripFile } from "./meta/api";
 import { duplicateOf } from "./meta/duplicates";
 import { errorMessage, detectLang, makeT, saveLang, type Lang } from "./i18n";
 import { Telemetry } from "./lib/telemetry";
-import { zipFiles } from "./lib/zip";
+import { canStreamZip, checkStreamable, pickZipHandle, zipFiles, zipToFile } from "./lib/zip";
 import { DEFAULT_OPTIONS, type UiOptions } from "./options";
 import { rowsReducer, type Row } from "./state";
 import { registerServiceWorker } from "./sw/register";
@@ -139,7 +139,19 @@ export default function App() {
     setZipping(true);
     setZipError(null);
     try {
-      saveBlob(await zipFiles(files), "image-forge.zip");
+      // The picker must open straight from the click, before anything is awaited. Where it does not exist
+      // (Firefox, Safari) or fails for another reason than the user cancelling, the in-memory ZIP is used.
+      let handle: Awaited<ReturnType<typeof pickZipHandle>> | null = null;
+      if (canStreamZip()) {
+        checkStreamable(files); // before the dialog: a refused archive must not leave an empty file on disk
+        try {
+          handle = await pickZipHandle();
+        } catch (e) {
+          if (e instanceof DOMException && e.name === "AbortError") return; // the user closed the dialog
+        }
+      }
+      if (handle) await zipToFile(files, handle);
+      else saveBlob(await zipFiles(files), "image-forge.zip");
       setLive(tRef.current("live.zipReady"));
     } catch (e) {
       setZipError(errorMessage(tRef.current, e instanceof Error && e.message === "zip_too_large" ? "zip_too_large" : "zip_failed"));

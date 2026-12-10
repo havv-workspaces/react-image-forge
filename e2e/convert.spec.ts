@@ -75,6 +75,10 @@ test("oversized file is refused before reading", async ({ page }) => {
 });
 
 test("zip contains unique names", async ({ page }) => {
+  // the in-memory path (Firefox, Safari): Chromium's save picker is removed so this does not open a native dialog
+  await page.addInitScript(() => {
+    delete (window as unknown as Record<string, unknown>).showSaveFilePicker;
+  });
   await gotoApp(page);
   await setTarget(page, "webp");
   const png = await makeImage(page, MIME.png);
