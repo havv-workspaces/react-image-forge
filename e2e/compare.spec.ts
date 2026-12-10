@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { gotoApp, makeImage, MIME, pngFile, rows, setTarget, uploadFiles, waitSettled } from "./fixtures";
 
+// Plain DOM reads: Playwright's `locator.evaluateAll` on a dialog that is still animating in crashes Firefox's content process
+// (reproduced with an empty page: it is the tooling, not the app), so the sheet's pictures are read with page.evaluate.
+const pictures = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>("dialog[open] img")].map((i) => ({ src: i.src, w: i.naturalWidth })));
+
 const menuButton = (page: import("@playwright/test").Page) => rows(page).nth(0).getByRole("button", { name: /^More actions for/ });
 
 test("compare opens a before/after slider, moves 5 % per arrow key and returns focus on Escape", async ({ page }) => {
@@ -15,8 +20,7 @@ test("compare opens a before/after slider, moves 5 % per arrow key and returns f
   const slider = sheet.getByRole("slider", { name: "Comparison position" });
   await expect(slider).toHaveValue("50");
   // both pictures really decoded in the page (checked first, before any key is pressed)
-  const sizes = await sheet.locator("img").evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).naturalWidth));
-  expect(sizes).toEqual([320, 320]);
+  expect((await pictures(page)).map((p) => p.w)).toEqual([320, 320]);
   await slider.focus();
   await page.keyboard.press("ArrowRight");
   await expect(slider).toHaveValue("55");
@@ -68,7 +72,7 @@ test("the object URLs of the sheet are revoked when it closes", async ({ page })
   await page.getByRole("menuitem", { name: "Compare before and after" }).click();
   const sheet = page.getByRole("dialog", { name: "Before and after" });
   await expect(sheet).toBeVisible();
-  const urls = await sheet.locator("img").evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).src));
+  const urls = (await pictures(page)).map((p) => p.src);
   expect(urls).toHaveLength(2);
   expect(urls.every((u) => u.startsWith("blob:"))).toBe(true);
   await page.keyboard.press("Escape");
