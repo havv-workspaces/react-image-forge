@@ -11,3 +11,8 @@
 # Vite emits content-hashed file names under /assets, so they can be cached forever.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The worker script must always be revalidated so a deploy reaches users on their next visit.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /

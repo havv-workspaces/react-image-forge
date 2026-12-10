@@ -1,4 +1,4 @@
-import { revokeAllSaved, saveBlob, useTheme } from "@workspaces/shared";
+import { revokeAllSaved, saveBlob, useTheme, useToast } from "@workspaces/shared";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { DropZone } from "./components/DropZone";
 import { EmptyState } from "./components/EmptyState";
@@ -15,6 +15,7 @@ import { Telemetry } from "./lib/telemetry";
 import { zipFiles } from "./lib/zip";
 import { DEFAULT_OPTIONS, type UiOptions } from "./options";
 import { rowsReducer, type Row } from "./state";
+import { registerServiceWorker } from "./sw/register";
 import { useRunner } from "./useRunner";
 import type { ConvertResult } from "./forge/types";
 
@@ -23,6 +24,7 @@ const SMALL_BATCH = 5;
 export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
   const [theme, onTheme] = useTheme();
+  const toast = useToast();
   const [options, setOptions] = useState<UiOptions>(DEFAULT_OPTIONS);
   const [rows, dispatch] = useReducer(rowsReducer, []);
   const [live, setLive] = useState("");
@@ -45,6 +47,8 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => registerServiceWorker(() => toast.show(tRef.current("pwa.updated"))), [toast]);
 
   useEffect(() => {
     const tel = new Telemetry();
