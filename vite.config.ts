@@ -15,5 +15,5 @@ export default defineConfig({
   build: { assetsInlineLimit: 0 },
   worker: { format: "es" },
   // Playwright specs live in e2e/ and run with `pnpm e2e`, not under vitest.
-  test: { exclude: ["e2e/**", "node_modules/**", "dist/**", "vendor/**"] },
+  test: { exclude: ["e2e/**", "node_modules/**", "dist/**", "vendor/**", "art/**"] }, // art/ has node:test files
 });
