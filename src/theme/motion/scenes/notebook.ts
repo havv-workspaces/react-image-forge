@@ -37,11 +37,9 @@ export const createScene: CreateScene = (g, width, height, make = defaultMake) =
       const p = phase(t, 12000);
       const end = p * w;
       g.beginPath();
-      for (let x = 0; x <= end; x += STEP) {
-        const y = curveY(x);
-        if (x === 0) g.moveTo(x, y);
-        else g.lineTo(x, y);
-      }
+      g.moveTo(0, curveY(0));
+      for (let x = STEP; x < end; x += STEP) g.lineTo(x, curveY(x));
+      g.lineTo(end, curveY(end)); // the line ends exactly under the pen
       g.lineWidth = 5;
       g.lineJoin = "round";
       g.strokeStyle = "#161616";

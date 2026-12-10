@@ -22,6 +22,13 @@ describe("this app's background kit", () => {
   });
 });
 
+describe("the moving layer under reduced motion", () => {
+  it("is hidden by css, so switching the system setting while the page is open leaves no frozen frame", () => {
+    const css = fs.readFileSync("src/theme/background.css", "utf8");
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.motion\s*\{[^}]*display:\s*none/);
+  });
+});
+
 describe("background.css", () => {
   const css = fs.readFileSync("src/theme/background.css", "utf8");
   it("keeps the theme colour in its own property, so a browser that cannot read image-set() still shows it", () => {

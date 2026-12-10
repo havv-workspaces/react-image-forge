@@ -70,6 +70,16 @@ test.describe("reduced motion", () => {
   });
 });
 
+test("the choice is shown at once, even while the new pictures are still loading", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("theme", "notebook"));
+  await page.route(/\/backgrounds\/.*\.(avif|webp)$/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  await gotoApp(page);
+  await radios(page).nth(3).click();
+  await expect(radios(page).nth(3)).toHaveAttribute("aria-checked", "true", { timeout: 200 }); // at once
+  await expect(html(page)).toHaveAttribute("data-theme", "notebook"); // the scene itself waits a moment for its pictures
+  await expect(html(page)).toHaveAttribute("data-theme", "terminal", { timeout: 5000 });
+});
+
 test("a browser whose startViewTransition throws still changes the scene, with no error", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));

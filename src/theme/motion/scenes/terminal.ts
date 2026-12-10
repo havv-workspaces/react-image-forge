@@ -27,11 +27,17 @@ export const createScene: CreateScene = (g, width, height, make = defaultMake) =
 
   return {
     resize(nw, nh) {
-      w = clampSize(nw);
-      h = clampSize(nh);
+      const newW = clampSize(nw);
+      const newH = clampSize(nh);
+      if (newW === w && newH === h) return; // nothing changed: keep the layer and the columns
+      const widthChanged = newW !== w;
+      const old = trail;
+      w = newW;
+      h = newH;
       trail = make(w, h);
       tg = trail.getContext("2d");
-      setup();
+      if (widthChanged) setup(); // a new number of columns
+      else tg?.drawImage(old as unknown as CanvasImageSource, 0, 0); // only the height changed (a phone's address bar): the rain carries on
     },
     draw(_t, dt) {
       const step = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 100) / 33 : 1;
@@ -43,10 +49,18 @@ export const createScene: CreateScene = (g, width, height, make = defaultMake) =
         tg.globalCompositeOperation = "source-over";
         const rows = h / CELL;
         for (let i = 0; i < cols.length; i++) {
+          const from = Math.floor(cols[i]!);
           cols[i] = cols[i]! + speeds[i]! * step * 3;
-          if (cols[i]! > rows + 2) cols[i] = -r() * 8;
-          const glyph = Math.floor(r() * GLYPHS.length);
-          tg.drawImage(atlas as unknown as CanvasImageSource, glyph * CELL, 0, CELL, CELL, i * CELL, Math.floor(cols[i]!) * CELL, CELL, CELL);
+          if (cols[i]! > rows + 2) {
+            cols[i] = -r() * 8;
+            continue;
+          }
+          // a glyph for every row crossed since the last frame (at most eight), so the trail has no gaps
+          const to = Math.floor(cols[i]!);
+          for (let row = Math.max(from + 1, to - 7); row <= to; row++) {
+            const glyph = Math.floor(r() * GLYPHS.length);
+            tg.drawImage(atlas as unknown as CanvasImageSource, glyph * CELL, 0, CELL, CELL, i * CELL, row * CELL, CELL, CELL);
+          }
         }
       }
       g.clearRect(0, 0, w, h);

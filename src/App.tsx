@@ -57,18 +57,24 @@ export default function App() {
     themeRef.current = theme;
   }, [theme]);
   const latestSwitch = useRef(0);
+  // what the theme switch shows: the choice at once, while the scene itself waits a moment for its pictures
+  const [pending, setPending] = useState<AppTheme | null>(null);
   // The new scene is warmed (its pictures decoded, at most a moment), then the whole page changes behind a sweep. A
   // second choice made meanwhile wins: an older, slower one is dropped instead of landing last.
   const onTheme = useCallback(
     (next: AppTheme) => {
       const id = ++latestSwitch.current;
+      setPending(next);
       void warmPictures(next).then(() => {
-        if (id !== latestSwitch.current || next === themeRef.current) return;
+        if (id !== latestSwitch.current) return;
+        const done = () => setPending(null);
+        if (next === themeRef.current) return done();
         const change = () => flushSync(() => setTheme(next));
         try {
-          void switchTheme(change).catch(() => undefined);
+          void switchTheme(change).then(done, done);
         } catch {
           change(); // a browser that refuses the transition still changes the scene, just without the sweep
+          done();
         }
       });
     },
@@ -316,7 +322,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header t={t} lang={lang} theme={theme} onLang={onLang} onTheme={onTheme} onBackground={onBackground} />
+      <Header t={t} lang={lang} theme={pending ?? theme} onLang={onLang} onTheme={onTheme} onBackground={onBackground} />
       <AiJobsProvider>
       <MotionLayer theme={theme} convertBusy={rowsBusy(rows)} />
       <main id="main">

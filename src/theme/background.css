@@ -21,6 +21,11 @@ body::after {
 }
 
 /* The moving layer of the scene: between the picture (body::before) and the veil (body::after), never in the way. */
+@media (prefers-reduced-motion: reduce) {
+  .motion {
+    display: none;
+  }
+}
 .motion {
   position: fixed;
   inset: 0;

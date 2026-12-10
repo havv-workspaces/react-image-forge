@@ -112,6 +112,98 @@ describe("notebook labels on a very narrow canvas", () => {
   });
 });
 
+/** A context that keeps the arguments of the calls named in `keep`. */
+function capture(keep: string[]) {
+  const seen: Record<string, number[][]> = {};
+  const g: unknown = new Proxy(function () {}, {
+    get: (_t, p) => (...a: unknown[]) => { if (keep.includes(String(p))) (seen[String(p)] ??= []).push(a.filter((x): x is number => typeof x === "number")); return g; },
+    set: () => true,
+  });
+  return { g: g as CanvasRenderingContext2D, seen };
+}
+
+describe("scene details", () => {
+  it("notebook: the line reaches the pen dot (it ends exactly where the dot is drawn)", async () => {
+    const { createScene } = await SCENE_LOADERS.notebook();
+    const c = capture(["lineTo", "arc"]);
+    const scene = createScene(c.g, 1000, 600, kit().make);
+    scene.draw(7000, 33);
+    const last = c.seen.lineTo!.at(-1)!;
+    const dot = c.seen.arc!.at(-1)!;
+    expect(last[0]).toBeCloseTo(dot[0]!, 3);
+    expect(last[1]).toBeCloseTo(dot[1]!, 3);
+  });
+
+  it("terminal: a column that moves several rows in one frame leaves no gaps in its trail, also at the slow rate", async () => {
+    const { createScene } = await SCENE_LOADERS.terminal();
+    for (const dt of [33, 66, 100]) {
+      const trailCalls = capture(["drawImage"]);
+      const made: unknown[] = [];
+      const make: MakeCanvas = (width, height) => {
+        const index = made.length; // the atlas is made first, the rain layer second
+        const c = { width, height, getContext: () => (index === 1 ? trailCalls.g : recorder().g) };
+        made.push(c);
+        return c as unknown as ReturnType<MakeCanvas>;
+      };
+      const scene = createScene(recorder().g, 440, 880, make); // 20 columns, 40 rows
+      for (let i = 0; i < 80; i++) scene.draw(i * dt, dt);
+      const byColumn = new Map<number, number[]>();
+      for (const a of trailCalls.seen.drawImage!) {
+        if (a.length !== 8) continue; // the drawImage(atlas, sx, sy, sw, sh, dx, dy, dw, dh) calls only (8 numbers)
+        const [dx, dy] = [a[4]!, a[5]!];
+        byColumn.set(dx, [...(byColumn.get(dx) ?? []), dy]);
+      }
+      expect(byColumn.size, `columns drawn at dt ${dt}`).toBeGreaterThan(10);
+      for (const [dx, rows] of byColumn) {
+        for (let i = 1; i < rows.length; i++) {
+          const step = rows[i]! - rows[i - 1]!;
+          if (step < 0) continue; // the column wrapped to the top
+          expect(step, `column ${dx} at dt ${dt}`).toBeLessThanOrEqual(22); // one row (CELL) at a time, no skipped rows
+        }
+      }
+    }
+  });
+
+  it("every scene: resizing to the size it already has allocates nothing and keeps its state", async () => {
+    for (const theme of THEMES) {
+      const { createScene } = await SCENE_LOADERS[theme]();
+      const k = kit();
+      const scene = createScene(recorder().g, 640, 360, k.make);
+      const before = k.sprites.length;
+      scene.resize(640, 360);
+      expect(k.sprites.length, theme).toBe(before);
+    }
+  });
+
+  it("terminal: a change of height alone keeps the columns where they are (a phone's address bar must not restart the rain)", async () => {
+    const { createScene } = await SCENE_LOADERS.terminal();
+    const trail = capture(["drawImage"]);
+    let created = 0;
+    const make: MakeCanvas = (width, height) => {
+      created++;
+      return { width, height, getContext: () => (created >= 2 ? trail.g : recorder().g) } as unknown as ReturnType<MakeCanvas>;
+    };
+    const scene = createScene(recorder().g, 440, 880, make);
+    const rowsOf = () => {
+      const out = new Map<number, number>();
+      for (const a of trail.seen.drawImage!.filter((x) => x.length === 8)) out.set(a[4]!, a[5]!);
+      return out;
+    };
+    for (let i = 0; i < 20; i++) scene.draw(i * 33, 33);
+    const before = rowsOf();
+    scene.resize(440, 800);
+    trail.seen.drawImage!.length = 0;
+    scene.draw(21 * 33, 33);
+    const after = rowsOf();
+    expect(after.size).toBeGreaterThan(0);
+    for (const [dx, dy] of after) {
+      const prev = before.get(dx)!;
+      // it carried on from where it was (or wrapped to the top), it did not jump to a new random row
+      expect(Math.abs(dy - prev) <= 22 * 4 || dy < 44, `column ${dx} went from ${prev} to ${dy}`).toBe(true);
+    }
+  });
+});
+
 describe("loaders", () => {
   it("have one loader per theme, each a lazy import that resolves to createScene", async () => {
     expect(Object.keys(SCENE_LOADERS).sort()).toEqual([...THEMES].sort());
