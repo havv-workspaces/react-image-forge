@@ -7,6 +7,7 @@ import type { AiJob } from "../ai/jobsState";
 import { BACKGROUND_MODELS, UPSCALE_MODEL, type BackgroundChoice } from "../ai/models";
 import { fmtBytes } from "../format";
 import type { Key, Translate } from "../i18n";
+import { Cat } from "./Cat";
 import { DropZone } from "./DropZone";
 import { Privacy } from "./Privacy";
 
@@ -141,6 +142,7 @@ export function AiWorkbench({ t, kind }: Props) {
       <div className="results">
         {mine.length === 0 ? (
           <section className="empty" aria-labelledby="ai-empty">
+            <Cat size="large" />
             <h2 id="ai-empty" className="empty__title">
               {t(kind === "removeBg" ? "ai.emptyRemoveBg" : "ai.emptyUpscale")}
             </h2>

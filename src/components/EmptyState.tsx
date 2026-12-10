@@ -1,4 +1,5 @@
 import { Chip } from "@workspaces/shared";
+import { Cat } from "./Cat";
 import { formatLabel, WRITABLE_FORMATS } from "../formats";
 import type { Translate } from "../i18n";
 
@@ -6,6 +7,7 @@ export function EmptyState({ t, variant = "convert" }: { t: Translate; variant?:
   const edit = variant === "edit";
   return (
     <section className="empty" aria-labelledby="empty-title">
+      <Cat size="large" />
       <h2 id="empty-title" className="empty__title">
         {t(edit ? "empty.editTitle" : "empty.title")}
       </h2>

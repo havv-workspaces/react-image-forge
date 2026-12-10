@@ -1,0 +1,39 @@
+/* The cat in each scene's style: one cut-out image, dressed by a colour-matrix filter from index.html (cheap to paint,
+   never animated) plus the frame it sits in. */
+.cat-filters {
+  position: absolute;
+  overflow: hidden;
+}
+.cat {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  filter: url(#cat-notebook); /* before a theme is set: ink on any page */
+}
+.cat--large {
+  justify-self: center;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 4px;
+}
+
+:root[data-theme="notebook"] .cat {
+  filter: url(#cat-notebook);
+}
+/* on the dark scenes a thin light halo keeps the dark cat readable (an outline, not a tile: the filter dresses the whole box) */
+:root[data-theme="workshop"] .cat {
+  filter: url(#cat-workshop) drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.9)) drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45));
+}
+:root[data-theme="starry"] .cat {
+  filter: url(#cat-starry) drop-shadow(0 0 2px rgba(255, 244, 200, 0.85));
+}
+:root[data-theme="terminal"] .cat {
+  filter: url(#cat-terminal) drop-shadow(0 0 1.5px rgba(200, 255, 225, 0.9)) drop-shadow(0 0 6px rgba(45, 255, 143, 0.55));
+}
+
+@media (forced-colors: active) {
+  :root[data-theme] .cat {
+    filter: none;
+  }
+}

@@ -1,4 +1,5 @@
 import { IconButton, Segmented, ThemeSwitch } from "@workspaces/shared";
+import { Cat } from "./Cat";
 import { Cog, RefreshCw, Sigma, Sparkles, Terminal } from "lucide-react";
 import type { Lang, Translate } from "../i18n";
 import type { AppTheme } from "../theme/themes";
@@ -22,7 +23,7 @@ export function Header({ t, lang, theme, onLang, onTheme, onBackground }: Props)
     <header className="header">
       <div className="header__bar">
         <p className="brand">
-          <img className="brand__logo" src="/brand/mun-logo.webp" alt="" width={40} height={40} />
+          <Cat size="small" className="brand__logo" />
           <span className="brand__name">{t("app.name")}</span>
         </p>
         <div className="header__controls">
