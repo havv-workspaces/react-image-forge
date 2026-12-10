@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "note": "Pinned on-device models. url + sha256 + bytes are what scripts/fetch-models.mjs checks before anything is served; license files are copied next to each model. Evaluation record: docs/models.md.",
+  "models": [
+    {
+      "id": "isnet-general-use",
+      "feature": "background-removal",
+      "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx",
+      "sha256": "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a",
+      "bytes": 178648008,
+      "license": { "spdx": "Apache-2.0", "source": "https://github.com/xuebinqin/DIS", "file": "licenses/isnet-general-use.LICENSE" },
+      "input": { "name": "input_image", "layout": "NCHW", "channels": "RGB", "w": 1024, "h": 1024, "mean": [0.5, 0.5, 0.5], "std": [1, 1, 1] },
+      "output": { "name": "output_image", "shape": [1, 1, 1024, 1024], "post": "min-max" }
+    },
+    {
+      "id": "realesr-general-x4v3",
+      "feature": "upscale",
+      "url": "https://huggingface.co/EasyImageSharp/EasyImageSharp-models/resolve/749ac2375f4bb2aa67825ecec197e8e03eb293f0/realesrgan_general_x4v3.onnx",
+      "sha256": "aaa2b465d2258bdcc30d51076bc358da00d1595d2fa05697979e782f97de325a",
+      "bytes": 4867416,
+      "license": { "spdx": "BSD-3-Clause", "source": "https://github.com/xinntao/Real-ESRGAN", "file": "licenses/realesr-general-x4v3.LICENSE" },
+      "input": { "name": "input", "layout": "NCHW", "channels": "RGB", "w": "dynamic", "h": "dynamic", "mean": [0, 0, 0], "std": [1, 1, 1] },
+      "output": { "name": "output", "scale": 4, "range": "0-1" }
+    }
+  ]
+}
