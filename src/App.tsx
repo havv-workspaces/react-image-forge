@@ -3,7 +3,10 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { DropZone } from "./components/DropZone";
 import { EmptyState } from "./components/EmptyState";
 import { FileList } from "./components/FileList";
-import { AiSheet, type AiMode } from "./components/AiSheet";
+import { AiWorkbench } from "./components/AiWorkbench";
+import { ModeBar } from "./components/ModeBar";
+import { AiJobsProvider } from "./ai/AiJobsContext";
+import { isAiMode, type Mode } from "./mode";
 import { CompareSheet } from "./components/CompareSheet";
 import { EditorSheet } from "./components/EditorSheet";
 import { sha256Hex } from "./editor/hash";
@@ -43,7 +46,7 @@ export default function App() {
   const [inspecting, setInspecting] = useState<string | null>(null);
   const [comparing, setComparing] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [ai, setAi] = useState<{ id: string; mode: AiMode } | null>(null);
+  const [mode, setMode] = useState<Mode>("convert");
   const [stripError, setStripError] = useState<string | null>(null);
   const [hashes, setHashes] = useState<ReadonlyMap<string, string>>(new Map());
 
@@ -202,16 +205,6 @@ export default function App() {
   const onInspect = useCallback((id: string) => setInspecting(id), []);
   const onCompare = useCallback((id: string) => setComparing(id), []);
   const onEdit = useCallback((id: string) => setEditing(id), []);
-  const onAi = useCallback((id: string, mode: AiMode) => setAi({ id, mode }), []);
-  // a finished AI picture joins the list like any dropped file: PNG, or WebP when that is the chosen output
-  const onAiResult = useCallback(
-    (file: File) => {
-      const target = targetRef.current === "webp" ? "webp" : "png";
-      dispatch({ type: "add", files: [file], target });
-      toast.show(tRef.current("ai.added", { name: file.name }));
-    },
-    [toast],
-  );
   const onEdited = useCallback((id: string, recipe: Recipe) => dispatch({ type: "setRecipe", id, recipe }), []);
   const onClearEdits = useCallback(async () => {
     await storeRef.current.clearAll();
@@ -269,48 +262,58 @@ export default function App() {
   return (
     <div className="app">
       <Header t={t} lang={lang} theme={theme} onLang={onLang} onTheme={onTheme} onBackground={onBackground} />
-      <main className="main" id="main">
-        {stripError && (
-          <p className="alert" role="alert">
-            {stripError}
-          </p>
-        )}
-        {converterDown && (
-          <p className="alert" role="alert">
-            {t("fatal.noWasm")}
-          </p>
-        )}
-        <div className="side">
-          <DropZone t={t} onFiles={addFiles} />
-          <Privacy t={t} />
-          <OptionsBar t={t} value={options} showSvg={hasSvg} onChange={onOptions} onTarget={onGlobalTarget} onClearEdits={() => void onClearEdits()} />
-        </div>
-        <div className="results">
-          {rows.length === 0 ? (
-            <EmptyState t={t} />
+      <AiJobsProvider>
+      <main id="main">
+        <ModeBar t={t} mode={mode} onChange={setMode} />
+        <div className="main" role="tabpanel" id="mode-panel" aria-labelledby={`tab-${mode}`}>
+          {stripError && (
+            <p className="alert" role="alert">
+              {stripError}
+            </p>
+          )}
+          {converterDown && (
+            <p className="alert" role="alert">
+              {t("fatal.noWasm")}
+            </p>
+          )}
+          {isAiMode(mode) ? (
+            <AiWorkbench t={t} kind={mode} />
           ) : (
-            <FileList
-              t={t}
-              rows={rows}
-              zipping={zipping}
-              zipError={zipError}
-              onTarget={onRowTarget}
-              onRemove={onRemove}
-              onDownload={onDownload}
-              onInspect={onInspect}
-              onStrip={onStrip}
-              onCompare={onCompare}
-              onEdit={onEdit}
-              onAi={onAi}
-              duplicates={duplicates}
-              onZip={onZip}
-              onClear={onClear}
-            />
+            <>
+              <div className="side">
+                <DropZone t={t} onFiles={addFiles} />
+                <Privacy t={t} />
+                <OptionsBar t={t} value={options} showSvg={hasSvg} onChange={onOptions} onTarget={onGlobalTarget} onClearEdits={() => void onClearEdits()} />
+              </div>
+              <div className="results">
+                {rows.length === 0 ? (
+                  <EmptyState t={t} />
+                ) : (
+                  <FileList
+                    t={t}
+                    rows={rows}
+                    zipping={zipping}
+                    zipError={zipError}
+                    onTarget={onRowTarget}
+                    onRemove={onRemove}
+                    onDownload={onDownload}
+                    onInspect={onInspect}
+                    onStrip={onStrip}
+                    onCompare={onCompare}
+                    onEdit={onEdit}
+                    emphasizeEdit={mode === "edit"}
+                    duplicates={duplicates}
+                    onZip={onZip}
+                    onClear={onClear}
+                  />
+                )}
+              </div>
+            </>
           )}
         </div>
       </main>
+      </AiJobsProvider>
       <EditorSheet t={t} row={rows.find((r) => r.id === editing) ?? null} store={store} onClose={() => setEditing(null)} onDone={onEdited} />
-      <AiSheet t={t} row={rows.find((r) => r.id === ai?.id) ?? null} mode={ai?.mode ?? "removeBg"} onClose={() => setAi(null)} onResult={onAiResult} />
       <CompareSheet t={t} row={rows.find((r) => r.id === comparing) ?? null} onClose={() => setComparing(null)} />
       <InspectorSheet t={t} row={rows.find((r) => r.id === inspecting) ?? null} onClose={() => setInspecting(null)} onStrip={onStrip} />
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">

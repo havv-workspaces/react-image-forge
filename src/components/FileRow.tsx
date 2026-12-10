@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, CheckCircle2, Columns2, Copy, Download, Eraser, FileSearch, Info, Maximize2, ShieldOff, SlidersHorizontal, X } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Columns2, Copy, Download, FileSearch, Info, ShieldOff, SlidersHorizontal, X } from "lucide-react";
 import { Button, Chip, IconButton, Menu } from "@workspaces/shared";
 import { memo } from "react";
 import { comparable } from "../compare";
@@ -8,7 +8,6 @@ import { timeoutFor } from "../forge/timeouts";
 import { DECODABLE } from "../thumb";
 import { errorMessage, noticeMessage, type Translate } from "../i18n";
 import type { Row } from "../state";
-import type { AiMode } from "./AiSheet";
 import { Thumb } from "./Thumb";
 
 interface Props {
@@ -21,7 +20,8 @@ interface Props {
   onStrip: (id: string) => void;
   onCompare: (id: string) => void;
   onEdit: (id: string) => void;
-  onAi: (id: string, mode: AiMode) => void;
+  /** Edit mode: the Edit button sits in the row itself instead of the menu. */
+  emphasizeEdit?: boolean;
   /** Name of an earlier file this one looks like. */
   duplicate?: string;
 }
@@ -65,7 +65,7 @@ function Status({ row, t }: { row: Row; t: Translate }) {
   return null;
 }
 
-function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStrip, onCompare, onEdit, onAi, duplicate }: Props) {
+function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStrip, onCompare, onEdit, emphasizeEdit, duplicate }: Props) {
   const r = row.result;
   const done = row.status === "done" && r?.ok;
   const locked = row.status === "working" || (r?.ok === false && r.code === "too_large");
@@ -121,6 +121,12 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStri
       </div>
 
       <div className="row__actions">
+        {emphasizeEdit && (
+          <Button variant="primary" data-edit={row.id} aria-label={t("row.edit", { name: row.file.name })} disabled={!editable} onClick={() => onEdit(row.id)}>
+            <SlidersHorizontal size={20} aria-hidden="true" />
+            <span>{t("mode.edit")}</span>
+          </Button>
+        )}
         {done && row.outName && (
           <Button variant="primary" className="btn--dl" aria-label={t("row.download", { name: row.outName })} title={t("row.download", { name: row.outName })} onClick={() => onDownload(row.id)}>
             <Download size={20} aria-hidden="true" />
@@ -131,9 +137,6 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStri
           label={t("row.more", { name: row.file.name })}
           items={[
             { id: "inspect", label: t("menu.inspect"), icon: <FileSearch size={18} aria-hidden="true" />, disabled: !detailable, onSelect: () => onInspect(row.id) },
-            { id: "edit", label: t("menu.edit"), icon: <SlidersHorizontal size={18} aria-hidden="true" />, disabled: !editable, onSelect: () => onEdit(row.id) },
-            { id: "removeBg", label: t("menu.removeBg"), icon: <Eraser size={18} aria-hidden="true" />, disabled: !editable, onSelect: () => onAi(row.id, "removeBg") },
-            { id: "upscale", label: t("menu.upscale"), icon: <Maximize2 size={18} aria-hidden="true" />, disabled: !editable, onSelect: () => onAi(row.id, "upscale") },
             { id: "compare", label: t("menu.compare"), icon: <Columns2 size={18} aria-hidden="true" />, disabled: !comparable(row), onSelect: () => onCompare(row.id) },
             { id: "strip", label: t("menu.strip"), icon: <ShieldOff size={18} aria-hidden="true" />, disabled: !detailable, onSelect: () => onStrip(row.id) },
           ]}

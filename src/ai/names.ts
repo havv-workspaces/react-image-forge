@@ -1,7 +1,8 @@
 // Names and limits for AI results (pure, so they are tested without the UI).
 import { AI_MAX_OUTPUT_PIXELS } from "./models";
 
-export type AiKind = "removeBg" | "upscale2" | "upscale4";
+import type { AiKind } from "./jobsState";
+export type { AiKind } from "./jobsState";
 
 /** `<name>.nobg.png` for a cut-out, `<name>@2x.png` / `@4x.png` for an enlargement (the original's folder and extension dropped). */
 export function aiFileName(original: string, kind: AiKind): string {

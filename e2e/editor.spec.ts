@@ -24,13 +24,14 @@ async function look(page: Page, bytes: Buffer, type = "image/png") {
   );
 }
 
-const menu = (page: Page) => rows(page).nth(0).getByRole("button", { name: /^More actions for/ });
+const modeTab = (page: Page, name: string) => page.getByRole("tab", { name });
+const menu = (page: Page) => rows(page).nth(0).getByRole("button", { name: /^Edit / }); // the Edit button of the row (Edit mode)
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Edit picture" });
 const slider = (page: Page, name: string) => dialog(page).getByRole("slider", { name: new RegExp(`^${name}`) });
 
 async function openEditor(page: Page) {
+  await modeTab(page, "Edit").click();
   await menu(page).click();
-  await page.getByRole("menuitem", { name: "Edit picture" }).click();
   await expect(slider(page, "Exposure")).toBeVisible({ timeout: 30_000 });
 }
 
@@ -156,8 +157,8 @@ test("formats the browser cannot show have no editor", async ({ page }) => {
   await gotoApp(page);
   await uploadFiles(page, { name: "x.tga", mimeType: "image/x-tga", buffer: Buffer.alloc(32) });
   await expect(rows(page).first()).toBeVisible();
-  await menu(page).click();
-  await expect(page.getByRole("menuitem", { name: "Edit picture" })).toBeDisabled();
+  await modeTab(page, "Edit").click();
+  await expect(menu(page)).toBeDisabled();
 });
 
 test("undo and redo step back and forward through the edits, by button and by keyboard", async ({ page }) => {
