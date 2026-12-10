@@ -49,7 +49,7 @@ function fakeWasm(): WasmApi & { calls: string[]; maskArgs: unknown[][]; stitche
   };
 }
 
-const spec: BackgroundModel = { id: "isnet-general-use", size: 4, mean: [0.5, 0.5, 0.5], std: [1, 1, 1], post: "min-max" };
+const spec: Pick<BackgroundModel, "id" | "size" | "mean" | "std" | "post"> = { id: "isnet-general-use", size: 4, mean: [0.5, 0.5, 0.5], std: [1, 1, 1], post: "min-max" };
 
 function deps(img: ReturnType<typeof image>, run: JobDeps["runModel"]): JobDeps & { wasm: ReturnType<typeof fakeWasm>; progress: number[] } {
   const wasm = fakeWasm();

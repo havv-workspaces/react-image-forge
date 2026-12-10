@@ -23,7 +23,8 @@ export function routeFor(req: RequestLike, origin: string, precache: ReadonlySet
   const path = url.pathname;
   if (path === "/api" || path.startsWith("/api/")) return "ignore";
   if (req.mode === "navigate") return "navigate";
-  if (path.startsWith("/assets/")) return "assets";
+  // hashed build output, and the self-hosted ONNX Runtime (stored on first use: the cache name changes with every build)
+  if (path.startsWith("/assets/") || path.startsWith("/ort/")) return "assets";
   if (precache.has(path)) return "precache";
   return "ignore";
 }

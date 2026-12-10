@@ -6,6 +6,7 @@
 import init, * as wasm from "../../vendor/wasm/image_forge_wasm.js";
 import { MAX_FILE_BYTES } from "../state";
 import type { AiRequest, AiResponse } from "./client";
+import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
 import { browserDeps, loadModel } from "./cache";
 import { removeBackground, upscale, type Decoded, type JobDeps } from "./jobs";
 import { BACKGROUND_MODEL, UPSCALE_MODEL } from "./models";
@@ -25,6 +26,8 @@ let report: (loaded: number, total: number) => void = () => undefined;
 
 async function session(): Promise<SessionCache> {
   if (sessions) return sessions;
+  // ONNX Runtime starts its own threads from same-origin script URLs: allow exactly those under Trusted Types
+  allowOwnOriginWorkerUrls(self as unknown as Parameters<typeof allowOwnOriginWorkerUrls>[0], self.location.origin);
   runtime = chooseRuntime(detectRuntimeEnv(self as never));
   const ort = (await import(/* @vite-ignore */ ortUrl(runtime.bundle))) as unknown as OrtLike;
   const deps = browserDeps();

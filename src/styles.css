@@ -776,3 +776,39 @@ output {
   min-height: var(--tap);
   text-align: left;
 }
+
+/* on-device AI sheet */
+.ai__factor {
+  display: flex;
+  gap: var(--space-3, 12px);
+  margin-block: var(--space-3, 12px);
+}
+.ai__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.ai__progress {
+  display: grid;
+  gap: 6px;
+  margin-block: var(--space-3, 12px);
+}
+.ai__progress progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent, currentColor);
+}
+.ai__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted, inherit);
+}
+.ai__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4, 16px);
+}

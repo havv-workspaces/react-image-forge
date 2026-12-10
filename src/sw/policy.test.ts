@@ -24,6 +24,15 @@ describe("routeFor", () => {
     expect(r("/assets/forge.worker-abc.js")).toBe("assets");
     expect(r("/assets/image_forge_wasm_bg-x.wasm")).toBe("assets");
   });
+  it("the self-hosted ONNX Runtime files are stored on first use, so the AI features work offline after one run", () => {
+    expect(r("/ort/ort.jspi.min.mjs")).toBe("assets");
+    expect(r("/ort/ort-wasm-simd-threaded.wasm")).toBe("assets");
+    expect(r("/ort/../api/events")).toBe("ignore");
+  });
+  it("the models are not touched by the service worker (they have their own verified cache)", () => {
+    expect(r("/models/isnet-general-use/manifest.json")).toBe("ignore");
+    expect(r("/models/isnet-general-use/p/isnet-general-use.60920e99.part0")).toBe("ignore");
+  });
   it("other precached files are served from the precache", () => {
     expect(r("/theme-init.js")).toBe("precache");
     expect(r("/brand/icon-192.png")).toBe("precache");

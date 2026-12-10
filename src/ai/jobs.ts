@@ -42,7 +42,7 @@ function checkNotAborted(signal?: AbortSignal) {
 }
 
 /** The picture with everything but the subject made transparent (`feather` = soft edge in pixels, 0 = hard). */
-export async function removeBackground(deps: JobDeps, file: Blob, model: BackgroundModel, feather: number): Promise<JobResult> {
+export async function removeBackground(deps: JobDeps, file: Blob, model: Pick<BackgroundModel, "id" | "size" | "mean" | "std" | "post">, feather: number): Promise<JobResult> {
   checkNotAborted(deps.signal);
   const img = await deps.decode(file, AI_MAX_OUTPUT_PIXELS);
   if (img.width * img.height > AI_MAX_OUTPUT_PIXELS) throw fail("ai_too_large");
@@ -63,7 +63,7 @@ export async function removeBackground(deps: JobDeps, file: Blob, model: Backgro
 }
 
 /** The picture `factor` (2 or 4) times larger, tile by tile, with the 4x model (a 2x request is averaged down). */
-export async function upscale(deps: JobDeps, file: Blob, model: UpscaleModel, factor: 2 | 4): Promise<JobResult> {
+export async function upscale(deps: JobDeps, file: Blob, model: Pick<UpscaleModel, "id" | "scale" | "tile" | "overlap">, factor: 2 | 4): Promise<JobResult> {
   checkNotAborted(deps.signal);
   const img = await deps.decode(file, Math.floor(AI_MAX_OUTPUT_PIXELS / (factor * factor)));
   const outW = img.width * factor;
