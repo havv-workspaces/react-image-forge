@@ -83,6 +83,18 @@ describe("SessionCache", () => {
     expect(counts().created).toBe(1);
   });
 
+  it("keeps one session per exclusive group: switching background models releases the other one", async () => {
+    const { ort, counts } = fakeOrt();
+    const cache = new SessionCache(ort, runtime, async () => new ArrayBuffer(8), [["big", "small"]]);
+    await cache.run("big", new Float32Array(1), [1]);
+    await cache.run("small", new Float32Array(1), [1]);
+    expect(counts()).toEqual({ created: 2, released: 1 });
+    await cache.run("other", new Float32Array(1), [1]); // not in the group: nothing is released
+    expect(counts()).toEqual({ created: 3, released: 1 });
+    await cache.run("big", new Float32Array(1), [1]); // coming back builds it again, releasing "small"
+    expect(counts()).toEqual({ created: 4, released: 2 });
+  });
+
   it("warm creates the session ahead of the first run", async () => {
     const { ort, counts } = fakeOrt();
     const load = vi.fn(async () => new ArrayBuffer(8));

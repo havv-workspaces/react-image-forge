@@ -2,7 +2,7 @@ import { Button, Sheet } from "@workspaces/shared";
 import { Cpu, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { prefetchModel, removeBackgroundOf, upscaleOf } from "../ai/api";
-import { BACKGROUND_MODEL, UPSCALE_MODEL } from "../ai/models";
+import { BACKGROUND_MODELS, UPSCALE_MODEL } from "../ai/models";
 import { aiFileName, upscaleAllowed, type AiKind } from "../ai/names";
 import { fmtBytes } from "../format";
 import type { Key, Translate } from "../i18n";
@@ -73,7 +73,7 @@ export function AiSheet({ t, row, mode, onClose, onResult }: Props) {
 
   const busy = phase.name === "download" || phase.name === "run";
   const nothingRunning = () => abort.current === null; // a ref, not state: two quick clicks cannot both pass
-  const model = mode === "removeBg" ? BACKGROUND_MODEL : UPSCALE_MODEL;
+  const model = mode === "removeBg" ? BACKGROUND_MODELS.quality : UPSCALE_MODEL;
   const allowed = mode === "removeBg" || (size !== undefined && upscaleAllowed(size?.w, size?.h, factor));
 
   async function start() {

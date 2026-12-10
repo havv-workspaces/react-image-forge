@@ -27,6 +27,8 @@ export class SessionCache {
     private runtime: Runtime,
     /** The verified bytes of a model (cache.ts `loadModel`). */
     private loadBytes: (id: string) => Promise<ArrayBuffer>,
+    /** Models that must not be resident together (e.g. the two background models): asking for one releases the others. */
+    private exclusive: readonly (readonly string[])[] = [],
   ) {
     ort.env.wasm.wasmPaths = "/ort/";
     ort.env.wasm.numThreads = runtime.threads;
@@ -35,6 +37,16 @@ export class SessionCache {
   private session(id: string): Promise<SessionLike> {
     let s = this.sessions.get(id);
     if (!s) {
+      // a session of the same group is dropped first: the larger one holds hundreds of MB of wasm or GPU memory
+      for (const group of this.exclusive) {
+        if (!group.includes(id)) continue;
+        for (const other of group) {
+          const old = this.sessions.get(other);
+          if (other === id || !old) continue;
+          this.sessions.delete(other);
+          void old.then((x) => x.release()).catch(() => undefined);
+        }
+      }
       s = (async () => {
         const bytes = new Uint8Array(await this.loadBytes(id));
         return this.ort.InferenceSession.create(bytes, { executionProviders: [...this.runtime.providers], graphOptimizationLevel: "all" });

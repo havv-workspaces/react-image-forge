@@ -109,7 +109,7 @@ describe("parseModelsLock", () => {
   });
   it("reads the real models.lock", () => {
     const real = parseModelsLock(fs.readFileSync(new URL("../models.lock", import.meta.url), "utf8"));
-    expect(real.models.map((m: { id: string }) => m.id)).toEqual(["isnet-general-use", "realesr-general-x4v3"]);
+    expect(real.models.map((m: { id: string }) => m.id)).toEqual(["isnet-general-use", "realesr-general-x4v3", "u2netp"]);
   });
 });
 

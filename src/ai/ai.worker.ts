@@ -9,7 +9,7 @@ import type { AiRequest, AiResponse } from "./client";
 import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
 import { browserDeps, loadModel } from "./cache";
 import { removeBackground, upscale, type Decoded, type JobDeps } from "./jobs";
-import { BACKGROUND_MODEL, UPSCALE_MODEL } from "./models";
+import { backgroundModelFor, cleanFeather, isKnownModelId, UPSCALE_MODEL } from "./models";
 import { chooseRuntime, detectRuntimeEnv, ortUrl, type Runtime } from "./ort-runtime";
 import { SessionCache, type OrtLike } from "./session";
 
@@ -31,7 +31,7 @@ async function session(): Promise<SessionCache> {
   runtime = chooseRuntime(detectRuntimeEnv(self as never));
   const ort = (await import(/* @vite-ignore */ ortUrl(runtime.bundle))) as unknown as OrtLike;
   const deps = browserDeps();
-  sessions = new SessionCache(ort, runtime, (id) => loadModel(id, deps, { onProgress: ({ loaded, total }) => report(loaded, total) }));
+  sessions = new SessionCache(ort, runtime, (id) => loadModel(id, deps, { onProgress: ({ loaded, total }) => report(loaded, total) }), [["isnet-general-use", "u2netp"]]);
   return sessions;
 }
 
@@ -83,15 +83,17 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
       runModel: (model, data, dims) => cache.run(model, data, dims).then((t) => ({ data: t.data, dims: [...t.dims] })),
       onProgress: (fraction) => post({ id, type: "progress", phase: "run", fraction }),
     };
-    const p = payload as { file?: Blob; feather?: number; factor?: number; model?: string };
+    const p = payload as { file?: unknown; feather?: unknown; factor?: unknown; model?: unknown; choice?: unknown };
+    if ((op === "removeBackground" || op === "upscale") && !(p.file instanceof Blob)) throw new Error("ai_failed");
+    const file = p.file as Blob;
     let result;
-    if (op === "removeBackground") result = await removeBackground(deps, p.file!, BACKGROUND_MODEL, Number.isInteger(p.feather) ? p.feather! : 2);
+    if (op === "removeBackground") result = await removeBackground(deps, file, backgroundModelFor(p.choice), cleanFeather(p.feather));
     else if (op === "upscale") {
       if (p.factor !== 2 && p.factor !== 4) throw new Error("ai_failed");
-      result = await upscale(deps, p.file!, UPSCALE_MODEL, p.factor);
+      result = await upscale(deps, file, UPSCALE_MODEL, p.factor);
     } else if (op === "prefetch") {
-      const model = p.model === UPSCALE_MODEL.id ? UPSCALE_MODEL.id : BACKGROUND_MODEL.id;
-      await cache.warm(model); // download, verify, build the session: the first job then starts at once
+      if (!isKnownModelId(p.model)) throw new Error("ai_failed");
+      await cache.warm(p.model); // download, verify, build the session: the first job then starts at once
       post({ id, type: "done", value: { mode: runtime?.mode } });
       return;
     } else throw new Error("ai_failed");
