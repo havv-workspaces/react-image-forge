@@ -11,9 +11,9 @@ const read = (f: string) => fs.readFileSync(path.join(DIR, f));
 const sha8 = (b: Buffer) => createHash("sha256").update(b).digest("hex").slice(0, 8);
 
 describe("generated backgrounds", () => {
-  it("has four variants for each of the four scenes, numbered 1..4", () => {
+  it("has two variants for each of the four scenes, numbered 1..2", () => {
     expect(Object.keys(manifest).sort()).toEqual(["notebook", "starry", "terminal", "workshop"]);
-    for (const [theme, list] of Object.entries(manifest)) expect(list.map((v) => v.n), theme).toEqual([1, 2, 3, 4]);
+    for (const [theme, list] of Object.entries(manifest)) expect(list.map((v) => v.n), theme).toEqual([1, 2]);
   });
 
   it("lists files that exist, are the right format, and weigh at most 150 KB each", () => {
@@ -31,6 +31,16 @@ describe("generated backgrounds", () => {
     }
   });
 
+  it("no scene reuses another scene's pictures (every picture in the set is different)", () => {
+    const all = Object.values(manifest).flatMap((l) => l.map((v) => sha8(read(v.avif))));
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("the painter asks for a software canvas: GPU rasterisation of gradients is not reproducible, and the pictures must be", () => {
+    const script = fs.readFileSync(path.join(DIR, "..", "..", "scripts", "paint-backgrounds.mjs"), "utf8");
+    expect(script).toMatch(/getContext\("2d", \{ willReadFrequently: true \}\)/);
+  });
+
   it("names every file after its content hash and has no file the manifest does not list", () => {
     const listed = new Set<string>(["backgrounds.json"]);
     for (const [theme, list] of Object.entries(manifest)) {
@@ -44,9 +54,9 @@ describe("generated backgrounds", () => {
     expect(fs.readdirSync(DIR).filter((f) => !f.startsWith(".") && f !== "Thumbs.db").sort()).toEqual([...listed].sort());
   });
 
-  it("the four variants of a theme are different pictures", () => {
+  it("the variants of a theme are different pictures", () => {
     for (const [theme, list] of Object.entries(manifest)) {
-      expect(new Set(list.map((v) => sha8(read(v.avif)))).size, theme).toBe(4);
+      expect(new Set(list.map((v) => sha8(read(v.avif)))).size, theme).toBe(2);
     }
   });
 });

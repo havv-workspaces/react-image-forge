@@ -3,7 +3,7 @@
 import { createBackgroundKit } from "@workspaces/shared";
 import { THEMES } from "./themes";
 
-export const VARIANT_COUNT = 4;
+export const VARIANT_COUNT = 2;
 
 export const { pickVariant, nextVariant, parseManifest, availableVariants, createManifestLoader, backgroundUrls, loadVariant, saveVariant, applyBackground } = createBackgroundKit({
   themes: THEMES,

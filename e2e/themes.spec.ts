@@ -74,25 +74,25 @@ test("each theme shows one of its own painted backgrounds, from our own origin o
   for (const [i, theme] of ["notebook", "workshop", "starry", "terminal"].entries()) {
     await radios(page).nth(i).click();
     await expect.poll(() => art(page)).toContain(`/backgrounds/${theme}-`);
-    expect(await variant(page)).toMatch(/^[1-4]$/);
+    expect(await variant(page)).toMatch(/^[1-2]$/);
   }
   expect(foreign).toEqual([]);
 });
 
-test("Change background cycles through the four pictures and the choice survives a reload", async ({ page }) => {
+test("Change background cycles through the two pictures and the choice survives a reload", async ({ page }) => {
   await gotoApp(page);
   await radios(page).nth(2).click();
-  await expect.poll(() => variant(page)).toMatch(/^[1-4]$/);
+  await expect.poll(() => variant(page)).toMatch(/^[1-2]$/);
   const start = Number(await variant(page));
   const button = page.getByRole("button", { name: "Change background" });
   const seen = [start];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     await button.click();
-    const want = String((seen.at(-1)! % 4) + 1);
+    const want = String((seen.at(-1)! % 2) + 1);
     await expect.poll(() => variant(page)).toBe(want);
     seen.push(Number(want));
   }
-  expect(new Set(seen).size).toBe(4);
+  expect(new Set(seen).size).toBe(2);
   await page.reload();
   await expect.poll(() => variant(page)).toBe(String(seen.at(-1)));
 });

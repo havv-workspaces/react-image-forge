@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { backgroundUrls, parseManifest, VARIANT_COUNT } from "./backgrounds";
+import { VARIANTS } from "../../art/base.mjs";
 import { THEMES } from "./themes";
 
 // The logic (checking the manifest, choosing and remembering a variant) is tested in react-shared; here only how this
@@ -11,6 +12,9 @@ describe("this app's background kit", () => {
     const m = parseManifest(Object.fromEntries([...THEMES, "light", "other"].map((t) => [t, [entry(t, 1)]])));
     expect(Object.keys(m).sort()).toEqual([...THEMES].sort());
     expect(backgroundUrls(m, "terminal", 1)).toEqual({ avif: "/backgrounds/terminal-1.0123abcd.avif", webp: "/backgrounds/terminal-1.0123abcd.webp" });
+  });
+  it("asks for exactly as many variants as the painter makes (art/base.mjs), or a picture would be dropped", () => {
+    expect(VARIANT_COUNT).toBe(VARIANTS);
   });
   it("has a bounded number of variants", () => {
     expect(VARIANT_COUNT).toBeGreaterThanOrEqual(1);
