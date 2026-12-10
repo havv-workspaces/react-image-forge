@@ -109,7 +109,7 @@ export function AiWorkbench({ t, kind }: Props) {
       <div className="side">
         <DropZone t={t} onFiles={onFiles} />
         <Privacy t={t} />
-        <section className="options card" aria-label={t(kind === "removeBg" ? "mode.removeBg" : "mode.upscale")}>
+        <section className="options options--ai card" aria-label={t(kind === "removeBg" ? "mode.removeBg" : "mode.upscale")}>
           {kind === "removeBg" ? (
             <fieldset className="ai__group">
               <legend>{t("ai.model")}</legend>

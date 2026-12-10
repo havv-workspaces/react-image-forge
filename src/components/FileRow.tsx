@@ -73,7 +73,7 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStri
   const editable = row.status !== "working" && row.src !== undefined && DECODABLE.has(row.src) && !(r?.ok === false && r.code === "too_large");
   const detailable = row.src === "jpeg" || row.src === "png" || row.src === "webp";
   return (
-    <li className="row card" data-status={row.status} aria-busy={row.status === "working"}>
+    <li className={emphasizeEdit ? "row row--edit card" : "row card"} data-status={row.status} aria-busy={row.status === "working"}>
       <div className="row__file">
         <Thumb file={row.file} src={row.src} />
         <div className="row__text">
