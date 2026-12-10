@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { gotoApp } from "./fixtures";
 
+// A service worker sends its own requests, which page.route does not see (WebKit on a real server showed it): these
+// specs are about the page, so the worker is off and the routes below decide what loads.
+test.use({ serviceWorkers: "block" });
+
 const radios = (page: Page) => page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio");
 const html = (page: Page) => page.locator("html");
 
@@ -96,7 +100,7 @@ test("Change background cycles through the four pictures and the choice survives
 test("if the pictures cannot be loaded the page is still readable on the plain theme colour", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.route(/\/backgrounds\//, (route) => route.abort());
+  await page.context().route(/\/backgrounds\//, (route) => route.abort());
   await gotoApp(page);
   await radios(page).nth(1).click();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
