@@ -65,7 +65,8 @@ test.describe("GPU preview against the Rust reference", () => {
 });
 
 test("opening another picture in the same host is not undone by the old preview being disposed", async ({ page }) => {
-  expect(await open(page, false)).toBe("gpu");
+  const first = await open(page, false);
+  test.skip(first !== "gpu", "no WebGPU in this browser");
   const second = await page.evaluate(() => (window as unknown as { open(f: boolean): Promise<string> }).open(false));
   test.skip(second !== "gpu", "no WebGPU in this browser");
   await page.waitForTimeout(500); // the old device's `lost` promise resolves in here

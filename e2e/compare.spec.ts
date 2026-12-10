@@ -14,6 +14,9 @@ test("compare opens a before/after slider, moves 5 % per arrow key and returns f
   await expect(sheet).toBeVisible();
   const slider = sheet.getByRole("slider", { name: "Comparison position" });
   await expect(slider).toHaveValue("50");
+  // both pictures really decoded in the page (checked first, before any key is pressed)
+  const sizes = await sheet.locator("img").evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).naturalWidth));
+  expect(sizes).toEqual([320, 320]);
   await slider.focus();
   await page.keyboard.press("ArrowRight");
   await expect(slider).toHaveValue("55");
@@ -24,9 +27,6 @@ test("compare opens a before/after slider, moves 5 % per arrow key and returns f
   await expect(slider).toHaveValue("0");
   await page.keyboard.press("End");
   await expect(slider).toHaveValue("100");
-  // both pictures really decoded in the page
-  const sizes = await sheet.locator("img").evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).naturalWidth));
-  expect(sizes).toEqual([320, 320]);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await expect(menuButton(page)).toBeFocused();
@@ -42,6 +42,24 @@ test("compare is offered only when the output can be shown by the browser", asyn
 });
 
 test("the object URLs of the sheet are revoked when it closes", async ({ page }) => {
+  // Browsers differ in whether a revoked blob URL can still be drawn from their image cache (Firefox can), so the
+  // revocation itself is observed: every URL the sheet creates must be revoked once it is closed.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __created: string[]; __revoked: string[] };
+    w.__created = [];
+    w.__revoked = [];
+    const create = URL.createObjectURL.bind(URL);
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (o: Blob | MediaSource) => {
+      const u = create(o);
+      w.__created.push(u);
+      return u;
+    };
+    URL.revokeObjectURL = (u: string) => {
+      w.__revoked.push(u);
+      revoke(u);
+    };
+  });
   await gotoApp(page);
   await setTarget(page, "jpeg");
   await uploadFiles(page, pngFile("pic.png", await makeImage(page, MIME.png, 64, 64)));
@@ -49,13 +67,12 @@ test("the object URLs of the sheet are revoked when it closes", async ({ page })
   await menuButton(page).click();
   await page.getByRole("menuitem", { name: "Compare before and after" }).click();
   const sheet = page.getByRole("dialog", { name: "Before and after" });
+  await expect(sheet).toBeVisible();
   const urls = await sheet.locator("img").evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).src));
+  expect(urls).toHaveLength(2);
   expect(urls.every((u) => u.startsWith("blob:"))).toBe(true);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  for (const u of urls) {
-    // an <img> load (img-src allows blob:) rather than fetch(), which the page's CSP connect-src would block either way
-    const alive = await page.evaluate((u) => new Promise<boolean>((r) => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = u; }), u);
-    expect(alive, "the URL must no longer resolve").toBe(false);
-  }
+  const revoked = await page.evaluate(() => (window as unknown as { __revoked: string[] }).__revoked);
+  for (const u of urls) expect(revoked, `${u} must be revoked`).toContain(u);
 });
