@@ -611,3 +611,168 @@ output {
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+/* ---- editor ---- */
+.sheet.editor {
+  max-width: none;
+}
+@media (min-width: 640px) {
+  .sheet.editor {
+    width: min(1120px, calc(100% - 32px));
+  }
+}
+@media (max-width: 639px) {
+  .sheet.editor {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+  .sheet.editor .sheet__panel {
+    max-height: 100dvh;
+    height: 100dvh;
+  }
+}
+/* the sheet itself does not scroll: the picture stays in view and only the controls scroll */
+.sheet.editor .sheet__body {
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.editor__layout {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: calc(92dvh - 150px);
+  min-height: 0;
+}
+@media (max-width: 639px) {
+  .editor__layout {
+    height: calc(100dvh - 130px);
+  }
+}
+.editor__layout[hidden] {
+  display: none;
+}
+@media (min-width: 900px) {
+  .editor__layout {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+.editor__stage {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.editor__host {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+.editor__host[hidden] {
+  display: none;
+}
+.editor__canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 34dvh;
+  width: auto;
+  height: auto;
+}
+.editor__mode {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+@media (min-width: 900px) {
+  .editor__canvas {
+    max-height: calc(92dvh - 220px);
+  }
+}
+.editor__panel {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.editor__actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-bottom: 8px;
+  background: var(--card);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.editor__group {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+.editor__group legend {
+  padding: 0 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.editor__tools {
+  display: flex;
+  gap: 4px;
+}
+.editor__tools [aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.curve {
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 1;
+  touch-action: none;
+}
+.curve__bg {
+  fill: var(--bg-soft);
+  stroke: var(--border);
+}
+.curve__diag {
+  stroke: var(--border-strong);
+  stroke-dasharray: 3 3;
+}
+.curve__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.curve__handle {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  cursor: ns-resize;
+}
+.curve__handle:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: 600 0.875rem var(--font);
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: var(--tap);
+  text-align: left;
+}

@@ -1,3 +1,4 @@
+import { isIdentity, sanitize, type Recipe } from "./editor/recipe";
 import type { ConvertResult } from "./forge/types";
 
 /** Same limit as core: larger files are refused from `File.size` and never read. */
@@ -15,10 +16,15 @@ export type Row = {
   result?: ConvertResult;
   outName?: string;
   startedAt?: number;
+  /** Non-destructive edits applied by the converter (the editor sets them; absent = none). */
+  recipe?: Recipe;
+  /** The recipe changed while the row was converting: it is converted again when that run ends. */
+  recipeStale?: true;
 };
 
 export type Action =
-  | { type: "add"; files: File[]; target: string }
+  | { type: "add"; files: File[]; target: string; recipes?: (Recipe | null | undefined)[] }
+  | { type: "setRecipe"; id: string; recipe: Recipe }
   | { type: "setTarget"; id: string | "all"; target: string }
   | { type: "start"; id: string; at?: number }
   | { type: "finish"; id: string; result: ConvertResult; outName?: string }
@@ -51,8 +57,9 @@ const isTooLarge = (r: Row): boolean => r.result?.ok === false && r.result.code 
 export function rowsReducer(rows: Row[], action: Action): Row[] {
   switch (action.type) {
     case "add": {
-      const added = action.files.map((file): Row => {
-        const base = { id: newId(), file, src: guessFormat(file), target: action.target };
+      const added = action.files.map((file, i): Row => {
+        const recipe = action.recipes?.[i];
+        const base = { id: newId(), file, src: guessFormat(file), target: action.target, ...(recipe ? { recipe } : {}) };
         return file.size > MAX_FILE_BYTES
           ? { ...base, status: "error", result: { ok: false, code: "too_large" } }
           : { ...base, status: "queued" };
@@ -65,7 +72,21 @@ export function rowsReducer(rows: Row[], action: Action): Row[] {
       }
       return rows.map((r) => {
         if (r.id !== action.id || r.status === "working" || isTooLarge(r) || r.target === action.target) return r;
-        return { id: r.id, file: r.file, src: r.src, target: action.target, status: "queued" };
+        return { id: r.id, file: r.file, src: r.src, target: action.target, status: "queued", ...(r.recipe ? { recipe: r.recipe } : {}) };
+      });
+    }
+    case "setRecipe": {
+      const next = sanitize(action.recipe);
+      const wanted = isIdentity(next) ? undefined : next;
+      const row = rows.find((r) => r.id === action.id);
+      if (!row || isTooLarge(row) || JSON.stringify(row.recipe) === JSON.stringify(wanted)) return rows;
+      return rows.map((r) => {
+        if (r.id !== action.id) return r;
+        const { recipe: _old, recipeStale: _stale, ...rest } = r;
+        const withRecipe = wanted ? { ...rest, recipe: wanted } : rest;
+        if (r.status === "working") return { ...withRecipe, recipeStale: true as const };
+        if (r.status === "queued") return withRecipe;
+        return { id: r.id, file: r.file, src: r.src, target: r.target, status: "queued", ...(wanted ? { recipe: wanted } : {}) };
       });
     }
     case "start":
@@ -74,6 +95,11 @@ export function rowsReducer(rows: Row[], action: Action): Row[] {
       if (!rows.some((r) => r.id === action.id)) return rows;
       return rows.map((r) => {
         if (r.id !== action.id) return r;
+        if (r.recipeStale) {
+          // the edits changed while this ran: this result is for the old recipe, convert again
+          const { recipeStale: _s, result: _r, outName: _o, startedAt: _t, ...rest } = r;
+          return { ...rest, status: "queued" };
+        }
         return action.result.ok
           ? { ...r, status: "done", result: action.result, outName: action.outName }
           : { ...r, status: "error", result: action.result, outName: undefined };

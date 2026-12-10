@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { sanitize } from "./editor/recipe";
 import { MAX_FILE_BYTES, rowsReducer, type Row } from "./state";
 
 function file(name: string, size = 10, type = "image/png"): File {
@@ -96,5 +97,65 @@ describe("rowsReducer", () => {
     let rows = rowsReducer([], { type: "add", files: [file("a.png")], target: "png" });
     rows = rowsReducer(rows, { type: "clear" });
     expect(rows).toEqual([]);
+  });
+});
+
+describe("edit recipes in rows", () => {
+  const edit = sanitize({ exposure: 1, rotate: 90 });
+  const added = () => rowsReducer([], { type: "add", files: [file("a.png"), file("b.png")], target: "jpeg" });
+
+  it("add can carry a restored recipe per file", () => {
+    const rows = rowsReducer([], { type: "add", files: [file("a.png"), file("b.png")], target: "jpeg", recipes: [edit, null] });
+    expect(rows[0]!.recipe).toEqual(edit);
+    expect(rows[1]!.recipe).toBeUndefined();
+    expect(rows.map((r) => r.status)).toEqual(["queued", "queued"]);
+  });
+
+  it("setRecipe re-queues a finished row with the new recipe and drops its old result", () => {
+    let rows = added();
+    const id = rows[0]!.id;
+    rows = rowsReducer(rows, { type: "start", id });
+    rows = rowsReducer(rows, { type: "finish", id, result: { ok: true, bytes: new ArrayBuffer(1), mime: "image/jpeg", extension: "jpg" }, outName: "a.jpg" });
+    rows = rowsReducer(rows, { type: "setRecipe", id, recipe: edit });
+    expect(rows[0]).toMatchObject({ status: "queued", recipe: edit });
+    expect(rows[0]!.outName).toBeUndefined();
+    expect(rows[0]!.result).toBeUndefined();
+    expect(rows[1]!.status).toBe("queued");
+  });
+
+  it("setRecipe with the identity removes the recipe (the row is a plain conversion again)", () => {
+    let rows = rowsReducer(added(), { type: "setRecipe", id: added()[0]!.id, recipe: edit });
+    const id = rows[0]!.id;
+    rows = rowsReducer(rows, { type: "setRecipe", id, recipe: sanitize({}) });
+    expect(rows[0]!.recipe).toBeUndefined();
+  });
+
+  it("an unchanged recipe does not re-queue anything", () => {
+    let rows = added();
+    const id = rows[0]!.id;
+    rows = rowsReducer(rows, { type: "setRecipe", id, recipe: edit });
+    rows = rowsReducer(rows, { type: "start", id });
+    const before = rows;
+    expect(rowsReducer(rows, { type: "setRecipe", id, recipe: sanitize({ exposure: 1, rotate: 90 }) })).toBe(before);
+  });
+
+  it("a working row is not touched (its result would be for the old recipe: it is re-queued when it finishes)", () => {
+    let rows = added();
+    const id = rows[0]!.id;
+    rows = rowsReducer(rows, { type: "start", id });
+    rows = rowsReducer(rows, { type: "setRecipe", id, recipe: edit });
+    expect(rows[0]).toMatchObject({ status: "working", recipe: edit, recipeStale: true });
+    rows = rowsReducer(rows, { type: "finish", id, result: { ok: true, bytes: new ArrayBuffer(1), mime: "image/jpeg", extension: "jpg" }, outName: "a.jpg" });
+    expect(rows[0]).toMatchObject({ status: "queued", recipe: edit });
+    expect(rows[0]!.recipeStale).toBeUndefined();
+  });
+
+  it("changing the target keeps the recipe", () => {
+    let rows = rowsReducer([], { type: "add", files: [file("a.png")], target: "jpeg", recipes: [edit] });
+    const id = rows[0]!.id;
+    rows = rowsReducer(rows, { type: "start", id });
+    rows = rowsReducer(rows, { type: "finish", id, result: { ok: true, bytes: new ArrayBuffer(1), mime: "image/jpeg", extension: "jpg" }, outName: "a.jpg" });
+    rows = rowsReducer(rows, { type: "setTarget", id, target: "png" });
+    expect(rows[0]).toMatchObject({ target: "png", status: "queued", recipe: edit });
   });
 });

@@ -9,9 +9,10 @@ interface Props {
   showSvg: boolean;
   onChange: (patch: Partial<UiOptions>) => void;
   onTarget: (target: string) => void;
+  onClearEdits: () => void;
 }
 
-export function OptionsBar({ t, value, showSvg, onChange, onTarget }: Props) {
+export function OptionsBar({ t, value, showSvg, onChange, onTarget, onClearEdits }: Props) {
   const id = useId();
   const lossy = LOSSY_TARGETS.has(value.target);
   return (
@@ -94,6 +95,11 @@ export function OptionsBar({ t, value, showSvg, onChange, onTarget }: Props) {
           <input id={`${id}-sw`} className="control mono" type="number" inputMode="numeric" min={SVG_MIN} max={SVG_MAX} value={value.svgWidth} onChange={(e) => onChange({ svgWidth: e.target.value })} />
         </div>
       )}
+      <div className="field field--grow">
+        <button type="button" className="linkbtn" onClick={onClearEdits}>
+          {t("opts.clearEdits")}
+        </button>
+      </div>
     </section>
   );
 }

@@ -253,6 +253,44 @@ describe("AVIF output through the lazily loaded package", () => {
   });
 });
 
+describe("edit recipe", () => {
+  const recipe = { v: 1 as const, crop: null, rotate: 90 as const, flipH: false, flipV: false, exposure: 1, contrast: 0, saturation: 0, temperature: 0, curve: [] };
+
+  it("is handed to the wasm package with the other options (raster input)", async () => {
+    const wasm = makeWasm();
+    const spy = vi.spyOn(wasm, "convert");
+    await processFile(wasm, bytes(1), { target: "png", quality: 80, recipe }, makeEnv());
+    expect(spy.mock.calls[0]![1]).toMatchObject({ recipe });
+  });
+
+  it("is handed to prepare on the lossy WebP path and to prepareRgba for AVIF input", async () => {
+    const wasm = makeWasm();
+    const prep = vi.spyOn(wasm, "prepare");
+    await processFile(wasm, bytes(1), { target: "webp", quality: 80, recipe }, makeEnv());
+    expect(prep.mock.calls[0]![1]).toMatchObject({ recipe });
+    const prepRgba = vi.spyOn(wasm, "prepareRgba");
+    const ftyp = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0]).buffer;
+    await processFile(wasm, ftyp, { target: "avif", quality: 80, recipe }, makeEnv({ encodeAvif: vi.fn(async () => new Uint8Array([1])) }));
+    expect(prepRgba.mock.calls[0]![3]).toMatchObject({ recipe });
+  });
+
+  it("is left out of the options when there is none", async () => {
+    const wasm = makeWasm();
+    const spy = vi.spyOn(wasm, "convert");
+    await processFile(wasm, bytes(1), { target: "png", quality: 80 }, makeEnv());
+    expect(spy.mock.calls[0]![1]).not.toHaveProperty("recipe");
+  });
+
+  it("a crop is judged by its own size for the AVIF cap, not the size of the whole picture", async () => {
+    const big = makeWasm({ probe: () => ({ format: "png", width: 5000, height: 5000, animated: false }) });
+    const env = makeEnv({ encodeAvif: vi.fn(async () => new Uint8Array([1])) });
+    expect(await processFile(big, bytes(1), { target: "avif", quality: 80 }, env)).toEqual({ ok: false, code: "encode_failed" });
+    const cropped = { ...recipe, rotate: 0 as const, exposure: 0, crop: { x: 0, y: 0, w: 1000, h: 1000 } };
+    const r = await processFile(big, bytes(1), { target: "avif", quality: 80, recipe: cropped }, env);
+    expect(r.ok).toBe(true);
+  });
+});
+
 describe("target size", () => {
   const png = { target: "jpeg", quality: 80, targetBytes: 2000 };
 

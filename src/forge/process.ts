@@ -1,3 +1,5 @@
+import { outputSize } from "../editor/geometry";
+import { sanitize, type Recipe } from "../editor/recipe";
 import { choosePath } from "./route";
 import { searchTarget } from "./target";
 import type { ConvertNotice, ConvertOptions, ConvertResult, ErrorCode } from "./types";
@@ -9,6 +11,7 @@ export interface WasmOptions {
   maxWidth?: number;
   maxHeight?: number;
   svgWidth?: number;
+  recipe?: Recipe;
 }
 export interface WasmApi {
   formats(): { name: string; mime: string; extension: string }[];
@@ -61,6 +64,12 @@ function fitBox(w: bigint, h: bigint, maxW: bigint, maxH: bigint): [bigint, bigi
   }
   const nw = (w1 * mh + h1 / 2n) / h1;
   return [nw < 1n ? 1n : nw > mw ? mw : nw, mh];
+}
+
+/** `avifFits` for the size left after the recipe's crop (rotation only swaps the sides, which `avifFits` allows for). */
+function avifFitsEdited(width: number, height: number, opts: ConvertOptions): boolean {
+  const c = opts.recipe ? outputSize(sanitize(opts.recipe), width, height) : { w: width, h: height };
+  return avifFits(c.w, c.h, opts.maxWidth, opts.maxHeight);
 }
 
 /**
@@ -150,6 +159,7 @@ function wasmOptions(o: ConvertOptions): WasmOptions {
   if (o.maxWidth !== undefined) out.maxWidth = o.maxWidth;
   if (o.maxHeight !== undefined) out.maxHeight = o.maxHeight;
   if (o.svgWidth !== undefined) out.svgWidth = o.svgWidth;
+  if (o.recipe !== undefined) out.recipe = o.recipe;
   return out;
 }
 
@@ -192,7 +202,7 @@ async function run(wasm: WasmApi, file: ArrayBuffer, opts: ConvertOptions, env: 
     try {
       if (bitmap.width * bitmap.height > MAX_BROWSER_PIXELS) return { ok: false, code: "too_many_pixels" };
       // before the canvas read-back: a picture the AVIF encoder would refuse is not worth 4 bytes per pixel
-      if (env.encodeAvif && isAvifTarget(opts.target) && !avifFits(bitmap.width, bitmap.height, opts.maxWidth, opts.maxHeight)) {
+      if (env.encodeAvif && isAvifTarget(opts.target) && !avifFitsEdited(bitmap.width, bitmap.height, opts)) {
         return { ok: false, code: "encode_failed" };
       }
       const ctx = new env.OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
@@ -226,7 +236,7 @@ async function run(wasm: WasmApi, file: ArrayBuffer, opts: ConvertOptions, env: 
 
   if (env.encodeAvif && isAvifTarget(opts.target)) {
     // header-only check first: a huge image must not be decoded just to be refused
-    if (info.format !== "svg" && !avifFits(info.width, info.height, opts.maxWidth, opts.maxHeight)) return { ok: false, code: "encode_failed" };
+    if (info.format !== "svg" && !avifFitsEdited(info.width, info.height, opts)) return { ok: false, code: "encode_failed" };
     const p = wasm.prepare(bytes, wo);
     const out = await env.encodeAvif(p.rgba, p.width, p.height, opts.quality);
     return ok(wasm, opts, exactBuffer(out), info.format, notice);

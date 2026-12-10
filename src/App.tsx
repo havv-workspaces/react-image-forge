@@ -4,6 +4,11 @@ import { DropZone } from "./components/DropZone";
 import { EmptyState } from "./components/EmptyState";
 import { FileList } from "./components/FileList";
 import { CompareSheet } from "./components/CompareSheet";
+import { EditorSheet } from "./components/EditorSheet";
+import { sha256Hex } from "./editor/hash";
+import type { Recipe } from "./editor/recipe";
+import { useRecipeStore } from "./editor/useRecipeStore";
+import { DECODABLE } from "./thumb";
 import { InspectorSheet } from "./components/InspectorSheet";
 import { Header } from "./components/Header";
 import { OptionsBar } from "./components/OptionsBar";
@@ -15,7 +20,7 @@ import { errorMessage, detectLang, makeT, saveLang, type Lang } from "./i18n";
 import { Telemetry } from "./lib/telemetry";
 import { canStreamZip, checkStreamable, pickZipHandle, zipFiles, zipToFile } from "./lib/zip";
 import { DEFAULT_OPTIONS, type UiOptions } from "./options";
-import { rowsReducer, type Row } from "./state";
+import { guessFormat, MAX_FILE_BYTES, rowsReducer, type Row } from "./state";
 import { registerServiceWorker } from "./sw/register";
 import { useRunner } from "./useRunner";
 import type { ConvertResult } from "./forge/types";
@@ -33,6 +38,7 @@ export default function App() {
   const [zipError, setZipError] = useState<string | null>(null);
   const [inspecting, setInspecting] = useState<string | null>(null);
   const [comparing, setComparing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [stripError, setStripError] = useState<string | null>(null);
   const [hashes, setHashes] = useState<ReadonlyMap<string, string>>(new Map());
 
@@ -96,7 +102,30 @@ export default function App() {
 
   const targetRef = useRef(options.target);
   targetRef.current = options.target;
-  const addFiles = useCallback((files: File[]) => dispatch({ type: "add", files, target: targetRef.current }), []);
+  const store = useRecipeStore(() => toast.show(tRef.current("toast.editsSession")));
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const adding = useRef<Promise<void>>(Promise.resolve());
+  const addFiles = useCallback((files: File[]) => {
+    // One drop at a time and one file hashed at a time: rows keep their order and only one file is read into
+    // memory for hashing at once. Edits saved for the same picture (same bytes) come back with it, before its
+    // first conversion; nothing is hashed when nothing is saved, or for pictures the editor cannot open.
+    adding.current = adding.current.then(async () => {
+      let recipes: (Recipe | null)[] | undefined;
+      try {
+        if (!(await storeRef.current.isEmpty())) {
+          recipes = [];
+          for (const f of files) {
+            const src = guessFormat(f);
+            recipes.push(f.size > MAX_FILE_BYTES || src === undefined || !DECODABLE.has(src) ? null : await storeRef.current.load(await sha256Hex(f)));
+          }
+        }
+      } catch {
+        recipes = undefined;
+      }
+      dispatch({ type: "add", files, target: targetRef.current, recipes });
+    });
+  }, []);
 
   const onOptions = useCallback((patch: Partial<UiOptions>) => setOptions((o) => ({ ...o, ...patch })), []);
   const onGlobalTarget = useCallback((target: string) => {
@@ -167,6 +196,12 @@ export default function App() {
 
   const onInspect = useCallback((id: string) => setInspecting(id), []);
   const onCompare = useCallback((id: string) => setComparing(id), []);
+  const onEdit = useCallback((id: string) => setEditing(id), []);
+  const onEdited = useCallback((id: string, recipe: Recipe) => dispatch({ type: "setRecipe", id, recipe }), []);
+  const onClearEdits = useCallback(async () => {
+    await storeRef.current.clearAll();
+    toast.show(tRef.current("toast.editsCleared"));
+  }, [toast]);
 
   const onStrip = useCallback(async (id: string) => {
     const row = rowsRef.current.find((r) => r.id === id);
@@ -233,7 +268,7 @@ export default function App() {
         <div className="side">
           <DropZone t={t} onFiles={addFiles} />
           <Privacy t={t} />
-          <OptionsBar t={t} value={options} showSvg={hasSvg} onChange={onOptions} onTarget={onGlobalTarget} />
+          <OptionsBar t={t} value={options} showSvg={hasSvg} onChange={onOptions} onTarget={onGlobalTarget} onClearEdits={() => void onClearEdits()} />
         </div>
         <div className="results">
           {rows.length === 0 ? (
@@ -250,6 +285,7 @@ export default function App() {
               onInspect={onInspect}
               onStrip={onStrip}
               onCompare={onCompare}
+              onEdit={onEdit}
               duplicates={duplicates}
               onZip={onZip}
               onClear={onClear}
@@ -257,6 +293,7 @@ export default function App() {
           )}
         </div>
       </main>
+      <EditorSheet t={t} row={rows.find((r) => r.id === editing) ?? null} store={store} onClose={() => setEditing(null)} onDone={onEdited} />
       <CompareSheet t={t} row={rows.find((r) => r.id === comparing) ?? null} onClose={() => setComparing(null)} />
       <InspectorSheet t={t} row={rows.find((r) => r.id === inspecting) ?? null} onClose={() => setInspecting(null)} onStrip={onStrip} />
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
