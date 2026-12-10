@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { formatLabel, LOSSY_TARGETS, WRITABLE_FORMATS } from "../formats";
 import type { Translate } from "../i18n";
-import { SVG_MAX, SVG_MIN, type UiOptions } from "../options";
+import { SVG_MAX, SVG_MIN, TARGET_KB_MAX, type UiOptions } from "../options";
 
 interface Props {
   t: Translate;
@@ -9,9 +9,10 @@ interface Props {
   showSvg: boolean;
   onChange: (patch: Partial<UiOptions>) => void;
   onTarget: (target: string) => void;
+  onClearEdits: () => void;
 }
 
-export function OptionsBar({ t, value, showSvg, onChange, onTarget }: Props) {
+export function OptionsBar({ t, value, showSvg, onChange, onTarget, onClearEdits }: Props) {
   const id = useId();
   const lossy = LOSSY_TARGETS.has(value.target);
   return (
@@ -49,6 +50,27 @@ export function OptionsBar({ t, value, showSvg, onChange, onTarget }: Props) {
         </div>
       )}
 
+      {(value.target === "jpeg" || value.target === "webp") && (
+        <div className="field field--num">
+          <label htmlFor={`${id}-tk`}>{t("opts.targetSize")}</label>
+          <input
+            id={`${id}-tk`}
+            className="control mono"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={TARGET_KB_MAX}
+            placeholder="—"
+            value={value.targetKb}
+            aria-describedby={`${id}-tkn`}
+            onChange={(e) => onChange({ targetKb: e.target.value })}
+          />
+          <span id={`${id}-tkn`} className="sr-only">
+            {t("opts.targetSizeNote")}
+          </span>
+        </div>
+      )}
+
       <div className="field field--check">
         <input id={`${id}-rs`} className="check" type="checkbox" checked={value.resize} onChange={(e) => onChange({ resize: e.target.checked })} />
         <label htmlFor={`${id}-rs`}>{t("opts.resize")}</label>
@@ -73,6 +95,11 @@ export function OptionsBar({ t, value, showSvg, onChange, onTarget }: Props) {
           <input id={`${id}-sw`} className="control mono" type="number" inputMode="numeric" min={SVG_MIN} max={SVG_MAX} value={value.svgWidth} onChange={(e) => onChange({ svgWidth: e.target.value })} />
         </div>
       )}
+      <div className="field field--grow">
+        <button type="button" className="linkbtn" onClick={onClearEdits}>
+          {t("opts.clearEdits")}
+        </button>
+      </div>
     </section>
   );
 }

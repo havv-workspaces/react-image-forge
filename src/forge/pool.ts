@@ -193,8 +193,10 @@ export class ForgePool {
       const onMessage = (e: MessageEvent<WorkerResponse>) => {
         if (slot.worker !== worker || !e.data) return; // zombie worker
         const { id, result } = e.data;
-        const bad = !result.ok && (result.code === "worker_oom" || result.code === "worker_crashed");
-        this.settle(slot, id, result, bad);
+        const bad = !result.ok && (result.code === "worker_oom" || result.code === "worker_crashed" || result.code === "avif_unavailable");
+        // a failed AVIF download says nothing about the worker's health: it is replaced (a failed dynamic import is
+        // cached per worker) but does not count towards the slot's three-strikes limit
+        this.settle(slot, id, result, bad, !(!result.ok && result.code === "avif_unavailable"));
       };
       const onFail = () => {
         if (slot.worker !== worker) return;

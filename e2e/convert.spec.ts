@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import {
-  animatedGif, clearAll, countStatus, downloadRow, gotoApp, HOSTILE_SVG, magic, makeImage, MIME, pngFile, randomBytes,
+  animatedGif, bigPng, clearAll, countStatus, downloadRow, gotoApp, HOSTILE_SVG, magic, makeImage, MIME, pngFile, randomBytes,
   pageLog, readDownload, rows, SAFE_SVG, setQuality, setTarget, trackWorkerMessages, truncate, uploadFiles, uploadHugeFile,
   waitSettled, workerBytes,
 } from "./fixtures";
@@ -75,6 +75,10 @@ test("oversized file is refused before reading", async ({ page }) => {
 });
 
 test("zip contains unique names", async ({ page }) => {
+  // the in-memory path (Firefox, Safari): Chromium's save picker is removed so this does not open a native dialog
+  await page.addInitScript(() => {
+    delete (window as unknown as Record<string, unknown>).showSaveFilePicker;
+  });
   await gotoApp(page);
   await setTarget(page, "webp");
   const png = await makeImage(page, MIME.png);
@@ -277,6 +281,70 @@ test("webp lossy quality", async ({ page }) => {
   if (!fallback) expect(low.bytes.length).not.toBe(high.bytes.length);
 });
 
+// Needs the real headers (wrangler dev / deployed): vite preview does not apply public/_headers.
+test("page is cross-origin isolated, Trusted Types block foreign workers, conversion still works", async ({ page, browserName }) => {
+  test.skip(!process.env.PLAYWRIGHT_BASE_URL?.trim(), "needs wrangler dev / a deployed Worker");
+  await gotoApp(page);
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+  if (browserName === "chromium") {
+    const message = await page.evaluate(() => {
+      try {
+        new Worker("https://example.com/x.js");
+        return "created";
+      } catch (e) {
+        return (e as Error).message;
+      }
+    });
+    expect(message).toBe("Blocked script URL by the Trusted Types policy");
+  }
+  await setTarget(page, "webp");
+  await uploadFiles(page, pngFile("iso.png", await makeImage(page, MIME.png)));
+  await waitSettled(page, 1);
+  await expect(rows(page).first()).toHaveAttribute("data-status", "done");
+});
+
+test.describe("thumbnails", () => {
+  const thumb = (page: import("@playwright/test").Page, i = 0) => rows(page).nth(i).locator(".row__thumb img");
+  const size = (page: import("@playwright/test").Page, i = 0) => thumb(page, i).evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight]);
+
+  test("a decodable source gets a small preview whose short side is twice the box", async ({ page }) => {
+    await gotoApp(page);
+    await uploadFiles(page, [pngFile("wide.png", await makeImage(page, MIME.png, 400, 100)), pngFile("tall.png", await makeImage(page, MIME.png, 100, 400))]);
+    await expect(thumb(page, 0)).toBeVisible();
+    await expect(thumb(page, 1)).toBeVisible();
+    expect(await size(page, 0)).toEqual([192, 96]);
+    expect(await size(page, 1)).toEqual([96, 192]);
+  });
+
+  test("a file over 8 MiB (no longer limited) still gets a preview", async ({ page }) => {
+    await gotoApp(page);
+    const big = bigPng(2400, 1200);
+    expect(big.length).toBeGreaterThan(8 * 1024 * 1024);
+    await uploadFiles(page, pngFile("big.png", big));
+    await expect(thumb(page)).toBeVisible({ timeout: 30_000 });
+    const [w, h] = await size(page);
+    expect(Math.min(w!, h!)).toBe(96);
+  });
+
+  test("a tiny file that declares a gigantic canvas gets the icon (no decode attempted) and is refused by the converter", async ({ page }) => {
+    await gotoApp(page);
+    // 8-bit grey PNG header declaring 30000 x 30000 (900 MP) with no pixel data: far over the 50 MP rule.
+    const header = Buffer.from("89504e470d0a1a0a0000000d49484452000075300000753008000000", "hex");
+    await uploadFiles(page, pngFile("huge-canvas.png", header));
+    await waitSettled(page, 1);
+    await expect(rows(page).first()).toHaveAttribute("data-status", "error");
+    await expect(thumb(page)).toHaveCount(0);
+  });
+
+  test("a source that is not decodable falls back to the icon and the row still converts", async ({ page }) => {
+    await gotoApp(page);
+    await uploadFiles(page, { name: "logo.svg", mimeType: MIME.svg, buffer: Buffer.from(SAFE_SVG) });
+    await waitSettled(page, 1);
+    await expect(rows(page).first()).toHaveAttribute("data-status", "done");
+    await expect(thumb(page)).toHaveCount(0);
+  });
+});
+
 test("privacy line is visible in EN and VI exactly", async ({ page }) => {
   await gotoApp(page);
   await expect(page.locator(".privacy")).toBeVisible();
@@ -294,9 +362,12 @@ test("security headers present", async ({ request }) => {
   expect(res.status()).toBe(200);
   const h = res.headers();
   const csp = h["content-security-policy"] ?? "";
-  for (const part of ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self' blob:", "connect-src 'self'", "object-src 'none'", "frame-ancestors 'none'"]) {
+  for (const part of ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self' blob:", "connect-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "require-trusted-types-for 'script'", "trusted-types default"]) {
     expect(csp).toContain(part);
   }
+  expect(h["cross-origin-opener-policy"]).toBe("same-origin");
+  expect(h["cross-origin-embedder-policy"]).toBe("require-corp");
+  expect(h["cross-origin-resource-policy"]).toBe("same-origin");
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["referrer-policy"]).toBe("no-referrer");
   expect(h["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");

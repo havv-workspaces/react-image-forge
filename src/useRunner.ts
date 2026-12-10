@@ -64,7 +64,7 @@ export function useRunner({ rows, dispatch, options, telemetry, onResult }: Args
         let result: ConvertResult;
         try {
           const buf = await row.file.arrayBuffer();
-          const co = toConvertOptions(options.current, row.target);
+          const co = { ...toConvertOptions(options.current, row.target), ...(row.recipe ? { recipe: row.recipe } : {}) };
           result = await p.convert(buf, co, { timeoutMs: timeoutFor(co, buf.byteLength) });
         } catch {
           result = { ok: false, code: "corrupt" };

@@ -5,9 +5,13 @@ import https from "node:https";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { buildPinText, parsePins, verifyPinned } from "./pins.mjs";
+import { verifyAttestation } from "./attest.mjs";
+import { selectAssets } from "./assets.mjs";
+import { installAsset } from "./install-asset.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const version = fs.readFileSync(path.join(root, "forge.version"), "utf8").trim();
+// FORGE_VERSION=local (or a tag) overrides the committed forge.version for one run, e.g. to try unreleased Rust work.
+const version = process.env.FORGE_VERSION?.trim() || fs.readFileSync(path.join(root, "forge.version"), "utf8").trim();
 const vendor = path.join(root, "vendor");
 const REPO = "havv-workspaces/rust-image-forge";
 
@@ -17,10 +21,20 @@ function resetDir(dir) {
 }
 
 const wasmOnly = process.argv.includes("--wasm-only");
+// Releases from v0.2.0 on carry a build attestation; CI passes this flag (older tags have none).
+const verifyProvenance = process.argv.includes("--verify-attestation");
+if (verifyProvenance && (version === "local" || process.argv.includes("--pin"))) {
+  // Nothing would be verified: say so instead of printing a success.
+  console.error("forge:fetch: --verify-attestation needs a released forge.version (not `local`) and is not used with --pin");
+  process.exit(2);
+}
 
 function fetchLocal() {
   const base = path.resolve(root, "../../../rust/apps/image-forge");
   const wasmSrc = path.join(base, "crates/wasm/pkg");
+  const provSrc = path.join(base, "crates/provenance/pkg");
+  const avifSrc = path.join(base, "crates/wasm-avif/pkg");
+  const avifMtSrc = path.join(base, "crates/wasm-avif/pkg-mt");
   const buildSrc = path.join(base, "crates/worker/build");
   const migSrc = path.join(base, "migrations");
   const needed = wasmOnly ? [wasmSrc] : [wasmSrc, buildSrc, migSrc];
@@ -32,6 +46,24 @@ function fetchLocal() {
   }
   resetDir(path.join(vendor, "wasm"));
   fs.cpSync(wasmSrc, path.join(vendor, "wasm"), { recursive: true });
+  // optional: only built when working on Content Credentials; the app degrades to presence-only without it
+  if (fs.existsSync(provSrc)) {
+    resetDir(path.join(vendor, "provenance"));
+    fs.cpSync(provSrc, path.join(vendor, "provenance"), { recursive: true });
+  }
+  // optional too: without it the main package must still contain the AVIF encoder (older builds)
+  if (fs.existsSync(avifSrc)) {
+    resetDir(path.join(vendor, "avif"));
+    fs.cpSync(avifSrc, path.join(vendor, "avif"), { recursive: true });
+  }
+  // the threads build (nightly, see the Rust repo's docs/threads.md): optional, the single-thread package is the fallback
+  // (a stale copy from an earlier build is removed, or the app would pair it with the fresh single-thread package)
+  if (fs.existsSync(avifMtSrc)) {
+    resetDir(path.join(vendor, "avif-mt"));
+    fs.cpSync(avifMtSrc, path.join(vendor, "avif-mt"), { recursive: true });
+  } else {
+    fs.rmSync(path.join(vendor, "avif-mt"), { recursive: true, force: true });
+  }
   if (wasmOnly) {
     console.log("forge:fetch: copied local wasm package into vendor/wasm (--wasm-only)");
     return;
@@ -106,28 +138,39 @@ function extractTar(buf, dest) {
 async function fetchRelease() {
   const tag = /^v/.test(version) ? version : `v${version}`;
   const base = `https://github.com/${REPO}/releases/download/${tag}`;
-  const assets = [
-    [`image-forge-wasm-${tag}.tgz`, path.join(vendor, "wasm")],
-    [`image-forge-worker-${tag}.tgz`, path.join(vendor, "worker")],
-  ];
-  const selected = wasmOnly ? assets.slice(0, 1) : assets;
+  const assetNames = ["wasm", "worker", "provenance", "avif", "avif-mt"].map((k) => `image-forge-${k}-${tag}.tgz`);
   const pinFile = path.join(root, "forge.sha256");
 
   if (process.argv.includes("--pin")) {
     // Owner step: review the printed hashes against the release, then commit forge.sha256.
     const sums = (await get(`${base}/SHA256SUMS`)).toString("utf8");
-    fs.writeFileSync(pinFile, buildPinText(sums, assets.map(([n]) => n), tag));
+    // provenance (v0.2.0 and later) and avif (releases that split the encoder out) are pinned only when the release has them
+    fs.writeFileSync(pinFile, buildPinText(sums, assetNames.filter((n) => /-(provenance|avif|avif-mt)-/.test(n) ? sums.includes(n) : true), tag));
     console.log(`forge:fetch: wrote forge.sha256 for ${tag}; review it, then commit`);
     return;
   }
 
   if (!fs.existsSync(pinFile)) throw new Error("forge.sha256 is missing; run `pnpm forge:fetch --pin` and commit it");
   const pins = parsePins(fs.readFileSync(pinFile, "utf8"));
-  for (const [name, dest] of selected) {
+  const selected = selectAssets(tag, pins, { wasmOnly });
+  // a threads package left by an earlier fetch must not outlive the pin that no longer lists it
+  if (!selected.some((a) => a.dir === "avif-mt")) fs.rmSync(path.join(vendor, "avif-mt"), { recursive: true, force: true });
+  for (const { name, dir } of selected) {
+    const dest = path.join(vendor, dir);
     const tgz = await get(`${base}/${name}`);
-    verifyPinned(name, tgz, pins);
-    resetDir(dest);
-    extractTar(zlib.gunzipSync(tgz), dest);
+    installAsset({
+      name,
+      tgz,
+      pins,
+      dest,
+      repo: REPO,
+      provenance: verifyProvenance,
+      verifyPinned,
+      verifyAttestation,
+      reset: resetDir,
+      extract: (buf, to) => extractTar(zlib.gunzipSync(buf), to),
+    });
+    if (verifyProvenance) console.log(`forge:fetch: ${name} build attestation verified`);
     console.log(`forge:fetch: ${name} verified against forge.sha256 and extracted to ${path.relative(root, dest)}`);
   }
 }

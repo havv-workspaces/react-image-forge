@@ -22,6 +22,14 @@ database_name = "image-forge"
 database_id = "c3b68d4e-ec18-44a1-9fd9-2864eb5466bb"
 migrations_dir = "vendor/worker/migrations"
 
+# One shared bucket (the Worker, from rust-image-forge v0.2.0, passes a constant key and never reads the
+# request): at most 300 POSTs per 60 s per Cloudflare location, to protect the D1 write budget.
+# Over the limit it answers 429. With an older Worker the binding is simply unused.
+[[ratelimits]]
+name = "EVENTS_LIMIT"
+namespace_id = "417017"
+simple = { limit = 300, period = 60 }
+
 [triggers]
 # Daily cleanup of rows older than 7 days.
 crons = ["17 3 * * *"]

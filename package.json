@@ -5,20 +5,25 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "shared:link": "node scripts/link-shared.mjs --name react-shared --target ../../shared",
+    "dev": "pnpm run shared:link && vite",
+    "build": "pnpm run shared:link && tsc --noEmit && vite build && node scripts/fetch-models.mjs",
+    "models:fetch": "node scripts/fetch-models.mjs",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "pnpm run shared:link && vitest run && node --test art/scenes.test.mjs",
     "e2e": "pnpm build && playwright test",
     "e2e:smoke": "node e2e/smoke.mjs",
     "forge:fetch": "node scripts/fetch-forge.mjs",
-    "forge:fetch:wasm": "node scripts/fetch-forge.mjs --wasm-only"
+    "forge:fetch:wasm": "node scripts/fetch-forge.mjs --wasm-only",
+    "art:paint": "node scripts/paint-backgrounds.mjs"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@workspaces/shared": "link:vendor/react-shared",
     "fflate": "^0.8.2",
     "lucide-react": "^1.85.0",
+    "onnxruntime-web": "1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -27,6 +32,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@webgpu/types": "0.1.74",
     "playwright-core": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",

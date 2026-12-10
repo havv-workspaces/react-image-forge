@@ -1,3 +1,4 @@
+import { Chip } from "@workspaces/shared";
 import { formatLabel, WRITABLE_FORMATS } from "../formats";
 import type { Translate } from "../i18n";
 
@@ -15,8 +16,8 @@ export function EmptyState({ t }: { t: Translate }) {
       <p className="empty__label">{t("empty.formats")}</p>
       <ul className="chips">
         {WRITABLE_FORMATS.map((f) => (
-          <li key={f} className="chip mono">
-            {formatLabel(f)}
+          <li key={f}>
+            <Chip className="mono">{formatLabel(f)}</Chip>
           </li>
         ))}
       </ul>

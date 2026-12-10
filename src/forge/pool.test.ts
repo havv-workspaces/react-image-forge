@@ -122,6 +122,33 @@ describe("ForgePool", () => {
     pool.terminate();
   });
 
+  it("an AVIF package that failed to load replaces the worker, so a retry imports it again (a failed import is cached per worker)", async () => {
+    const pool = new ForgePool(1, make);
+    const a = pool.convert(buf(), OPTS);
+    const w = FakeWorker.all[0];
+    w.reply(w.received[0].id, { ok: false, code: "avif_unavailable" });
+    expect(await a).toEqual({ ok: false, code: "avif_unavailable" });
+    expect(w.terminated).toBe(true);
+    expect(FakeWorker.all).toHaveLength(2);
+    pool.terminate();
+  });
+
+  it("being offline for AVIF again and again never kills the slot", async () => {
+    const pool = new ForgePool(1, make);
+    for (let i = 0; i < 5; i++) {
+      const a = pool.convert(buf(), OPTS);
+      const w = FakeWorker.all[FakeWorker.all.length - 1];
+      w.reply(w.received[0].id, { ok: false, code: "avif_unavailable" });
+      expect(await a).toEqual({ ok: false, code: "avif_unavailable" });
+    }
+    expect(pool.health().dead).toBe(0);
+    const ok = pool.convert(buf(), OPTS);
+    const w = FakeWorker.all[FakeWorker.all.length - 1];
+    w.reply(w.received[0].id, { ok: true, bytes: new ArrayBuffer(1), mime: "image/png", extension: "png" });
+    expect((await ok).ok).toBe(true);
+    pool.terminate();
+  });
+
   it("ordinary failure codes do not replace the worker", async () => {
     const pool = new ForgePool(1, make);
     const a = pool.convert(buf(), OPTS);

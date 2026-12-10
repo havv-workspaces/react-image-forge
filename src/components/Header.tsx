@@ -1,16 +1,23 @@
-import { Moon, Sun } from "lucide-react";
+import { IconButton, Segmented, ThemeSwitch } from "@workspaces/shared";
+import { Moon, Palette, RefreshCw, Sun } from "lucide-react";
 import type { Lang, Translate } from "../i18n";
-import type { Theme } from "../theme";
+import type { AppTheme } from "../theme/themes";
 
 interface Props {
   t: Translate;
   lang: Lang;
-  theme: Theme;
+  theme: AppTheme;
   onLang: (l: Lang) => void;
-  onTheme: () => void;
+  onTheme: (theme: AppTheme) => void;
+  onBackground: () => void;
 }
 
-export function Header({ t, lang, theme, onLang, onTheme }: Props) {
+const LANG_ITEMS = [
+  { value: "en", label: "EN" },
+  { value: "vi", label: "VI" },
+] as const;
+
+export function Header({ t, lang, theme, onLang, onTheme, onBackground }: Props) {
   return (
     <header className="header">
       <div className="header__bar">
@@ -19,22 +26,20 @@ export function Header({ t, lang, theme, onLang, onTheme }: Props) {
           <span className="brand__name">{t("app.name")}</span>
         </p>
         <div className="header__controls">
-          <div className="seg" role="group" aria-label={t("nav.language")}>
-            {(["en", "vi"] as const).map((l) => (
-              <button key={l} type="button" className="seg__btn" aria-pressed={lang === l} lang={l} onClick={() => onLang(l)}>
-                {l.toUpperCase()}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onTheme}
-            aria-label={theme === "dark" ? t("theme.light") : t("theme.dark")}
-            title={theme === "dark" ? t("theme.light") : t("theme.dark")}
-          >
-            {theme === "dark" ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
-          </button>
+          <Segmented items={LANG_ITEMS} value={lang} onChange={onLang} label={t("nav.language")} />
+          <ThemeSwitch
+            label={t("nav.theme")}
+            value={theme}
+            onChange={(v) => onTheme(v as AppTheme)}
+            themes={[
+              { value: "light", label: t("theme.light"), icon: <Sun size={18} aria-hidden="true" /> },
+              { value: "dark", label: t("theme.dark"), icon: <Moon size={18} aria-hidden="true" /> },
+              { value: "neutral", label: t("theme.neutral"), icon: <Palette size={18} aria-hidden="true" /> },
+            ]}
+          />
+          <IconButton label={t("nav.background")} onClick={onBackground}>
+            <RefreshCw size={18} aria-hidden="true" />
+          </IconButton>
         </div>
       </div>
       <div className="hero">
