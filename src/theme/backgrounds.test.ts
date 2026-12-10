@@ -59,6 +59,17 @@ describe("parseManifest and backgroundUrls", () => {
     expect(backgroundUrls(m, "dark", 3)).toBeNull();
     expect(backgroundUrls(m, "dark", 4)).not.toBeNull();
   });
+  it("ties each file to its theme and variant number, and keeps n within 1..4", () => {
+    const m = parseManifest({
+      dark: [
+        { n: 1, avif: "light-1.0123abcd.avif", webp: "dark-1.0123abcd.webp" }, // another theme's file
+        { n: 2, avif: "dark-3.0123abcd.avif", webp: "dark-3.0123abcd.webp" }, // another variant's file
+        { n: 7, avif: "dark-7.0123abcd.avif", webp: "dark-7.0123abcd.webp" }, // out of range
+        entry("dark", 4),
+      ],
+    });
+    expect(m.dark!.map((e) => e.n)).toEqual([4]);
+  });
   it("keeps only the three known themes, a bounded list, and never touches the prototype", () => {
     const m = parseManifest(JSON.parse('{"__proto__":[{"n":1,"avif":"dark-1.0123abcd.avif","webp":"dark-1.0123abcd.webp"}],"other":[],"dark":' + JSON.stringify(Array.from({ length: 50 }, (_, i) => entry("dark", (i % 9) + 1))) + "}"));
     expect(Object.keys(m)).toEqual(["dark"]);
@@ -126,6 +137,13 @@ describe("createManifestLoader", () => {
     expect(a).toBe(b);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+  it("callers that arrive while the first request is failing get an empty manifest, never a rejection", async () => {
+    const fetcher = (async () => { await new Promise((r) => setTimeout(r, 5)); throw new TypeError("offline"); }) as unknown as typeof fetch;
+    const load = createManifestLoader(fetcher);
+    const results = await Promise.all([load(), load(), load()]);
+    expect(results).toEqual([{}, {}, {}]);
+  });
+
   it("does not remember a failure: the next call tries again", async () => {
     let calls = 0;
     const fetcher = (async () => {

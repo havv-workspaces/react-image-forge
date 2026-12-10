@@ -51,7 +51,10 @@ export function parseManifest(json: unknown): BackgroundManifest {
     if (!Array.isArray(list)) continue;
     out[theme] = list.slice(0, MAX_PER_THEME).flatMap((e: unknown) => {
       const v = e as Partial<BackgroundEntry> | null;
-      return v && Number.isInteger(v.n) && v.n! >= 1 && v.n! <= 9 && typeof v.avif === "string" && typeof v.webp === "string" && FILE.test(v.avif) && FILE.test(v.webp) ? [{ n: v.n!, avif: v.avif, webp: v.webp }] : [];
+      if (!v || !Number.isInteger(v.n) || v.n! < 1 || v.n! > VARIANT_COUNT || typeof v.avif !== "string" || typeof v.webp !== "string") return [];
+      // plain generated names that belong to this theme and this variant
+      const own = `${theme}-${v.n}.`;
+      return FILE.test(v.avif) && FILE.test(v.webp) && v.avif.startsWith(own) && v.webp.startsWith(own) ? [{ n: v.n!, avif: v.avif, webp: v.webp }] : [];
     });
   }
   return out;
@@ -70,14 +73,16 @@ export function createManifestLoader(fetcher: typeof fetch = (...a) => fetch(...
   let pending: Promise<BackgroundManifest> | null = null;
   return () => {
     if (pending) return pending;
-    const attempt = fetcher("/backgrounds/backgrounds.json")
+    // every caller gets this wrapped promise, which never rejects; a failure also frees the slot so the next call retries
+    const wrapped: Promise<BackgroundManifest> = fetcher("/backgrounds/backgrounds.json")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("manifest"))))
-      .then(parseManifest);
-    pending = attempt;
-    attempt.catch(() => {
-      if (pending === attempt) pending = null;
-    });
-    return attempt.catch(() => parseManifest(null));
+      .then(parseManifest)
+      .catch(() => {
+        if (pending === wrapped) pending = null;
+        return parseManifest(null);
+      });
+    pending = wrapped;
+    return wrapped;
   };
 }
 

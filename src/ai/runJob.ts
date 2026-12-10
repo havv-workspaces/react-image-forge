@@ -1,6 +1,7 @@
 // Runs one AI job: size check, model download, inference, result. The worker-facing calls are injected so the
 // control flow (limits, errors, cancellation) is tested without a worker. It never throws: whatever goes wrong
 // becomes a `fail` action, so one bad job can never hold up the queue behind it.
+import { MAX_FILE_BYTES } from "../state";
 import type { AiResult } from "./client";
 import type { AiAction, AiJob } from "./jobsState";
 import { BACKGROUND_MODELS, UPSCALE_MODEL, type BackgroundChoice } from "./models";
@@ -33,6 +34,8 @@ export async function runAiJob(job: AiJob, ctx: { signal: AbortSignal; dispatch:
     if (!signal.aborted) dispatch({ type: "fail", id: job.id, code });
   };
   try {
+    // the worker enforces the same limit, but the size check below decodes on the page: refuse an oversized file first
+    if (job.file.size > MAX_FILE_BYTES) return fail("too_large");
     const factor = job.kind === "upscale2" ? 2 : job.kind === "upscale4" ? 4 : null;
     if (factor) {
       // refused from the picture's size, before any model is requested; a size that cannot be read fails closed

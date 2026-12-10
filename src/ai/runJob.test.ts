@@ -30,6 +30,18 @@ describe("runAiJob", () => {
     expect(fin.result).toMatchObject({ name: "a.nobg.png", url: "blob:result", width: 100, height: 100, bytes: 3 });
   });
 
+  it("a file over the size limit is refused before its pixels are decoded on the page", async () => {
+    const t = setup();
+    const huge = { ...job("upscale2"), file: new File([new Uint8Array(10)], "big.png") };
+    Object.defineProperty(huge.file, "size", { value: 60 * 1024 * 1024 });
+    const imageSize = vi.fn(async () => ({ w: 10, h: 10 }));
+    t.api.imageSize = imageSize;
+    await t.run(huge);
+    expect(imageSize).not.toHaveBeenCalled();
+    expect(t.calls).toEqual([]);
+    expect(t.actions).toEqual([{ type: "fail", id: "j1", code: "too_large" }]);
+  });
+
   it("an enlargement over 16 MP is refused before any model is requested", async () => {
     const t = setup({ imageSize: async () => ({ w: 2100, h: 2000 }) });
     await t.run(job("upscale2"));

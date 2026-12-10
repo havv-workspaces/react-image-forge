@@ -41,11 +41,6 @@ export type ModelId = (typeof MODEL_IDS)[number];
 /** Whether `value` is one of the three pinned model ids. */
 export const isKnownModelId = (value: unknown): value is ModelId => (MODEL_IDS as readonly unknown[]).includes(value);
 
-/** A model id from a worker message: only the pinned ones, anything else names the quality background model. */
-export function knownModelId(value: unknown): ModelId {
-  return isKnownModelId(value) ? value : "isnet-general-use";
-}
-
 /** The soft-edge radius from a worker message: an integer from 0 to 32, else the default 2. */
 export function cleanFeather(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 32 ? value : 2;
