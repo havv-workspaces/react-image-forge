@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { isHtmlResponse, loadModel, parseManifest, purgeIncompleteModels, type Manifest, type ModelDeps } from "./cache";
+import { isHtmlResponse, loadModel, parseManifest, purgeIncompleteModels, requestPersistence, type Manifest, type ModelDeps } from "./cache";
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const bytesOf = (n: number, seed: number) => Uint8Array.from({ length: n }, (_, i) => (i * 7 + seed) & 255);
@@ -82,7 +82,7 @@ describe("loadModel", () => {
     const onProgress = vi.fn();
     const out = await loadModel("m1", deps(), { onProgress });
     expect(new Uint8Array(out)).toEqual(whole);
-    expect(onProgress).toHaveBeenLastCalledWith({ loaded: whole.length, total: whole.length });
+    expect(onProgress).toHaveBeenLastCalledWith({ loaded: whole.length, total: whole.length, cached: false });
     expect(await caches.has(`models-${manifest.sha256}`)).toBe(true);
   });
 
@@ -92,6 +92,23 @@ describe("loadModel", () => {
     const out = await loadModel("m1", deps());
     expect(new Uint8Array(out)).toEqual(whole);
     expect(requests).toEqual(["/models/m1/manifest.json"]);
+  });
+
+  it("progress says where the bytes come from: the network the first time, the saved copy afterwards", async () => {
+    await loadModel("m1", deps());
+    const again = vi.fn();
+    await loadModel("m1", deps(), { onProgress: again });
+    expect(again).toHaveBeenCalled();
+    for (const [p] of again.mock.calls) expect(p.cached).toBe(true);
+    expect(again).toHaveBeenLastCalledWith({ loaded: whole.length, total: whole.length, cached: true });
+  });
+
+  it("a saved part that no longer verifies is fetched again and the progress says so", async () => {
+    await loadModel("m1", deps());
+    (await caches.open(`models-${manifest.sha256}`)).put(`/models/m1/${manifest.parts[1]!.file}`, new Response(bytesOf(1000, 77) as BodyInit));
+    const onProgress = vi.fn();
+    await loadModel("m1", deps(), { onProgress });
+    expect(onProgress).toHaveBeenLastCalledWith({ loaded: whole.length, total: whole.length, cached: false });
   });
 
   it("a tampered part is refused and the cache entry deleted", async () => {
@@ -229,5 +246,21 @@ describe("purgeIncompleteModels", () => {
     await expect(purgeIncompleteModels(undefined)).resolves.toBeUndefined();
     const broken = { keys: async () => { throw new Error("blocked"); } } as unknown as CacheStorage;
     await expect(purgeIncompleteModels(broken)).resolves.toBeUndefined();
+  });
+});
+
+describe("requestPersistence", () => {
+  it("asks the browser to keep the site's storage, once per call, and never throws", async () => {
+    const persist = vi.fn(async () => true);
+    await requestPersistence({ persist } as unknown as StorageManager);
+    expect(persist).toHaveBeenCalledTimes(1);
+    await expect(requestPersistence({ persist: async () => { throw new Error("no"); } } as unknown as StorageManager)).resolves.toBeUndefined();
+    await expect(requestPersistence({} as StorageManager)).resolves.toBeUndefined();
+    await expect(requestPersistence(undefined)).resolves.toBeUndefined();
+  });
+  it("does not ask again when the storage is already persistent", async () => {
+    const persist = vi.fn(async () => true);
+    await requestPersistence({ persisted: async () => true, persist } as unknown as StorageManager);
+    expect(persist).not.toHaveBeenCalled();
   });
 });

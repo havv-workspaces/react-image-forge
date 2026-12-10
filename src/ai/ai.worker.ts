@@ -22,7 +22,7 @@ const post = (m: AiResponse, transfer: Transferable[] = []) => (self as unknown 
 let ready: Promise<unknown> | null = null;
 let runtime: Runtime | null = null;
 let sessions: SessionCache | null = null;
-let report: (loaded: number, total: number) => void = () => undefined;
+let report: (loaded: number, total: number, cached: boolean) => void = () => undefined;
 
 async function session(): Promise<SessionCache> {
   if (sessions) return sessions;
@@ -37,7 +37,7 @@ async function session(): Promise<SessionCache> {
   }
   const ort = (await import(/* @vite-ignore */ ortUrl(runtime.bundle))) as unknown as OrtLike;
   const deps = browserDeps();
-  sessions = new SessionCache(ort, runtime, (id) => loadModel(id, deps, { onProgress: ({ loaded, total }) => report(loaded, total) }), [["isnet-general-use", "u2netp"]]);
+  sessions = new SessionCache(ort, runtime, (id) => loadModel(id, deps, { onProgress: ({ loaded, total, cached }) => report(loaded, total, cached) }), [["isnet-general-use", "u2netp"]]);
   return sessions;
 }
 
@@ -81,7 +81,7 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
   }
   try {
     const cache = await session();
-    report = (loaded, total) => post({ id, type: "progress", phase: "download", loaded, total });
+    report = (loaded, total, cached) => post({ id, type: "progress", phase: "download", loaded, total, cached });
     const deps: JobDeps = {
       wasm: wasm as unknown as JobDeps["wasm"],
       decode,

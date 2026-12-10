@@ -23,7 +23,7 @@ export interface AiJob {
   status: AiStatus;
   /** 0..1 while running. */
   progress: number;
-  downloaded?: { loaded: number; total: number };
+  downloaded?: { loaded: number; total: number; cached: boolean };
   mode?: "gpu" | "cpu";
   result?: AiResultFile;
   code?: string;
@@ -32,7 +32,7 @@ export interface AiJob {
 export type AiAction =
   | { type: "add"; files: File[]; kind: AiKind; choice?: BackgroundChoice }
   | { type: "start"; id: string }
-  | { type: "downloading"; id: string; loaded: number; total: number }
+  | { type: "downloading"; id: string; loaded: number; total: number; cached: boolean }
   | { type: "running"; id: string; mode: "gpu" | "cpu" }
   | { type: "progress"; id: string; fraction: number }
   | { type: "finish"; id: string; result: AiResultFile }
@@ -58,7 +58,7 @@ export function aiJobsReducer(jobs: AiJob[], action: AiAction): AiJob[] {
     case "start":
       return patch(jobs, action.id, (j) => j.status === "queued", (j) => ({ ...j, status: "download" }));
     case "downloading":
-      return patch(jobs, action.id, (j) => j.status === "download", (j) => ({ ...j, downloaded: { loaded: action.loaded, total: action.total } }));
+      return patch(jobs, action.id, (j) => j.status === "download", (j) => ({ ...j, downloaded: { loaded: action.loaded, total: action.total, cached: action.cached } }));
     case "running":
       return patch(jobs, action.id, (j) => j.status === "download" || j.status === "run", (j) => ({ ...j, status: "run", mode: action.mode }));
     case "progress":

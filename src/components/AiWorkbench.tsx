@@ -35,6 +35,8 @@ const JobCard = memo(function JobCard({ t, job, onCancel, onRemove }: { t: Trans
   const live = job.status === "queued" || job.status === "download" || job.status === "run";
   const percent = Math.round(job.progress * 100);
   const dl = job.downloaded;
+  // bytes read back from the copy saved on this device are not a download: say so
+  const dlText = !dl ? t("ai.preparing") : dl.cached ? t("ai.loadingSaved") : t("ai.downloading", { loaded: fmtBytes(dl.loaded), total: fmtBytes(dl.total) });
   return (
     <li className="job card" data-status={job.status} aria-busy={job.status === "download" || job.status === "run"}>
       <div className="job__head">
@@ -56,8 +58,8 @@ const JobCard = memo(function JobCard({ t, job, onCancel, onRemove }: { t: Trans
       {job.status === "queued" && <p className="job__line">{t("row.queued")}</p>}
       {job.status === "download" && (
         <div className="ai__progress">
-          <progress max={dl?.total ?? 1} value={dl?.loaded ?? 0} aria-label={t("ai.downloading", { loaded: fmtBytes(dl?.loaded ?? 0), total: fmtBytes(dl?.total ?? 0) })} />
-          <span className="mono">{t("ai.downloading", { loaded: fmtBytes(dl?.loaded ?? 0), total: fmtBytes(dl?.total ?? 0) })}</span>
+          <progress max={dl?.total ?? 1} value={dl?.loaded ?? 0} aria-label={dlText} />
+          <span className="mono">{dlText}</span>
         </div>
       )}
       {job.status === "run" && (

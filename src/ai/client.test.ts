@@ -37,11 +37,11 @@ describe("AiClient", () => {
     const p = c.run("removeBackground", { file: new Blob() }, { onProgress });
     const id = workers[0]!.sent[0]!.id;
     expect(workers[0]!.sent[0]).toMatchObject({ op: "removeBackground" });
-    workers[0]!.reply({ id, type: "progress", phase: "download", loaded: 5, total: 10 });
+    workers[0]!.reply({ id, type: "progress", phase: "download", loaded: 5, total: 10, cached: false });
     workers[0]!.reply({ id, type: "progress", phase: "run", fraction: 0.5 });
     workers[0]!.reply({ id, type: "done", value: { png: new Uint8Array([1]), width: 2, height: 2 } });
     await expect(p).resolves.toEqual({ ok: true, value: { png: new Uint8Array([1]), width: 2, height: 2 } });
-    expect(onProgress).toHaveBeenNthCalledWith(1, { phase: "download", loaded: 5, total: 10 });
+    expect(onProgress).toHaveBeenNthCalledWith(1, { phase: "download", loaded: 5, total: 10, cached: false });
     expect(onProgress).toHaveBeenNthCalledWith(2, { phase: "run", fraction: 0.5 });
   });
 
@@ -94,7 +94,7 @@ describe("AiClient", () => {
     const id = workers[0]!.sent[0]!.id;
     for (let i = 0; i < 5; i++) {
       await vi.advanceTimersByTimeAsync(800);
-      workers[0]!.reply({ id, type: "progress", phase: "download", loaded: i, total: 10 });
+      workers[0]!.reply({ id, type: "progress", phase: "download", loaded: i, total: 10, cached: false });
     }
     expect(workers[0]!.terminated).toBe(false);
     workers[0]!.reply({ id, type: "done", value: 1 });
