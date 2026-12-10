@@ -1,6 +1,7 @@
-import { AlertCircle, ArrowRight, CheckCircle2, Copy, Download, FileSearch, Info, ShieldOff, X } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Columns2, Copy, Download, FileSearch, Info, ShieldOff, X } from "lucide-react";
 import { Button, IconButton, Menu } from "@workspaces/shared";
 import { memo } from "react";
+import { comparable } from "../compare";
 import { fmtBytes, pctChange } from "../format";
 import { formatLabel, WRITABLE_FORMATS } from "../formats";
 import { timeoutFor } from "../forge/timeouts";
@@ -16,6 +17,7 @@ interface Props {
   onDownload: (id: string) => void;
   onInspect: (id: string) => void;
   onStrip: (id: string) => void;
+  onCompare: (id: string) => void;
   /** Name of an earlier file this one looks like. */
   duplicate?: string;
 }
@@ -59,7 +61,7 @@ function Status({ row, t }: { row: Row; t: Translate }) {
   return null;
 }
 
-function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStrip, duplicate }: Props) {
+function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStrip, onCompare, duplicate }: Props) {
   const r = row.result;
   const done = row.status === "done" && r?.ok;
   const locked = row.status === "working" || (r?.ok === false && r.code === "too_large");
@@ -121,6 +123,7 @@ function FileRowImpl({ row, t, onTarget, onRemove, onDownload, onInspect, onStri
           label={t("row.more", { name: row.file.name })}
           items={[
             { id: "inspect", label: t("menu.inspect"), icon: <FileSearch size={18} aria-hidden="true" />, disabled: !detailable, onSelect: () => onInspect(row.id) },
+            { id: "compare", label: t("menu.compare"), icon: <Columns2 size={18} aria-hidden="true" />, disabled: !comparable(row), onSelect: () => onCompare(row.id) },
             { id: "strip", label: t("menu.strip"), icon: <ShieldOff size={18} aria-hidden="true" />, disabled: !detailable, onSelect: () => onStrip(row.id) },
           ]}
         />

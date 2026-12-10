@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { DropZone } from "./components/DropZone";
 import { EmptyState } from "./components/EmptyState";
 import { FileList } from "./components/FileList";
+import { CompareSheet } from "./components/CompareSheet";
 import { InspectorSheet } from "./components/InspectorSheet";
 import { Header } from "./components/Header";
 import { OptionsBar } from "./components/OptionsBar";
@@ -31,6 +32,7 @@ export default function App() {
   const [zipping, setZipping] = useState(false);
   const [zipError, setZipError] = useState<string | null>(null);
   const [inspecting, setInspecting] = useState<string | null>(null);
+  const [comparing, setComparing] = useState<string | null>(null);
   const [stripError, setStripError] = useState<string | null>(null);
   const [hashes, setHashes] = useState<ReadonlyMap<string, string>>(new Map());
 
@@ -152,6 +154,7 @@ export default function App() {
   }, []);
 
   const onInspect = useCallback((id: string) => setInspecting(id), []);
+  const onCompare = useCallback((id: string) => setComparing(id), []);
 
   const onStrip = useCallback(async (id: string) => {
     const row = rowsRef.current.find((r) => r.id === id);
@@ -234,6 +237,7 @@ export default function App() {
               onDownload={onDownload}
               onInspect={onInspect}
               onStrip={onStrip}
+              onCompare={onCompare}
               duplicates={duplicates}
               onZip={onZip}
               onClear={onClear}
@@ -241,6 +245,7 @@ export default function App() {
           )}
         </div>
       </main>
+      <CompareSheet t={t} row={rows.find((r) => r.id === comparing) ?? null} onClose={() => setComparing(null)} />
       <InspectorSheet t={t} row={rows.find((r) => r.id === inspecting) ?? null} onClose={() => setInspecting(null)} onStrip={onStrip} />
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {live}
