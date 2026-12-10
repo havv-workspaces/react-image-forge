@@ -26,6 +26,7 @@
   --focus: #1f4e9c;
   --ember: #a35a00;
   --glow: rgba(31, 78, 156, 0.1);
+  --veil: rgba(251, 245, 230, 0.88);
 }
 
 :root[data-theme="dark"] {
@@ -50,6 +51,7 @@
   --focus: #f7d96a;
   --ember: #f7a531;
   --glow: rgba(242, 194, 48, 0.14);
+  --veil: rgba(11, 23, 51, 0.86);
 }
 
 :root[data-theme="neutral"] {
@@ -75,4 +77,5 @@
   --focus: #f6c070;
   --ember: #f3d36b;
   --glow: rgba(232, 131, 58, 0.14);
+  --veil: rgba(14, 31, 46, 0.86);
 }

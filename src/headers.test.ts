@@ -12,6 +12,13 @@ describe("public/_headers", () => {
     expect(rule("/models/:id/manifest.json")).toMatch(/Cache-Control: no-cache/);
     expect(rule("/ort/*")).toMatch(/Cache-Control: no-cache/);
   });
+  it("caches the content-hashed background pictures forever, but revalidates the manifest that names them", () => {
+    expect(rule("/backgrounds/*")).toMatch(/Cache-Control: public, max-age=31536000, immutable/);
+    const manifest = rule("/backgrounds/backgrounds.json");
+    expect(manifest).toMatch(/! Cache-Control/); // detach the long cache of the rule above
+    expect(manifest).toMatch(/Cache-Control: no-cache/);
+    expect(manifest.indexOf("! Cache-Control")).toBeLessThan(manifest.indexOf("Cache-Control: no-cache"));
+  });
   it("keeps the isolation and Trusted Types policy on every path", () => {
     const all = rule("/*");
     for (const h of ["Content-Security-Policy", "Cross-Origin-Opener-Policy: same-origin", "Cross-Origin-Embedder-Policy: require-corp"]) expect(all).toContain(h);

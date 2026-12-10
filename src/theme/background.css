@@ -1,0 +1,21 @@
+/* The painted background: a fixed layer behind the page, under a veil of the theme colour so cards and text keep their
+   AA contrast. If the picture is missing or fails to load, the layers beneath (the plain theme colour) just show. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+body::before {
+  /* the colour has its own property: a browser that cannot read the picture's image-set() drops only background-image */
+  background-color: var(--bg);
+  background-image: var(--bg-art, none);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+body::after {
+  background: var(--veil, transparent);
+}

@@ -1,5 +1,5 @@
-import { Segmented, ThemeSwitch } from "@workspaces/shared";
-import { Moon, Palette, Sun } from "lucide-react";
+import { IconButton, Segmented, ThemeSwitch } from "@workspaces/shared";
+import { Moon, Palette, RefreshCw, Sun } from "lucide-react";
 import type { Lang, Translate } from "../i18n";
 import type { AppTheme } from "../theme/themes";
 
@@ -9,6 +9,7 @@ interface Props {
   theme: AppTheme;
   onLang: (l: Lang) => void;
   onTheme: (theme: AppTheme) => void;
+  onBackground: () => void;
 }
 
 const LANG_ITEMS = [
@@ -16,7 +17,7 @@ const LANG_ITEMS = [
   { value: "vi", label: "VI" },
 ] as const;
 
-export function Header({ t, lang, theme, onLang, onTheme }: Props) {
+export function Header({ t, lang, theme, onLang, onTheme, onBackground }: Props) {
   return (
     <header className="header">
       <div className="header__bar">
@@ -36,6 +37,9 @@ export function Header({ t, lang, theme, onLang, onTheme }: Props) {
               { value: "neutral", label: t("theme.neutral"), icon: <Palette size={18} aria-hidden="true" /> },
             ]}
           />
+          <IconButton label={t("nav.background")} onClick={onBackground}>
+            <RefreshCw size={18} aria-hidden="true" />
+          </IconButton>
         </div>
       </div>
       <div className="hero">

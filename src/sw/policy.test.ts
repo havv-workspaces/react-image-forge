@@ -29,6 +29,11 @@ describe("routeFor", () => {
     expect(r("/ort/ort-wasm-simd-threaded.wasm")).toBe("assets");
     expect(r("/ort/../api/events")).toBe("ignore");
   });
+  it("painted backgrounds are stored on first use, so the page keeps its look offline", () => {
+    expect(r("/backgrounds/dark-1.0123abcd.avif")).toBe("assets");
+    expect(r("/backgrounds/backgrounds.json")).toBe("ignore"); // not hashed: always asked of the network so a repaint is seen
+    expect(r("/backgrounds/../api/events")).toBe("ignore");
+  });
   it("the models are not touched by the service worker (they have their own verified cache)", () => {
     expect(r("/models/isnet-general-use/manifest.json")).toBe("ignore");
     expect(r("/models/isnet-general-use/p/isnet-general-use.60920e99.part0")).toBe("ignore");

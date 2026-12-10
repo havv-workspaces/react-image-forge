@@ -49,6 +49,16 @@ describe("palettes.css", () => {
     });
   }
 
+  it("each theme has a veil over its painting dense enough (at least 80% opaque) that the AA pairs above still hold", () => {
+    for (const theme of THEMES) {
+      const veil = parsePalette(tokens, palettes, theme).veil;
+      expect(veil, `${theme} --veil`).toBeTruthy();
+      const alpha = /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)/.exec(veil!);
+      expect(alpha, `${theme} --veil is rgba`).not.toBeNull();
+      expect(Number(alpha![1])).toBeGreaterThanOrEqual(0.8);
+    }
+  });
+
   it("the three themes look different (their page backgrounds are not the same colour)", () => {
     const bgs = THEMES.map((t) => parsePalette(tokens, palettes, t).bg);
     expect(new Set(bgs).size).toBe(3);

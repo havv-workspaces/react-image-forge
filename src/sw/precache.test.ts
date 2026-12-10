@@ -47,6 +47,10 @@ describe("buildPrecacheList", () => {
     const l = buildPrecacheList([...dist, "ort/ort.jspi.min.mjs", "ort/ort-wasm-simd-threaded.jspi.wasm", "models/isnet-general-use/manifest.json", "models/isnet-general-use/p/x.part0"]);
     expect(l.some((p) => p.startsWith("/ort/") || p.startsWith("/models/"))).toBe(false);
   });
+  it("leaves the painted backgrounds to the runtime cache: only the current theme's picture is ever needed", () => {
+    const l = buildPrecacheList([...dist, "backgrounds/dark-1.0123abcd.avif", "backgrounds/dark-1.0123abcd.webp", "backgrounds/backgrounds.json"]);
+    expect(l.some((p) => p.startsWith("/backgrounds/"))).toBe(false);
+  });
   it("never lists an API path", () => {
     expect(buildPrecacheList([...dist, "api/events"]).some((p) => p.startsWith("/api"))).toBe(false);
   });
