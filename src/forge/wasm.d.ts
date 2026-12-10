@@ -46,6 +46,24 @@ declare module "*/vendor/wasm/image_forge_wasm.js" {
     quality: number;
     reached: boolean;
   }
+  export interface TileSpec {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    padL: number;
+    padT: number;
+    padR: number;
+    padB: number;
+  }
+  export function applyMask(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, mask: Uint8Array, maskW: number, maskH: number, feather: number): Uint8Array;
+  export function tilePlan(width: number, height: number, tile: number, overlap: number): TileSpec[];
+  export class Stitcher {
+    constructor(width: number, height: number, srcScale: number, dstScale: number);
+    add(tileRgba: Uint8Array, tile: TileSpec): void;
+    finish(): Uint8Array;
+    free(): void;
+  }
   export function prepareRgba(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, options: Options): Prepared;
   export function applyRecipePreview(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, recipe: unknown): Prepared;
   export function curveLut(recipe: unknown, n: number): Float32Array;
