@@ -16,7 +16,8 @@
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
     "types": [
-      "vite/client"
+      "vite/client",
+      "@webgpu/types"
     ]
   },
   "include": [

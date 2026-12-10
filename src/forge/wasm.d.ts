@@ -47,6 +47,8 @@ declare module "*/vendor/wasm/image_forge_wasm.js" {
     reached: boolean;
   }
   export function prepareRgba(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, options: Options): Prepared;
+  export function applyRecipePreview(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, recipe: unknown): Prepared;
+  export function curveLut(recipe: unknown, n: number): Float32Array;
   export function inspect(bytes: Uint8Array): Inspection;
   export function stripMetadata(bytes: Uint8Array, keepIcc: boolean): Uint8Array;
   export function dhashRgba(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): string;
