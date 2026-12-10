@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
-import { applyBackground, availableVariants, backgroundUrls, createManifestLoader, loadVariant, nextVariant, pickVariant, saveVariant } from "./backgrounds";
+import { applyBackground, availableVariants, backgroundUrls, loadManifest, loadVariant, nextVariant, pickVariant, saveVariant } from "./backgrounds";
 import type { AppTheme } from "./themes";
-
-/** One loader for the page: the manifest is fetched once, after the first paint, and a failure is retried later. */
-const loadManifest = createManifestLoader();
 
 /** Keeps the page's painted background in step with the theme; `change` shows the next picture and remembers it. */
 export function useBackground(theme: AppTheme): { change: () => void } {

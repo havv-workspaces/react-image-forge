@@ -25,8 +25,9 @@ test("the theme switch has four choices and each one sets the page theme, kept a
 test("the four themes paint four different page backgrounds", async ({ page }) => {
   await gotoApp(page);
   const seen = new Set<string>();
-  for (const i of [0, 1, 2, 3]) {
+  for (const [i, theme] of ["notebook", "workshop", "starry", "terminal"].entries()) {
     await radios(page).nth(i).click();
+    await expect(html(page)).toHaveAttribute("data-theme", theme); // the switch waits a moment for the new pictures
     // the colour token, not the computed colour: the body fades between themes, so a read right after the click is mid-fade
     seen.add(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()));
   }
@@ -82,6 +83,7 @@ test("each theme shows one of its own painted backgrounds, from our own origin o
 test("Change background cycles through the two pictures and the choice survives a reload", async ({ page }) => {
   await gotoApp(page);
   await radios(page).nth(2).click();
+  await expect(html(page)).toHaveAttribute("data-theme", "starry");
   await expect.poll(() => variant(page)).toMatch(/^[1-2]$/);
   const start = Number(await variant(page));
   const button = page.getByRole("button", { name: "Change background" });

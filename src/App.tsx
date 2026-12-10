@@ -1,5 +1,6 @@
-import { revokeAllSaved, saveBlob, useTheme, useToast } from "@workspaces/shared";
+import { revokeAllSaved, saveBlob, switchTheme, useTheme, useToast } from "@workspaces/shared";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { DropZone } from "./components/DropZone";
 import { EmptyState } from "./components/EmptyState";
 import { FileList } from "./components/FileList";
@@ -30,6 +31,7 @@ import { DEFAULT_OPTIONS, type UiOptions } from "./options";
 import { guessFormat, MAX_FILE_BYTES, rowsReducer, type Row } from "./state";
 import { registerServiceWorker } from "./sw/register";
 import { useBackground } from "./theme/useBackground";
+import { warmPictures } from "./theme/warm";
 import { initialTheme, THEMES, type AppTheme } from "./theme/themes";
 import { useRunner } from "./useRunner";
 import type { ConvertResult } from "./forge/types";
@@ -49,7 +51,29 @@ function startTheme(systemDark: boolean): AppTheme {
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
-  const [theme, onTheme] = useTheme("theme", THEMES, startTheme) as [AppTheme, (t: AppTheme) => void];
+  const [theme, setTheme] = useTheme("theme", THEMES, startTheme) as [AppTheme, (t: AppTheme) => void];
+  const themeRef = useRef(theme);
+  useEffect(() => {
+    themeRef.current = theme;
+  }, [theme]);
+  const latestSwitch = useRef(0);
+  // The new scene is warmed (its pictures decoded, at most a moment), then the whole page changes behind a sweep. A
+  // second choice made meanwhile wins: an older, slower one is dropped instead of landing last.
+  const onTheme = useCallback(
+    (next: AppTheme) => {
+      const id = ++latestSwitch.current;
+      void warmPictures(next).then(() => {
+        if (id !== latestSwitch.current || next === themeRef.current) return;
+        const change = () => flushSync(() => setTheme(next));
+        try {
+          void switchTheme(change).catch(() => undefined);
+        } catch {
+          change(); // a browser that refuses the transition still changes the scene, just without the sweep
+        }
+      });
+    },
+    [setTheme],
+  );
   const { change: onBackground } = useBackground(theme);
   const toast = useToast();
   const [options, setOptions] = useState<UiOptions>(DEFAULT_OPTIONS);

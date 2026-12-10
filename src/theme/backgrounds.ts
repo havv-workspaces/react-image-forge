@@ -12,4 +12,6 @@ export const { pickVariant, nextVariant, parseManifest, availableVariants, creat
   baseUrl: "/backgrounds",
   storagePrefix: "bg:",
 });
+/** One loader for the page: the manifest is fetched once, and a failure is retried later. */
+export const loadManifest = createManifestLoader();
 export type { BackgroundManifest, BackgroundUrls } from "@workspaces/shared";
