@@ -34,6 +34,11 @@ describe("buildPrecacheList", () => {
     expect(l.some((p) => p.includes("provenance"))).toBe(false);
     expect(l).toContain("/assets/image_forge_wasm_bg-def.wasm");
   });
+  it("precaches the AVIF encoder: it is loaded lazily by pages, but must work offline like before the split", () => {
+    const l = buildPrecacheList([...dist, "assets/image_forge_avif_bg-a.wasm", "assets/image_forge_avif-b.js"]);
+    expect(l).toContain("/assets/image_forge_avif_bg-a.wasm");
+    expect(l).toContain("/assets/image_forge_avif-b.js");
+  });
   it("never lists an API path", () => {
     expect(buildPrecacheList([...dist, "api/events"]).some((p) => p.startsWith("/api"))).toBe(false);
   });

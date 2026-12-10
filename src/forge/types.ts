@@ -6,6 +6,7 @@ export type ErrorCode =
   | "corrupt"
   | "encode_failed"
   | "bad_options"
+  | "avif_unavailable"
   | "worker_crashed"
   | "worker_timeout"
   | "worker_oom";

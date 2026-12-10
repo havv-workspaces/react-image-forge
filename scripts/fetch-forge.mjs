@@ -33,6 +33,7 @@ function fetchLocal() {
   const base = path.resolve(root, "../../../rust/apps/image-forge");
   const wasmSrc = path.join(base, "crates/wasm/pkg");
   const provSrc = path.join(base, "crates/provenance/pkg");
+  const avifSrc = path.join(base, "crates/wasm-avif/pkg");
   const buildSrc = path.join(base, "crates/worker/build");
   const migSrc = path.join(base, "migrations");
   const needed = wasmOnly ? [wasmSrc] : [wasmSrc, buildSrc, migSrc];
@@ -48,6 +49,11 @@ function fetchLocal() {
   if (fs.existsSync(provSrc)) {
     resetDir(path.join(vendor, "provenance"));
     fs.cpSync(provSrc, path.join(vendor, "provenance"), { recursive: true });
+  }
+  // optional too: without it the main package must still contain the AVIF encoder (older builds)
+  if (fs.existsSync(avifSrc)) {
+    resetDir(path.join(vendor, "avif"));
+    fs.cpSync(avifSrc, path.join(vendor, "avif"), { recursive: true });
   }
   if (wasmOnly) {
     console.log("forge:fetch: copied local wasm package into vendor/wasm (--wasm-only)");
@@ -123,14 +129,14 @@ function extractTar(buf, dest) {
 async function fetchRelease() {
   const tag = /^v/.test(version) ? version : `v${version}`;
   const base = `https://github.com/${REPO}/releases/download/${tag}`;
-  const assetNames = ["wasm", "worker", "provenance"].map((k) => `image-forge-${k}-${tag}.tgz`);
+  const assetNames = ["wasm", "worker", "provenance", "avif"].map((k) => `image-forge-${k}-${tag}.tgz`);
   const pinFile = path.join(root, "forge.sha256");
 
   if (process.argv.includes("--pin")) {
     // Owner step: review the printed hashes against the release, then commit forge.sha256.
     const sums = (await get(`${base}/SHA256SUMS`)).toString("utf8");
-    // provenance is pinned only when the release has it (v0.2.0 and later)
-    fs.writeFileSync(pinFile, buildPinText(sums, assetNames.filter((n) => /-provenance-/.test(n) ? sums.includes(n) : true), tag));
+    // provenance (v0.2.0 and later) and avif (releases that split the encoder out) are pinned only when the release has them
+    fs.writeFileSync(pinFile, buildPinText(sums, assetNames.filter((n) => /-(provenance|avif)-/.test(n) ? sums.includes(n) : true), tag));
     console.log(`forge:fetch: wrote forge.sha256 for ${tag}; review it, then commit`);
     return;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { isAvif, mapError, processFile, type ProcessEnv, type WasmApi } from "./process";
+import { avifFits, isAvif, mapError, processFile, type ProcessEnv, type WasmApi } from "./process";
 
 const MARKER = "SECRET_MARKER_f00d";
 
@@ -13,11 +13,13 @@ function makeWasm(over: Partial<WasmApi> = {}): WasmApi {
       { name: "jpeg", mime: "image/jpeg", extension: "jpg", read: true, write: true },
       { name: "webp", mime: "image/webp", extension: "webp", read: true, write: true },
       { name: "png", mime: "image/png", extension: "png", read: true, write: true },
+      { name: "avif", mime: "image/avif", extension: "avif", read: false, write: false },
     ],
     probe: () => ({ format: "png", width: 2, height: 2, animated: false }),
     convert: () => new Uint8Array([1, 2, 3]),
     prepare: () => ({ width: 1, height: 1, rgba: new Uint8Array([0, 0, 0, 255]) }),
     convertRgba: () => new Uint8Array([9, 9]),
+    prepareRgba: (_r, w, h) => ({ width: w, height: h, rgba: new Uint8Array([4, 4, 4, 255]) }),
     convertToTarget: () => ({ bytes: new Uint8Array([5, 5]), quality: 70, reached: true }),
     ...over,
   };
@@ -152,6 +154,105 @@ describe("processFile", () => {
   });
 });
 
+describe("avifFits", () => {
+  it("allows up to 16 MP and refuses above, judged after the resize box", () => {
+    expect(avifFits(4000, 4000)).toBe(true);
+    expect(avifFits(4001, 4000)).toBe(false);
+    expect(avifFits(8000, 6000, 4000, 4000)).toBe(true); // fits 4000x3000 = 12 MP
+    expect(avifFits(8000, 6000, 8000, undefined)).toBe(false);
+    expect(avifFits(100_000, 100_000, 100, 100)).toBe(true);
+  });
+  it("survives fractional, NaN and infinite box values instead of throwing", () => {
+    expect(avifFits(4000, 3000, 800.5, 600.5)).toBe(true);
+    expect(avifFits(4000, 3000, Number.NaN, undefined)).toBe(true);
+    expect(avifFits(8000, 6000, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY)).toBe(false);
+    expect(avifFits(4000.7, 4000.2)).toBe(true);
+  });
+  it("takes the smaller of both orientations (EXIF may swap the sides)", () => {
+    expect(avifFits(5000, 3000, 3000, 5000)).toBe(true);
+  });
+});
+
+describe("AVIF output through the lazily loaded package", () => {
+  const png = { target: "avif", quality: 70 };
+  const lazy = (over: Partial<ProcessEnv> = {}) =>
+    makeEnv({ encodeAvif: vi.fn(async () => new Uint8Array([0xa, 0xf])), ...over });
+
+  it("prepares in the main package and encodes in the AVIF package", async () => {
+    const wasm = makeWasm();
+    const convert = vi.spyOn(wasm, "convert");
+    const prepare = vi.spyOn(wasm, "prepare");
+    const env = lazy();
+    const r = await processFile(wasm, bytes(1), png, env);
+    expect(convert).not.toHaveBeenCalled();
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(env.encodeAvif).toHaveBeenCalledWith(new Uint8Array([0, 0, 0, 255]), 1, 1, 70);
+    expect(r.ok && r.mime).toBe("image/avif");
+    expect(r.ok && new Uint8Array(r.bytes)).toEqual(new Uint8Array([0xa, 0xf]));
+    expect(r.ok && r.srcFormat).toBe("png");
+  });
+
+  it("AVIF input is decoded by the browser, resized by prepareRgba, then encoded by the package", async () => {
+    const wasm = makeWasm();
+    const prep = vi.spyOn(wasm, "prepareRgba");
+    const rgba = vi.spyOn(wasm, "convertRgba");
+    const env = lazy();
+    const ftyp = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0]).buffer;
+    const r = await processFile(wasm, ftyp, png, env);
+    expect(prep).toHaveBeenCalledOnce();
+    expect(rgba).not.toHaveBeenCalled();
+    expect(env.encodeAvif).toHaveBeenCalledOnce();
+    expect(r.ok && r.srcFormat).toBe("avif");
+  });
+
+  it("without the package the main package still does the work (older releases)", async () => {
+    const wasm = makeWasm();
+    const convert = vi.spyOn(wasm, "convert");
+    const r = await processFile(wasm, bytes(1), png, makeEnv());
+    expect(convert).toHaveBeenCalledOnce();
+    expect(r.ok).toBe(true);
+  });
+
+  it("other targets never touch the AVIF package", async () => {
+    const env = lazy();
+    await processFile(makeWasm(), bytes(1), { target: "png", quality: 80 }, env);
+    expect(env.encodeAvif).not.toHaveBeenCalled();
+  });
+
+  it("a package that cannot be loaded (offline before first use) is a clear error, not a hang", async () => {
+    const env = lazy({
+      encodeAvif: vi.fn(async () => {
+        throw new Error("avif_unavailable");
+      }),
+    });
+    expect(await processFile(makeWasm(), bytes(1), png, env)).toEqual({ ok: false, code: "avif_unavailable" });
+  });
+
+  it("an AVIF input that is too large for AVIF output is refused before any pixel is read back", async () => {
+    const getImageData = vi.fn();
+    const env = lazy({
+      createImageBitmap: vi.fn(async () => ({ width: 5000, height: 5000, close: vi.fn() })) as never,
+      OffscreenCanvas: class {
+        getContext() {
+          return { drawImage: vi.fn(), getImageData };
+        }
+      } as never,
+    });
+    const ftyp = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0]).buffer;
+    expect(await processFile(makeWasm(), ftyp, png, env)).toEqual({ ok: false, code: "encode_failed" });
+    expect(getImageData).not.toHaveBeenCalled();
+  });
+
+  it("an image that is too large for AVIF is refused before it is decoded", async () => {
+    const wasm = makeWasm({ probe: () => ({ format: "png", width: 5000, height: 5000, animated: false }) });
+    const prepare = vi.spyOn(wasm, "prepare");
+    const env = lazy();
+    expect(await processFile(wasm, bytes(1), png, env)).toEqual({ ok: false, code: "encode_failed" });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(env.encodeAvif).not.toHaveBeenCalled();
+  });
+});
+
 describe("target size", () => {
   const png = { target: "jpeg", quality: 80, targetBytes: 2000 };
 
@@ -229,6 +330,7 @@ describe("mapError", () => {
     [new Error("corrupt"), "corrupt"],
     [new Error("encode_failed"), "encode_failed"],
     [new Error("bad_options"), "bad_options"],
+    [new Error("avif_unavailable"), "avif_unavailable"],
     [new RangeError("WebAssembly.Memory(): could not allocate memory"), "worker_oom"],
     [new Error("Out of memory"), "worker_oom"],
     [new Error("Aborted(OOM)"), "worker_oom"],

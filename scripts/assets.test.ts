@@ -4,7 +4,7 @@ import { selectAssets } from "./assets.mjs";
 
 const H = "a".repeat(64);
 const TAG = "v0.2.0";
-const names = { wasm: `image-forge-wasm-${TAG}.tgz`, worker: `image-forge-worker-${TAG}.tgz`, provenance: `image-forge-provenance-${TAG}.tgz` };
+const names = { wasm: `image-forge-wasm-${TAG}.tgz`, worker: `image-forge-worker-${TAG}.tgz`, provenance: `image-forge-provenance-${TAG}.tgz`, avif: `image-forge-avif-${TAG}.tgz` };
 const pins = (...n: string[]) => new Map(n.map((x) => [x, H]));
 
 describe("selectAssets", () => {
@@ -12,6 +12,13 @@ describe("selectAssets", () => {
     const sel = selectAssets(TAG, pins(names.wasm, names.worker, names.provenance), { wasmOnly: false });
     expect(sel.map((s: { name: string }) => s.name)).toEqual([names.wasm, names.worker, names.provenance]);
     expect(sel.map((s: { dir: string }) => s.dir)).toEqual(["wasm", "worker", "provenance"]);
+  });
+
+  it("takes the AVIF package too when it is pinned (releases that split the encoder out)", () => {
+    const sel = selectAssets(TAG, pins(names.wasm, names.worker, names.provenance, names.avif), { wasmOnly: false });
+    expect(sel.map((s: { dir: string }) => s.dir)).toEqual(["wasm", "worker", "provenance", "avif"]);
+    const wasmOnly = selectAssets(TAG, pins(names.wasm, names.avif), { wasmOnly: true });
+    expect(wasmOnly.map((s: { dir: string }) => s.dir)).toEqual(["wasm", "avif"]);
   });
 
   it("an older release without the provenance asset still works", () => {

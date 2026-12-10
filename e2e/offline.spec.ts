@@ -69,6 +69,23 @@ test("after one visit the app loads and converts with the server gone", async ({
   await expect(rows(page).nth(0)).toHaveAttribute("data-status", "done");
 });
 
+test("AVIF output still works offline although the encoder is a separate lazily loaded package", async ({ page }) => {
+  test.skip(!fs.existsSync(path.join(DIST, "sw.js")), "run `pnpm build` first");
+  test.skip(!fs.readdirSync(path.join(DIST, "assets")).some((f) => /^image_forge_avif/.test(f)), "this build has no separate AVIF package");
+  const srv = await serveDist();
+  try {
+    await page.goto(srv.origin + "/");
+    await page.waitForFunction(() => !!navigator.serviceWorker?.controller, undefined, { timeout: 30_000 });
+  } finally {
+    await srv.close();
+  }
+  await page.reload();
+  await setTarget(page, "avif");
+  await uploadFiles(page, { name: "offline.png", mimeType: MIME.png, buffer: await makeImage(page, MIME.png, 64, 64) });
+  await waitSettled(page, 1, 90_000);
+  await expect(rows(page).nth(0)).toHaveAttribute("data-status", "done");
+});
+
 test("the cache holds only the app's files: no /api and nothing the user converted", async ({ page }) => {
   test.skip(!fs.existsSync(path.join(DIST, "sw.js")), "run `pnpm build` first");
   const srv = await serveDist();
