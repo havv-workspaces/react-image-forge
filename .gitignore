@@ -3,6 +3,7 @@ dist/
 vendor/
 .wrangler/
 .cache/
+public/.backgrounds-new/
 .env
 .env.*
 !.env.example
