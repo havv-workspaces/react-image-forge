@@ -15,7 +15,7 @@ export function useBackground(theme: AppTheme): { change: () => void } {
     let alive = true;
     void loadManifest().then((m) => {
       if (!alive) return;
-      const n = pickVariant(theme, loadVariant(theme), Math.random, availableVariants(m, theme));
+      const n = pickVariant(loadVariant(theme), Math.random, availableVariants(m, theme));
       current.current = n;
       applyBackground(backgroundUrls(m, theme, n), n);
     });

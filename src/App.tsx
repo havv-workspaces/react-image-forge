@@ -28,15 +28,26 @@ import { DEFAULT_OPTIONS, type UiOptions } from "./options";
 import { guessFormat, MAX_FILE_BYTES, rowsReducer, type Row } from "./state";
 import { registerServiceWorker } from "./sw/register";
 import { useBackground } from "./theme/useBackground";
-import { systemTheme, THEMES, type AppTheme } from "./theme/themes";
+import { initialTheme, THEMES, type AppTheme } from "./theme/themes";
 import { useRunner } from "./useRunner";
 import type { ConvertResult } from "./forge/types";
 
 const SMALL_BATCH = 5;
 
+/** The scene to open when no current theme name is stored (an old name is mapped, the pre-paint script may not have been able to rewrite it). */
+function startTheme(systemDark: boolean): AppTheme {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem("theme");
+  } catch {
+    /* blocked storage reads as nothing stored */
+  }
+  return initialTheme(stored, systemDark);
+}
+
 export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
-  const [theme, onTheme] = useTheme("theme", THEMES, systemTheme) as [AppTheme, (t: AppTheme) => void];
+  const [theme, onTheme] = useTheme("theme", THEMES, startTheme) as [AppTheme, (t: AppTheme) => void];
   const { change: onBackground } = useBackground(theme);
   const toast = useToast();
   const [options, setOptions] = useState<UiOptions>(DEFAULT_OPTIONS);

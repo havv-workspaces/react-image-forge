@@ -11,8 +11,8 @@ const read = (f: string) => fs.readFileSync(path.join(DIR, f));
 const sha8 = (b: Buffer) => createHash("sha256").update(b).digest("hex").slice(0, 8);
 
 describe("generated backgrounds", () => {
-  it("has four variants for each of the three themes, numbered 1..4", () => {
-    expect(Object.keys(manifest).sort()).toEqual(["dark", "light", "neutral"]);
+  it("has four variants for each of the four scenes, numbered 1..4", () => {
+    expect(Object.keys(manifest).sort()).toEqual(["notebook", "starry", "terminal", "workshop"]);
     for (const [theme, list] of Object.entries(manifest)) expect(list.map((v) => v.n), theme).toEqual([1, 2, 3, 4]);
   });
 

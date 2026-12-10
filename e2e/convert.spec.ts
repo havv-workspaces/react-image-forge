@@ -171,7 +171,7 @@ test.describe("375 px layout", () => {
         await page.locator('.seg__btn[lang="vi"]').click();
         await expect(page.locator("html")).toHaveAttribute("lang", "vi");
       }
-      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme === "dark" ? "starry" : "notebook");
       const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
       expect(await noScroll()).toBe(true);
       await uploadFiles(page, [pngFile("a-rather-long-file-name-for-a-narrow-screen.png", await makeImage(page, MIME.png)), pngFile("cut.png", truncate(await makeImage(page, MIME.png)))]);

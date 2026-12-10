@@ -1,8 +1,9 @@
-/* The three Van Gogh themes. Loaded after the shared styles, so each block overrides (or, for neutral, defines)
-   the shared colour tokens. contrast.test.ts keeps every pair at WCAG AA.
-   light   = Wheatfield  (cream and straw, cobalt accent)
-   dark    = Starry Night (night blue, chrome yellow accent)
-   neutral = Cafe Terrace (blue night, lamp orange accent) */
+/* The four scenes. Loaded after the shared styles; each block defines every colour token (the shared tokens only know
+   light and dark). contrast.test.ts keeps every pair at WCAG AA and --bg in step with theme-init.js and themes.ts.
+   notebook = a maths notebook   (paper, ink, orange)
+   workshop = a steel workshop   (brushed steel, orange)
+   starry   = Starry night       (night blue, chrome yellow)
+   terminal = a green terminal   (black glass, phosphor green, orange cursor) */
 
 :root {
   /* shape tokens only the app reads (the shared ones are defined by react-shared's tokens.css) */
@@ -11,32 +12,60 @@
   --pad-card: 14px;
 }
 
-:root[data-theme="light"] {
-  --bg: #fbf5e6;
-  --bg-soft: #f4ead0;
-  --card: #fffdf6;
-  --card-hover: #fbf5e6;
-  --field: #fffdf6;
-  --border: #e2d6b5;
-  --border-strong: #7a6a43;
-  --text: #2a2412;
-  --muted: #5c5133;
-  --accent: #1f4e9c;
+:root[data-theme="notebook"] {
+  color-scheme: light;
+  --bg: #f3f2ee;
+  --bg-soft: #e9e7df;
+  --card: #fbfaf6;
+  --card-hover: #f3f2ee;
+  --field: #ffffff;
+  --border: #c9c5b6;
+  --border-strong: #6b665a;
+  --text: #1d1c19;
+  --muted: #55524a;
+  --accent: #b84a1a;
   --accent-ink: #ffffff;
-  --accent-text: #1f4e9c;
-  --accent-soft: rgba(31, 78, 156, 0.09);
+  --accent-text: #a8400f;
+  --accent-soft: rgba(184, 74, 26, 0.1);
   --ok: #1f6b3d;
   --warn: #8a4b08;
   --danger: #a61b1b;
   --danger-soft: rgba(166, 27, 27, 0.07);
-  --shadow: 0 10px 30px -12px rgba(42, 36, 18, 0.22);
+  --shadow: 0 10px 30px -12px rgba(29, 28, 25, 0.22);
   --focus: #1f4e9c;
   --ember: #a35a00;
-  --glow: rgba(31, 78, 156, 0.1);
-  --veil: rgba(251, 245, 230, 0.88);
+  --glow: rgba(184, 74, 26, 0.1);
+  --veil: rgba(243, 242, 238, 0.88);
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="workshop"] {
+  color-scheme: dark;
+  --bg: #2a2d31;
+  --bg-soft: #33373c;
+  --card: #383c42;
+  --card-hover: #40454c;
+  --field: #2f3236;
+  --border: rgba(255, 255, 255, 0.2);
+  --border-strong: rgba(255, 255, 255, 0.55);
+  --text: #eef0f2;
+  --muted: #b7bdc5;
+  --accent: #ff8a4c;
+  --accent-ink: #1e0d00;
+  --accent-text: #ffa069;
+  --accent-soft: rgba(255, 138, 76, 0.16);
+  --ok: #6ee7b7;
+  --warn: #fcd34d;
+  --danger: #fca5a5;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.7);
+  --focus: #ffb27d;
+  --ember: #ff9a52;
+  --glow: rgba(255, 138, 76, 0.14);
+  --veil: rgba(42, 45, 49, 0.86);
+}
+
+:root[data-theme="starry"] {
+  color-scheme: dark;
   --bg: #0b1733;
   --bg-soft: #0f1d42;
   --card: #101f45;
@@ -61,28 +90,28 @@
   --veil: rgba(11, 23, 51, 0.86);
 }
 
-:root[data-theme="neutral"] {
+:root[data-theme="terminal"] {
   color-scheme: dark;
-  --bg: #0e1f2e;
-  --bg-soft: #12283a;
-  --card: #13293c;
-  --card-hover: #17314a;
-  --field: #0f2234;
-  --border: rgba(255, 255, 255, 0.18);
-  --border-strong: rgba(255, 255, 255, 0.5);
-  --text: #eef3f7;
-  --muted: #a9bccb;
-  --accent: #e8833a;
-  --accent-ink: #1e0d00;
-  --accent-text: #f0a060;
-  --accent-soft: rgba(232, 131, 58, 0.14);
-  --ok: #6ee7b7;
-  --warn: #fcd34d;
-  --danger: #fca5a5;
-  --danger-soft: rgba(248, 113, 113, 0.12);
-  --shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.65);
-  --focus: #f6c070;
-  --ember: #f3d36b;
-  --glow: rgba(232, 131, 58, 0.14);
-  --veil: rgba(14, 31, 46, 0.86);
+  --bg: #04100a;
+  --bg-soft: #07170f;
+  --card: #08190f;
+  --card-hover: #0b2215;
+  --field: #061209;
+  --border: rgba(45, 255, 143, 0.28);
+  --border-strong: rgba(45, 255, 143, 0.62);
+  --text: #d8ffe8;
+  --muted: #8fc9a8;
+  --accent: #2dff8f;
+  --accent-ink: #02150a;
+  --accent-text: #5dffa8;
+  --accent-soft: rgba(45, 255, 143, 0.14);
+  --ok: #5dffa8;
+  --warn: #ffc857;
+  --danger: #ff9a9a;
+  --danger-soft: rgba(255, 120, 120, 0.12);
+  --shadow: 0 0 24px -6px rgba(45, 255, 143, 0.35);
+  --focus: #8dffc4;
+  --ember: #ff8a4c;
+  --glow: rgba(45, 255, 143, 0.14);
+  --veil: rgba(4, 16, 10, 0.86);
 }

@@ -1,5 +1,5 @@
 import { IconButton, Segmented, ThemeSwitch } from "@workspaces/shared";
-import { Moon, Palette, RefreshCw, Sun } from "lucide-react";
+import { Cog, RefreshCw, Sigma, Sparkles, Terminal } from "lucide-react";
 import type { Lang, Translate } from "../i18n";
 import type { AppTheme } from "../theme/themes";
 
@@ -32,9 +32,10 @@ export function Header({ t, lang, theme, onLang, onTheme, onBackground }: Props)
             value={theme}
             onChange={(v) => onTheme(v as AppTheme)}
             themes={[
-              { value: "light", label: t("theme.light"), icon: <Sun size={18} aria-hidden="true" /> },
-              { value: "dark", label: t("theme.dark"), icon: <Moon size={18} aria-hidden="true" /> },
-              { value: "neutral", label: t("theme.neutral"), icon: <Palette size={18} aria-hidden="true" /> },
+              { value: "notebook", label: t("theme.notebook"), icon: <Sigma size={18} aria-hidden="true" /> },
+              { value: "workshop", label: t("theme.workshop"), icon: <Cog size={18} aria-hidden="true" /> },
+              { value: "starry", label: t("theme.starry"), icon: <Sparkles size={18} aria-hidden="true" /> },
+              { value: "terminal", label: t("theme.terminal"), icon: <Terminal size={18} aria-hidden="true" /> },
             ]}
           />
           <IconButton label={t("nav.background")} onClick={onBackground}>

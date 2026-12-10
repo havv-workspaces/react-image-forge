@@ -3,9 +3,9 @@ import { gotoApp, makeImage, MIME, pngFile, uploadFiles, waitSettled } from "./f
 
 // The shape of cards and controls moved to tokens; with the default token values the page must look exactly as before.
 // Values captured from the page before the change (corner radius, border width, shadow, padding top/left).
-const SHADOW = { light: "rgba(42, 36, 18, 0.22) 0px 10px 30px -12px", dark: "rgba(0, 0, 0, 0.65) 0px 10px 40px -12px", neutral: "rgba(0, 0, 0, 0.65) 0px 10px 40px -12px" } as const;
+const SHADOW = { notebook: "rgba(29, 28, 25, 0.22) 0px 10px 30px -12px", workshop: "rgba(0, 0, 0, 0.7) 0px 8px 24px -8px", starry: "rgba(0, 0, 0, 0.65) 0px 10px 40px -12px", terminal: "rgba(45, 255, 143, 0.35) 0px 0px 24px -6px" } as const;
 
-for (const theme of ["light", "dark", "neutral"] as const) {
+for (const theme of ["notebook", "workshop", "starry", "terminal"] as const) {
   test(`structure tokens keep the old look (${theme})`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
     await gotoApp(page);

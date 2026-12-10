@@ -1,55 +1,9 @@
 {
-  "dark": [
+  "notebook": [
     {
       "n": 1,
-      "avif": "dark-1.156f6c05.avif",
-      "webp": "dark-1.441c131d.webp",
-      "bytes": {
-        "avif": 115004,
-        "webp": 118960
-      },
-      "width": 1600,
-      "height": 1000
-    },
-    {
-      "n": 2,
-      "avif": "dark-2.46df67f5.avif",
-      "webp": "dark-2.34ac6015.webp",
-      "bytes": {
-        "avif": 115134,
-        "webp": 119984
-      },
-      "width": 1600,
-      "height": 1000
-    },
-    {
-      "n": 3,
-      "avif": "dark-3.696ac554.avif",
-      "webp": "dark-3.3f504127.webp",
-      "bytes": {
-        "avif": 114025,
-        "webp": 138220
-      },
-      "width": 1600,
-      "height": 1000
-    },
-    {
-      "n": 4,
-      "avif": "dark-4.6cee86ef.avif",
-      "webp": "dark-4.07773546.webp",
-      "bytes": {
-        "avif": 113501,
-        "webp": 138140
-      },
-      "width": 1600,
-      "height": 1000
-    }
-  ],
-  "light": [
-    {
-      "n": 1,
-      "avif": "light-1.21223034.avif",
-      "webp": "light-1.c835a2e3.webp",
+      "avif": "notebook-1.21223034.avif",
+      "webp": "notebook-1.c835a2e3.webp",
       "bytes": {
         "avif": 117614,
         "webp": 134612
@@ -59,8 +13,8 @@
     },
     {
       "n": 2,
-      "avif": "light-2.d297007f.avif",
-      "webp": "light-2.cb89ee19.webp",
+      "avif": "notebook-2.d297007f.avif",
+      "webp": "notebook-2.cb89ee19.webp",
       "bytes": {
         "avif": 126172,
         "webp": 124132
@@ -70,8 +24,8 @@
     },
     {
       "n": 3,
-      "avif": "light-3.b3b5f7cb.avif",
-      "webp": "light-3.e2f8f4f2.webp",
+      "avif": "notebook-3.b3b5f7cb.avif",
+      "webp": "notebook-3.e2f8f4f2.webp",
       "bytes": {
         "avif": 107651,
         "webp": 123508
@@ -81,8 +35,8 @@
     },
     {
       "n": 4,
-      "avif": "light-4.0812f660.avif",
-      "webp": "light-4.b7852297.webp",
+      "avif": "notebook-4.0812f660.avif",
+      "webp": "notebook-4.b7852297.webp",
       "bytes": {
         "avif": 120265,
         "webp": 139500
@@ -91,11 +45,11 @@
       "height": 1000
     }
   ],
-  "neutral": [
+  "workshop": [
     {
       "n": 1,
-      "avif": "neutral-1.00706d52.avif",
-      "webp": "neutral-1.881f7cb9.webp",
+      "avif": "workshop-1.00706d52.avif",
+      "webp": "workshop-1.881f7cb9.webp",
       "bytes": {
         "avif": 104827,
         "webp": 114288
@@ -105,8 +59,8 @@
     },
     {
       "n": 2,
-      "avif": "neutral-2.0fe34811.avif",
-      "webp": "neutral-2.0e2213b1.webp",
+      "avif": "workshop-2.0fe34811.avif",
+      "webp": "workshop-2.0e2213b1.webp",
       "bytes": {
         "avif": 107036,
         "webp": 116542
@@ -116,8 +70,8 @@
     },
     {
       "n": 3,
-      "avif": "neutral-3.93a872e5.avif",
-      "webp": "neutral-3.3bc60983.webp",
+      "avif": "workshop-3.93a872e5.avif",
+      "webp": "workshop-3.3bc60983.webp",
       "bytes": {
         "avif": 105160,
         "webp": 115350
@@ -127,11 +81,103 @@
     },
     {
       "n": 4,
-      "avif": "neutral-4.fd027299.avif",
-      "webp": "neutral-4.668d8a8d.webp",
+      "avif": "workshop-4.fd027299.avif",
+      "webp": "workshop-4.668d8a8d.webp",
       "bytes": {
         "avif": 108090,
         "webp": 117438
+      },
+      "width": 1600,
+      "height": 1000
+    }
+  ],
+  "starry": [
+    {
+      "n": 1,
+      "avif": "starry-1.156f6c05.avif",
+      "webp": "starry-1.441c131d.webp",
+      "bytes": {
+        "avif": 115004,
+        "webp": 118960
+      },
+      "width": 1600,
+      "height": 1000
+    },
+    {
+      "n": 2,
+      "avif": "starry-2.46df67f5.avif",
+      "webp": "starry-2.34ac6015.webp",
+      "bytes": {
+        "avif": 115134,
+        "webp": 119984
+      },
+      "width": 1600,
+      "height": 1000
+    },
+    {
+      "n": 3,
+      "avif": "starry-3.696ac554.avif",
+      "webp": "starry-3.3f504127.webp",
+      "bytes": {
+        "avif": 114025,
+        "webp": 138220
+      },
+      "width": 1600,
+      "height": 1000
+    },
+    {
+      "n": 4,
+      "avif": "starry-4.6cee86ef.avif",
+      "webp": "starry-4.07773546.webp",
+      "bytes": {
+        "avif": 113501,
+        "webp": 138140
+      },
+      "width": 1600,
+      "height": 1000
+    }
+  ],
+  "terminal": [
+    {
+      "n": 1,
+      "avif": "terminal-1.156f6c05.avif",
+      "webp": "terminal-1.441c131d.webp",
+      "bytes": {
+        "avif": 115004,
+        "webp": 118960
+      },
+      "width": 1600,
+      "height": 1000
+    },
+    {
+      "n": 2,
+      "avif": "terminal-2.46df67f5.avif",
+      "webp": "terminal-2.34ac6015.webp",
+      "bytes": {
+        "avif": 115134,
+        "webp": 119984
+      },
+      "width": 1600,
+      "height": 1000
+    },
+    {
+      "n": 3,
+      "avif": "terminal-3.696ac554.avif",
+      "webp": "terminal-3.3f504127.webp",
+      "bytes": {
+        "avif": 114025,
+        "webp": 138220
+      },
+      "width": 1600,
+      "height": 1000
+    },
+    {
+      "n": 4,
+      "avif": "terminal-4.6cee86ef.avif",
+      "webp": "terminal-4.07773546.webp",
+      "bytes": {
+        "avif": 113501,
+        "webp": 138140
       },
       "width": 1600,
       "height": 1000
