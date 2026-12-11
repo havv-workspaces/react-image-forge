@@ -83,14 +83,15 @@ test("the fast model is a separate small download and the big one is never touch
 test("after a reload the saved model is read from this device: only the small manifest is requested", async ({ page }) => {
   const hits = await serveModels(page);
   await open(page, "Remove background");
+  await page.getByRole("radio", { name: /^Fast/ }).check(); // the default depends on the browser (WebGPU), this test must not
   await drop(page, "cat.png");
   await expect(cards(page).first()).toHaveAttribute("data-status", "done", { timeout: 120_000 });
-  expect(hits.some((h) => h === bg.partPath)).toBe(true); // the first time it really is downloaded
+  expect(hits.some((h) => h === fast.partPath)).toBe(true); // the first time it really is downloaded
   hits.length = 0;
-  await open(page, "Remove background"); // a fresh page load
+  await open(page, "Remove background"); // a fresh page load (the choice is remembered)
   await drop(page, "cat2.png");
   await expect(cards(page).first()).toHaveAttribute("data-status", "done", { timeout: 120_000 });
-  expect(hits.filter((h) => h !== `/models/${BG}/manifest.json`)).toEqual([]);
+  expect(hits.filter((h) => h !== `/models/${FAST}/manifest.json`)).toEqual([]);
   expect(await cacheNames(page)).toHaveLength(1); // still one saved copy, not two
 });
 

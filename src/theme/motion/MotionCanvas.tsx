@@ -39,7 +39,14 @@ export function MotionCanvas({ theme, busy }: Props) {
       pending = requestAnimationFrame(fit);
     };
     window.addEventListener("resize", onResize);
-    const l = createMotionLoop({ draw: (t, dt) => scene.current?.draw(t, dt) });
+    const l = createMotionLoop({
+      draw: (t, dt) => scene.current?.draw(t, dt),
+      // a device too slow to animate: stop for good and leave the painted picture alone
+      onGiveUp: () => {
+        scene.current = null;
+        c.getContext("2d")?.clearRect(0, 0, c.width, c.height);
+      },
+    });
     loop.current = l;
     l.start();
     return () => {
