@@ -142,7 +142,7 @@ export function AiWorkbench({ t, kind }: Props) {
       <div className="results">
         {mine.length === 0 ? (
           <section className="empty" aria-labelledby="ai-empty">
-            <Cat size="large" />
+            <Cat />
             <h2 id="ai-empty" className="empty__title">
               {t(kind === "removeBg" ? "ai.emptyRemoveBg" : "ai.emptyUpscale")}
             </h2>

@@ -7,7 +7,7 @@ export function EmptyState({ t, variant = "convert" }: { t: Translate; variant?:
   const edit = variant === "edit";
   return (
     <section className="empty" aria-labelledby="empty-title">
-      <Cat size="large" />
+      <Cat />
       <h2 id="empty-title" className="empty__title">
         {t(edit ? "empty.editTitle" : "empty.title")}
       </h2>

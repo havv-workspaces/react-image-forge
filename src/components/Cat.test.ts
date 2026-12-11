@@ -3,47 +3,49 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { Cat } from "./Cat";
+import { catSrc } from "../theme/catSrc";
+import { ThemeContext } from "../theme/ThemeContext";
 import { THEMES } from "../theme/themes";
 
-describe("Cat", () => {
-  it("is a decorative image: empty alt, hidden from screen readers, with its size as width and height", () => {
-    const small = renderToStaticMarkup(createElement(Cat, { size: "small" }));
-    expect(small).toContain('alt=""');
-    expect(small).toContain('aria-hidden="true"');
-    expect(small).toContain("/brand/mun-cat-128.webp");
-    expect(small).toMatch(/width="40"/);
-    const large = renderToStaticMarkup(createElement(Cat, { size: "large" }));
-    expect(large).toContain("/brand/mun-cat-384.webp");
-    expect(large).toMatch(/width="192"/);
-    expect(large).toMatch(/class="[^"]*cat--large/);
+const render = (theme: string) => renderToStaticMarkup(createElement(ThemeContext.Provider, { value: theme as never }, createElement(Cat)));
+
+describe("Cat (the big cat above the steps of an empty area)", () => {
+  it("is the cat drawn in the style of the current scene", () => {
+    for (const t of THEMES) {
+      expect(catSrc(t)).toBe(`/brand/mun-cat-${t}-384.webp`);
+      expect(render(t)).toContain(`src="/brand/mun-cat-${t}-384.webp"`);
+    }
   });
-  it("takes an extra class for the place it is used in", () => {
-    expect(renderToStaticMarkup(createElement(Cat, { size: "small", className: "brand__logo" }))).toMatch(/class="cat cat--small brand__logo"/);
+  it("is decorative: empty alt, hidden from screen readers, with its size as width and height", () => {
+    const html = render("starry");
+    expect(html).toContain('alt=""');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toMatch(/width="192"/);
+    expect(html).toMatch(/height="192"/);
+    expect(html).toMatch(/class="cat cat--large"/);
   });
 });
 
-describe("cat.css and the filters in index.html", () => {
-  const css = fs.readFileSync("src/theme/cat.css", "utf8");
+describe("the header logo and the old filters", () => {
+  const header = fs.readFileSync("src/components/Header.tsx", "utf8");
   const html = fs.readFileSync("index.html", "utf8");
-  for (const t of THEMES) {
-    it(`${t} dresses the cat with its own filter, and that filter exists`, () => {
-      const m = new RegExp(`\\[data-theme="${t}"\\][^{]*\\.cat\\s*\\{[^}]*filter:[^;]*url\\(#cat-${t}\\)`).exec(css);
-      expect(m, `${t} rule`).not.toBeNull();
-      expect(html).toContain(`id="cat-${t}"`);
-    });
-  }
-  it("the cat is readable before a theme is set, and in forced-colours mode it is left as it is", () => {
-    expect(css).toMatch(/\n\.cat\s*\{[^}]*filter:\s*url\(#cat-notebook\)/);
-    expect(css).toMatch(/@media \(forced-colors: active\)\s*\{\s*:root\[data-theme\] \.cat\s*\{[^}]*filter:\s*none/);
+  const css = fs.readFileSync("src/theme/cat.css", "utf8");
+  it("the logo in the header is the original picture, in every scene", () => {
+    expect(header).toContain('src="/brand/mun-logo.webp"');
+    expect(header).not.toContain("<Cat");
   });
-  it("the filters are plain colour matrices (cheap to paint, never animated)", () => {
-    expect(html).not.toMatch(/feTurbulence|feGaussianBlur|feDisplacementMap/);
-    expect(css).not.toMatch(/animation|transition/);
+  it("the logo is decorative and inert: hidden from screen readers, not draggable, never taking a click", () => {
+    const tag = /<img className="brand__logo"[^>]*\/>/.exec(header)![0];
+    expect(tag).toContain('aria-hidden="true"');
+    expect(tag).toContain("draggable={false}");
+    const styles = fs.readFileSync("src/styles.css", "utf8");
+    expect(styles).toMatch(/\.brand__logo\s*\{[^}]*pointer-events:\s*none/);
+  });
+  it("no colour filters are left: each scene has its own drawing", () => {
+    expect(html).not.toMatch(/cat-filters|<filter/);
+    expect(css).not.toMatch(/filter:\s*url/);
   });
   it("the page's CSP forbids inline style attributes, so index.html has none", () => {
     expect(html).not.toMatch(/\sstyle="/);
-  });
-  it("the inline svg that holds them takes no space and is hidden from screen readers", () => {
-    expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*width="0"[^>]*height="0"|<svg[^>]*width="0"[^>]*height="0"[^>]*aria-hidden="true"/);
   });
 });

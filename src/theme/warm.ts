@@ -1,6 +1,7 @@
 // Before a theme switch sweeps in, the pictures of the scene about to be shown are fetched and decoded (at most a
 // moment), so the sweep reveals them whole instead of a plain colour that pops into a picture afterwards.
 import { availableVariants, backgroundUrls, loadManifest, type BackgroundManifest } from "./backgrounds";
+import { catSrc } from "./catSrc";
 
 export interface WarmDeps {
   load?: () => Promise<BackgroundManifest>;
@@ -45,7 +46,20 @@ export async function warmPictures(theme: string, deps: WarmDeps = {}): Promise<
       const u = backgroundUrls(manifest, theme, n);
       return u ? [u] : [];
     });
-    const results = await Promise.all(urls.map((u) => decode(makeImage, u.avif, u.webp)));
+    // the scene's big cat is part of what the sweep reveals: decoded too, but a cat that fails does not keep the scene unwarmed
+    const cat = (async () => {
+      const img = makeImage();
+      inFlight.add(img);
+      try {
+        img.src = catSrc(theme);
+        await img.decode();
+      } catch {
+        /* the empty area just shows no cat for a moment */
+      } finally {
+        inFlight.delete(img);
+      }
+    })();
+    const [results] = await Promise.all([Promise.all(urls.map((u) => decode(makeImage, u.avif, u.webp))), cat]);
     if (urls.length > 0 && results.every(Boolean)) warmed.add(theme);
   })().catch(() => undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;

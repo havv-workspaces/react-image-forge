@@ -38,6 +38,15 @@
   flex: none;
   width: 40px;
   height: 40px;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: #fff;
+  border: var(--border-w) solid var(--border);
+  object-fit: contain;
+  /* crops the empty margin around the artwork where supported; elsewhere the whole image shows */
+  object-view-box: inset(10% 14% 6% 16%);
+  pointer-events: none;
+  user-select: none;
 }
 .brand__name {
   font-family: var(--mono);

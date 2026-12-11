@@ -32,6 +32,7 @@ import { guessFormat, MAX_FILE_BYTES, rowsReducer, type Row } from "./state";
 import { registerServiceWorker } from "./sw/register";
 import { useBackground } from "./theme/useBackground";
 import { warmPictures } from "./theme/warm";
+import { ThemeContext } from "./theme/ThemeContext";
 import { initialTheme, THEMES, type AppTheme } from "./theme/themes";
 import { useRunner } from "./useRunner";
 import type { ConvertResult } from "./forge/types";
@@ -321,6 +322,7 @@ export default function App() {
   const hasSvg = rows.some((r) => r.origin !== "edit" && r.src === "svg");
 
   return (
+    <ThemeContext.Provider value={theme}>
     <div className="app">
       <Header t={t} lang={lang} theme={pending ?? theme} onLang={onLang} onTheme={onTheme} onBackground={onBackground} />
       <AiJobsProvider>
@@ -386,5 +388,6 @@ export default function App() {
         {live}
       </div>
     </div>
+    </ThemeContext.Provider>
   );
 }

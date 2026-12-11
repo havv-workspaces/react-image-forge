@@ -23,7 +23,7 @@ describe("warmPictures (the pictures of the scene about to be shown are decoded 
   it("loads every variant of that theme only, in the format the page will use", async () => {
     const f = fakeImages(async () => undefined);
     await warmPictures("starry", { load: async () => manifest, makeImage: f.make });
-    expect(f.srcs).toEqual(["/backgrounds/starry-1.aaaaaaaa.avif", "/backgrounds/starry-2.bbbbbbbb.avif"]);
+    expect(f.srcs.sort()).toEqual(["/backgrounds/starry-1.aaaaaaaa.avif", "/backgrounds/starry-2.bbbbbbbb.avif", "/brand/mun-cat-starry-384.webp"].sort()); // the scene's cat too
   });
   it("never rejects: a picture that fails to decode, a theme without pictures or a failing manifest all just resolve", async () => {
     await expect(warmPictures("starry", { load: async () => manifest, makeImage: fakeImages(async () => { throw new Error("bad"); }).make })).resolves.toBeUndefined();
@@ -49,7 +49,7 @@ describe("warmPictures (the pictures of the scene about to be shown are decoded 
     const srcs: string[] = [];
     const make = () => ({ set src(v: string) { srcs.push(v); }, decode: () => (srcs.at(-1)!.endsWith(".avif") ? Promise.reject(new Error("no avif")) : Promise.resolve()) }) as unknown as HTMLImageElement;
     await warmPictures("terminal", { load: async () => manifest, makeImage: make });
-    expect(srcs).toEqual(["/backgrounds/terminal-1.cccccccc.avif", "/backgrounds/terminal-1.cccccccc.webp"]);
+    expect(srcs.filter((x) => x.startsWith("/backgrounds/"))).toEqual(["/backgrounds/terminal-1.cccccccc.avif", "/backgrounds/terminal-1.cccccccc.webp"]);
   });
   it("does not wait again for a scene that was already warmed (the second visit is instant)", async () => {
     const f = fakeImages(async () => undefined);
@@ -75,5 +75,15 @@ describe("warmPictures (the pictures of the scene about to be shown are decoded 
     } finally {
       vi.useRealTimers();
     }
+  });
+  it("a cat that fails to load does not stop the scene from counting as warmed, and is asked for once", async () => {
+    const srcs: string[] = [];
+    const make = () => ({ set src(v: string) { srcs.push(v); }, decode: () => (srcs.at(-1)!.includes("/brand/") ? Promise.reject(new Error("404")) : Promise.resolve()) }) as unknown as HTMLImageElement;
+    await warmPictures("starry", { load: async () => manifest, makeImage: make });
+    expect(srcs.filter((x) => x.includes("/brand/")).length).toBe(1);
+    const again = fakeImages(() => new Promise(() => undefined));
+    const t0 = Date.now();
+    await warmPictures("starry", { load: async () => manifest, makeImage: again.make, timeoutMs: 5000 });
+    expect(Date.now() - t0).toBeLessThan(200);
   });
 });
