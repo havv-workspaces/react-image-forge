@@ -80,6 +80,25 @@ test("the fast model is a separate small download and the big one is never touch
   expect(hits.some((h) => h.startsWith(`/models/${BG}/`))).toBe(false);
 });
 
+test("after a reload the saved model is read from this device: only the small manifest is requested", async ({ page }) => {
+  // WebKit (Playwright, Linux CI) asks for the model part again after a reload, where Chromium and Firefox read the saved
+  // copy. Not reproducible here (WebKit on Windows cannot run the AI pages at all): to check on a real Safari before
+  // claiming the model is kept there.
+  test.fixme(test.info().project.name === "webkit", "WebKit re-downloads the model after a reload: to investigate on a real Safari");
+  const hits = await serveModels(page);
+  await open(page, "Remove background");
+  await page.getByRole("radio", { name: /^Fast/ }).check(); // the default depends on the browser (WebGPU), this test must not
+  await drop(page, "cat.png");
+  await expect(cards(page).first()).toHaveAttribute("data-status", "done", { timeout: 120_000 });
+  expect(hits.some((h) => h === fast.partPath)).toBe(true); // the first time it really is downloaded
+  hits.length = 0;
+  await open(page, "Remove background"); // a fresh page load (the choice is remembered)
+  await drop(page, "cat2.png");
+  await expect(cards(page).first()).toHaveAttribute("data-status", "done", { timeout: 120_000 });
+  expect(hits.filter((h) => h !== `/models/${FAST}/manifest.json`)).toEqual([]);
+  expect(await cacheNames(page)).toHaveLength(1); // still one saved copy, not two
+});
+
 test("the model choice shows its size before anything is downloaded and is remembered", async ({ page }) => {
   await open(page, "Remove background");
   await expect(page.getByRole("radio", { name: /^Quality \(1\d\d(\.\d)? MB\)/ })).toBeVisible();

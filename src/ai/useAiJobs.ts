@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { prefetchModel, removeBackgroundOf, upscaleOf } from "./api";
-import { purgeIncompleteModels } from "./cache";
+import { purgeIncompleteModels, requestPersistence } from "./cache";
 import { aiJobsReducer, revokeResults, type AiJob, type AiKind } from "./jobsState";
 import type { BackgroundChoice } from "./models";
 import { runAiJob, type RunApi } from "./runJob";
@@ -18,6 +18,7 @@ const api: RunApi = {
   prefetch: prefetchModel as RunApi["prefetch"],
   removeBackground: removeBackgroundOf,
   upscale: upscaleOf,
+  persist: () => void requestPersistence(typeof navigator === "undefined" ? undefined : navigator.storage),
   createUrl: (blob) => URL.createObjectURL(blob),
 };
 

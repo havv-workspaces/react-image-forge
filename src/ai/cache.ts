@@ -23,7 +23,8 @@ export interface ModelDeps {
   digest: (bytes: Uint8Array) => Promise<string>;
 }
 export interface LoadOptions {
-  onProgress?: (p: { loaded: number; total: number }) => void;
+  /** `cached`: no part of this load has needed the network so far (`loaded` counts every byte read, wherever from). */
+  onProgress?: (p: { loaded: number; total: number; cached: boolean }) => void;
   signal?: AbortSignal;
 }
 
@@ -166,7 +167,8 @@ export async function loadModel(id: string, deps: ModelDeps, opts: LoadOptions =
 
   const total = manifest.bytes;
   let loaded = 0;
-  const report = () => opts.onProgress?.({ loaded, total });
+  let fromCache = true;
+  const report = () => opts.onProgress?.({ loaded, total, cached: fromCache });
   const joined = new Uint8Array(total);
   let at = 0;
   try {
@@ -186,6 +188,7 @@ export async function loadModel(id: string, deps: ModelDeps, opts: LoadOptions =
         }
       }
       if (!bytes) {
+        fromCache = false;
         let res: Response;
         try {
           res = await deps.fetch(url, { signal });
@@ -217,6 +220,20 @@ export async function loadModel(id: string, deps: ModelDeps, opts: LoadOptions =
     throw e;
   }
   return joined.buffer as ArrayBuffer;
+}
+
+/**
+ * Asks the browser not to evict this site's storage (the downloaded models live there). Best effort: a browser may
+ * refuse or ask the user, and a missing API is not an error. Nothing is asked when storage is already persistent.
+ */
+export async function requestPersistence(storage: StorageManager | undefined): Promise<void> {
+  try {
+    if (!storage || typeof storage.persist !== "function") return;
+    if (typeof storage.persisted === "function" && (await storage.persisted())) return;
+    await storage.persist();
+  } catch {
+    /* the browser said no: the model is simply downloaded again if it is ever evicted */
+  }
 }
 
 /**

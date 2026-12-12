@@ -1,27 +1,10 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import { composite, contrastRatio, parsePalette } from "./contrast";
+import { composite, contrastRatio, parsePalette } from "@workspaces/shared";
 import { THEMES } from "./themes";
 
 const tokens = fs.readFileSync("vendor/react-shared/src/styles/tokens.css", "utf8");
 const palettes = fs.readFileSync("src/theme/palettes.css", "utf8");
-
-describe("contrastRatio", () => {
-  it("matches the WCAG definition", () => {
-    expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 1);
-    expect(contrastRatio("#ffffff", "#ffffff")).toBeCloseTo(1, 5);
-    const grey = contrastRatio("#777777", "#ffffff");
-    expect(grey).toBeGreaterThan(4.4);
-    expect(grey).toBeLessThan(4.6);
-  });
-  it("composites a translucent colour over its background before measuring", () => {
-    expect(composite("rgba(255, 255, 255, 0.5)", "#000000")).toBe("#808080");
-    expect(contrastRatio("rgba(255, 255, 255, 0.5)", "#000000")).toBeCloseTo(contrastRatio("#808080", "#000000"), 5);
-  });
-  it("rejects a colour it cannot read instead of guessing", () => {
-    expect(() => contrastRatio("tomato", "#fff")).toThrow(/colour/i);
-  });
-});
 
 describe("palettes.css", () => {
   const REQUIRED = ["bg", "bg-soft", "card", "card-hover", "field", "border", "border-strong", "text", "muted", "accent", "accent-ink", "accent-text", "accent-soft", "ok", "warn", "danger", "danger-soft", "shadow", "focus", "ember", "glow"];
@@ -59,8 +42,8 @@ describe("palettes.css", () => {
     }
   });
 
-  it("the three themes look different (their page backgrounds are not the same colour)", () => {
+  it("the four themes look different (their page backgrounds are not the same colour)", () => {
     const bgs = THEMES.map((t) => parsePalette(tokens, palettes, t).bg);
-    expect(new Set(bgs).size).toBe(3);
+    expect(new Set(bgs).size).toBe(4);
   });
 });

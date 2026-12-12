@@ -22,6 +22,7 @@
 /* ---------- header ---------- */
 .header__bar {
   display: flex;
+  flex-wrap: wrap; /* four theme choices plus language and background do not fit one line at 320px */
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -38,12 +39,14 @@
   width: 40px;
   height: 40px;
   padding: 2px;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: #fff;
-  border: 1px solid var(--border);
+  border: var(--border-w) solid var(--border);
   object-fit: contain;
   /* crops the empty margin around the artwork where supported; elsewhere the whole image shows */
   object-view-box: inset(10% 14% 6% 16%);
+  pointer-events: none;
+  user-select: none;
 }
 .brand__name {
   font-family: var(--mono);
@@ -53,7 +56,9 @@
 }
 .header__controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 .hero {
@@ -62,6 +67,7 @@
   padding: 4px 0 20px;
 }
 .hero__title {
+  font-family: var(--font-head);
   font-size: clamp(1.625rem, 5.5vw, 2.5rem);
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -74,8 +80,8 @@
   gap: 8px;
   align-self: start;
   padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-medium);
   background: var(--accent-soft);
   color: var(--text);
   font-size: 0.9375rem;
@@ -95,7 +101,7 @@
   min-height: 168px;
   padding: 28px 16px;
   border: 2px dashed var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--card);
   color: var(--text);
   font: inherit;
@@ -183,8 +189,8 @@
   width: 100%;
   min-height: var(--tap);
   padding: 0 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--radius-small);
   background: var(--field);
   color: var(--text);
   font: 500 1rem var(--font);
@@ -227,6 +233,7 @@ output {
   gap: 10px;
 }
 .list__title {
+  font-family: var(--font-head);
   font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -243,8 +250,8 @@ output {
 }
 .alert {
   padding: 12px 14px;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-sm);
+  border: var(--border-w) solid var(--danger);
+  border-radius: var(--radius-small);
   background: var(--danger-soft);
   color: var(--danger);
   font-weight: 600;
@@ -263,7 +270,7 @@ output {
     "convert convert"
     "state state";
   gap: 10px 12px;
-  padding: 14px;
+  padding: var(--pad-card);
   box-shadow: none;
   content-visibility: auto;
   contain-intrinsic-size: auto 150px;
@@ -285,8 +292,8 @@ output {
   width: 48px;
   height: 48px;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-small);
   background: var(--accent-soft);
   color: var(--accent-text);
 }
@@ -315,7 +322,8 @@ output {
   color: var(--muted);
 }
 .sizes {
-  white-space: nowrap;
+  /* may wrap: in the four-column row the status column is narrow and the text must not run under the buttons */
+  overflow-wrap: anywhere;
 }
 .row__convert {
   grid-area: convert;
@@ -369,7 +377,7 @@ output {
 }
 .pct {
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent-soft);
   font-weight: 700;
 }
@@ -401,9 +409,10 @@ output {
   gap: 14px;
   padding: 24px 20px;
   border: 1px dashed var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
 }
 .empty__title {
+  font-family: var(--font-head);
   font-size: 1.125rem;
   font-weight: 700;
 }
@@ -448,7 +457,7 @@ output {
   width: 96px;
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--ember) 22%, transparent);
 }
 .bar::after {
@@ -601,8 +610,8 @@ output {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border: 1px solid var(--warn);
-  border-radius: var(--radius-sm);
+  border: var(--border-w) solid var(--warn);
+  border-radius: var(--radius-small);
   color: var(--warn);
   font-weight: 600;
 }
@@ -671,8 +680,8 @@ output {
   display: grid;
   place-items: center;
   min-height: 160px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-small);
   background: var(--bg-soft);
   overflow: hidden;
 }
@@ -719,8 +728,8 @@ output {
   gap: 4px;
   margin: 0;
   padding: 8px 12px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-small);
   min-width: 0;
 }
 .editor__group legend {
@@ -823,8 +832,8 @@ output {
   display: flex;
   gap: 4px;
   padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-pill);
   background: var(--bg-soft);
   width: max-content;
   max-width: 100%;
@@ -837,7 +846,7 @@ output {
   min-height: var(--tap);
   padding: 0 16px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--muted);
   font: 600 0.9375rem var(--font);
@@ -916,11 +925,11 @@ output {
   display: block;
   max-width: 100%;
   max-height: 260px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-small);
   background: repeating-conic-gradient(var(--bg-soft) 0 25%, var(--card) 0 50%) 0 0 / 16px 16px;
 }
 
-/* the header controls (language, three themes, change background) leave no room for the name on a phone: the logo stays */
+/* the header controls (language, four scenes, change background) leave no room for the name on a phone: the logo stays */
 @media (max-width: 480px) {
   .brand__name {
     position: absolute;
@@ -932,13 +941,15 @@ output {
   }
 }
 
-/* Edit mode adds a button to the row: the status moves to its own line instead of being squeezed */
+/* an Edit row has no format picker (the format is chosen once for the area): the status takes its own line */
+.row--edit {
+  grid-template-areas:
+    "file actions"
+    "state state";
+}
 @media (min-width: 640px) {
   .row--edit {
-    grid-template-columns: minmax(140px, 1.8fr) auto auto;
-    grid-template-areas:
-      "file convert actions"
-      "state state state";
+    grid-template-columns: minmax(140px, 1fr) auto;
   }
 }
 /* the AI options are a short list, not a row of fields */

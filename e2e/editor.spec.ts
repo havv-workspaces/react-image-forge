@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { downloadRow, gotoApp, makeImage, MIME, pngFile, rows, setTarget, uploadFiles, waitSettled } from "./fixtures";
+import { downloadRow, gotoApp, makeImage, MIME, pngFile, rows, uploadFiles, waitSettled } from "./fixtures";
 
 const W = 320;
 const H = 240;
@@ -44,7 +44,7 @@ async function addPicture(page: Page, name = "photo.png") {
 
 test("exposure and a quarter turn change the converted picture: swapped size, brighter", async ({ page }) => {
   await gotoApp(page);
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   const original = await addPicture(page);
   const before = await look(page, original);
   await openEditor(page);
@@ -62,7 +62,7 @@ test("exposure and a quarter turn change the converted picture: swapped size, br
 
 test("the edit comes back when the same picture is added again after a reload, and Clear saved edits forgets it", async ({ page }) => {
   await gotoApp(page);
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   const png = await addPicture(page);
   await openEditor(page);
   await dialog(page).getByRole("button", { name: "Rotate left" }).click();
@@ -70,7 +70,7 @@ test("the edit comes back when the same picture is added again after a reload, a
   await expect(rows(page).nth(0).getByText("Edited")).toBeVisible();
 
   await page.reload();
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   await uploadFiles(page, pngFile("again.png", png));
   await expect(rows(page).nth(0).getByText("Edited")).toBeVisible({ timeout: 20_000 });
   await expect(rows(page).nth(0)).toHaveAttribute("data-status", "done", { timeout: 30_000 });
@@ -80,7 +80,7 @@ test("the edit comes back when the same picture is added again after a reload, a
   await page.getByRole("button", { name: "Clear saved edits" }).click();
   await expect(page.getByText("Saved edits were removed from this device. Pictures already in the list keep their edits.")).toBeVisible();
   await page.reload();
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   await uploadFiles(page, pngFile("third.png", png));
   await waitSettled(page, 1);
   await expect(rows(page).nth(0).getByText("Edited")).toHaveCount(0);
@@ -88,7 +88,7 @@ test("the edit comes back when the same picture is added again after a reload, a
 
 test("Escape closes the editor without saving anything", async ({ page }) => {
   await gotoApp(page);
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   await addPicture(page);
   await openEditor(page);
   await slider(page, "Exposure").fill("2");
@@ -102,7 +102,7 @@ test("Escape closes the editor without saving anything", async ({ page }) => {
 
 test("every control can be used from the keyboard", async ({ page }) => {
   await gotoApp(page);
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   await addPicture(page);
   await openEditor(page);
   for (const name of ["Crop from the left", "Crop from the top", "Crop from the right", "Crop from the bottom", "Exposure", "Contrast", "Saturation", "Temperature"]) {
@@ -128,7 +128,7 @@ test("every control can be used from the keyboard", async ({ page }) => {
 
 test("compare shows the original next to the edit and goes back", async ({ page }) => {
   await gotoApp(page);
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   await addPicture(page);
   await openEditor(page);
   await slider(page, "Exposure").fill("1.5");
@@ -144,7 +144,7 @@ test("a browser that cannot save edits says so once and still edits for the sess
   });
   await gotoApp(page);
   await expect(page.getByText("This browser cannot save edits")).toBeVisible({ timeout: 20_000 });
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   await addPicture(page);
   await openEditor(page);
   await dialog(page).getByRole("button", { name: "Flip horizontally" }).click();
@@ -155,15 +155,15 @@ test("a browser that cannot save edits says so once and still edits for the sess
 
 test("formats the browser cannot show have no editor", async ({ page }) => {
   await gotoApp(page);
+  await modeTab(page, "Edit").click();
   await uploadFiles(page, { name: "x.tga", mimeType: "image/x-tga", buffer: Buffer.alloc(32) });
   await expect(rows(page).first()).toBeVisible();
-  await modeTab(page, "Edit").click();
   await expect(menu(page)).toBeDisabled();
 });
 
 test("undo and redo step back and forward through the edits, by button and by keyboard", async ({ page }) => {
   await gotoApp(page);
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   await addPicture(page);
   await openEditor(page);
   const undo = dialog(page).getByRole("button", { name: "Undo" });
@@ -207,7 +207,7 @@ test("undo and redo step back and forward through the edits, by button and by ke
 
 test("a drag of one slider is a single undo step", async ({ page }) => {
   await gotoApp(page);
-  await setTarget(page, "png");
+  await modeTab(page, "Edit").click(); // pictures dropped in the Edit area are saved in their own format (PNG here)
   await addPicture(page);
   await openEditor(page);
   const s = slider(page, "Exposure");

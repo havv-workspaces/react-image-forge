@@ -8,12 +8,12 @@ export interface AiRequest {
   payload: unknown;
 }
 export type AiResponse =
-  | { id: number; type: "progress"; phase: "download"; loaded: number; total: number }
+  | { id: number; type: "progress"; phase: "download"; loaded: number; total: number; cached: boolean }
   | { id: number; type: "progress"; phase: "run"; fraction: number }
   | { id: number; type: "done"; value: unknown }
   | { id: number; type: "error"; code: string };
 
-export type AiProgress = { phase: "download"; loaded: number; total: number } | { phase: "run"; fraction: number };
+export type AiProgress = { phase: "download"; loaded: number; total: number; cached: boolean } | { phase: "run"; fraction: number };
 export type AiResult<T> = { ok: true; value: T } | { ok: false; code: string };
 
 export interface AiWorkerLike {
@@ -105,7 +105,7 @@ export class AiClient {
         if (m.id !== id) return; // an answer for a job that was given up on
         if (m.type === "progress") {
           arm();
-          opts.onProgress?.(m.phase === "download" ? { phase: "download", loaded: m.loaded, total: m.total } : { phase: "run", fraction: m.fraction });
+          opts.onProgress?.(m.phase === "download" ? { phase: "download", loaded: m.loaded, total: m.total, cached: m.cached === true } : { phase: "run", fraction: m.fraction });
         } else if (m.type === "done") finish({ ok: true, value: m.value as T }, false);
         else finish({ ok: false, code: m.code }, false);
       };

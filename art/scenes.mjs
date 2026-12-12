@@ -1,23 +1,15 @@
-// Painted backgrounds in the manner of three Van Gogh pictures, drawn with thousands of short, thick brush strokes
-// that follow a flow field. Nothing here copies a painting: the layouts are made up. The module is plain ES
-// (no DOM) except `paintScene`, so the field functions are tested in Node and the painting runs in Chromium
-// when `scripts/paint-backgrounds.mjs` makes the images. The images are generated once and committed.
+// The painted backgrounds of the four scenes: the Starry night is made of thousands of short, thick brush strokes that
+// follow a flow field (nothing copies a painting: the layouts are made up); the notebook, the workshop and the terminal
+// are drawn directly (drawn.mjs). The module is plain ES (no DOM) except `paintScene`, so the field functions are
+// tested in Node and the painting runs in Chromium when `scripts/paint-backgrounds.mjs` makes the images. The images
+// are generated once and committed.
+import { VARIANTS, rng } from "./base.mjs";
+import { DRAWN_SCENES, drawScene } from "./drawn.mjs";
 
-export const SCENES = { dark: "starry", light: "wheat", neutral: "cafe" };
-export const VARIANTS = 4;
+export { VARIANTS, rng, DRAWN_SCENES };
 
-/** xorshift32 in [0, 1). */
-export function rng(seed) {
-  let s = (seed >>> 0) || 1;
-  return () => {
-    s ^= s << 13;
-    s >>>= 0;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    s >>>= 0;
-    return s / 4294967296;
-  };
-}
+export const SCENES = { notebook: "notebook", workshop: "workshop", starry: "starry", terminal: "terminal" };
+export const FLOW_SCENES = ["starry"];
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -37,8 +29,6 @@ function swirl(x, y, c) {
 const STARRY = [
   { vort: [{ x: 0.42, y: 0.3, s: 1, k: 0.16 }, { x: 0.64, y: 0.22, s: -1, k: 0.12 }, { x: 0.18, y: 0.18, s: 1, k: 0.1 }], moon: { x: 0.88, y: 0.15 }, cyp: 0.14, spiral: { x: 0.42, y: 0.3 } },
   { vort: [{ x: 0.55, y: 0.26, s: -1, k: 0.17 }, { x: 0.3, y: 0.2, s: 1, k: 0.11 }, { x: 0.8, y: 0.3, s: 1, k: 0.09 }], moon: { x: 0.12, y: 0.16 }, cyp: 0.86, spiral: { x: 0.55, y: 0.26 } },
-  { vort: [{ x: 0.3, y: 0.34, s: 1, k: 0.15 }, { x: 0.7, y: 0.18, s: 1, k: 0.13 }, { x: 0.5, y: 0.1, s: -1, k: 0.09 }], moon: { x: 0.8, y: 0.1 }, cyp: 0.24, spiral: { x: 0.3, y: 0.34 } },
-  { vort: [{ x: 0.66, y: 0.32, s: -1, k: 0.16 }, { x: 0.36, y: 0.16, s: -1, k: 0.12 }, { x: 0.88, y: 0.12, s: 1, k: 0.09 }], moon: { x: 0.22, y: 0.12 }, cyp: 0.78, spiral: { x: 0.66, y: 0.32 } },
 ];
 
 function starry(variant, r) {
@@ -87,84 +77,7 @@ function starry(variant, r) {
   };
 }
 
-// ---- Wheatfield (light): a ringed sun, a swirling pale sky, a rolling field with cornflowers and sunflowers ----
-const WHEAT = [
-  { sun: { x: 0.78, y: 0.2 }, horizon: 0.52, tilt: -1.0, flowers: 5, flowerBand: [0.05, 0.55] },
-  { sun: { x: 0.2, y: 0.18 }, horizon: 0.46, tilt: -0.6, flowers: 6, flowerBand: [0.45, 0.95] },
-  { sun: { x: 0.5, y: 0.26 }, horizon: 0.58, tilt: -1.3, flowers: 4, flowerBand: [0.1, 0.9] },
-  { sun: { x: 0.86, y: 0.3 }, horizon: 0.5, tilt: -0.85, flowers: 7, flowerBand: [0.05, 0.4] },
-];
-
-function wheat(variant, r) {
-  const P = WHEAT[variant - 1];
-  const sky1 = hex("#9fc3dd"), sky2 = hex("#d9e6c9"), cream = hex("#fbf0c4"), yel = hex("#f2c230"), ochre = hex("#d79a2b"), straw = hex("#e9c96a");
-  const green = hex("#6f8f45"), cob = hex("#2d5ba8"), brown = hex("#7a4b1c");
-  const flowers = Array.from({ length: P.flowers }, () => ({ x: P.flowerBand[0] + r() * (P.flowerBand[1] - P.flowerBand[0]), y: 0.74 + r() * 0.2, rr: 0.025 + r() * 0.015 }));
-  return (x, y) => {
-    const ds = Math.hypot(x - P.sun.x, (y - P.sun.y) * 1.6);
-    const sr = 0.09;
-    if (ds < sr) return { ang: Math.atan2(y - P.sun.y, x - P.sun.x) + 1.57, col: mix(yel, cream, r() * 0.6), j: 20, len: 9, w: 5 };
-    if (ds < sr * 2.4) return { ang: Math.atan2(y - P.sun.y, x - P.sun.x) + 1.57, col: mix(cream, sky2, (ds / sr - 1) / 1.4), j: 18, len: 12, w: 4.5 };
-    for (const f of flowers) {
-      const d = Math.hypot(x - f.x, (y - f.y) * 1.6);
-      if (d < f.rr * 0.45) return { ang: r() * 6.28, col: brown, j: 25, len: 5, w: 4 };
-      if (d < f.rr) return { ang: Math.atan2(y - f.y, x - f.x), col: mix(yel, ochre, r() * 0.5), j: 25, len: 9, w: 4.5 };
-    }
-    const horizon = P.horizon + Math.sin(x * 7 + variant) * 0.02;
-    if (y < horizon) {
-      const a = Math.sin(x * 8 + y * 14 + variant) * 0.6 + Math.cos(y * 20) * 0.3;
-      return { ang: a, col: mix(sky1, sky2, Math.min(1, y / horizon + (r() - 0.5) * 0.3)), j: 18, len: 15, w: 4.5 };
-    }
-    const wave = Math.sin(x * 14 + y * 20 + variant) * 0.5;
-    const col = r() < 0.07 ? green : r() < 0.04 ? cob : mix(straw, ochre, r());
-    return { ang: P.tilt + wave, col, j: 22, len: 15, w: 4.5 };
-  };
-}
-
-// ---- Cafe terrace at night (neutral): lit awning and wall, a street in perspective, stars, dark houses ----
-const CAFE = [
-  { vp: { x: 0.78, y: 0.58 }, lamp: { x: 0.3, y: 0.45 }, door: 0.08, wins: 7, starBand: [0.5, 0.95] },
-  { vp: { x: 0.7, y: 0.6 }, lamp: { x: 0.36, y: 0.5 }, door: 0.18, wins: 9, starBand: [0.4, 0.9] },
-  { vp: { x: 0.84, y: 0.56 }, lamp: { x: 0.24, y: 0.42 }, door: 0.1, wins: 5, starBand: [0.55, 0.98] },
-  { vp: { x: 0.74, y: 0.62 }, lamp: { x: 0.32, y: 0.55 }, door: 0.14, wins: 8, starBand: [0.45, 0.92] },
-];
-
-function cafe(variant, r) {
-  const P = CAFE[variant - 1];
-  const night = hex("#16366a"), deep = hex("#0b1d36"), star = hex("#fbeaa0"), halo = hex("#6f95c9"), wall = hex("#f2b23a"), awn = hex("#f6cf4f");
-  const orange = hex("#e8833a"), lamp = hex("#fff1b0"), stone1 = hex("#d29350"), stone2 = hex("#3d5a7a"), dark = hex("#1d1b33"), violet = hex("#2e2f5c");
-  const stars = Array.from({ length: 8 }, () => ({ x: P.starBand[0] + r() * (P.starBand[1] - P.starBand[0]), y: 0.04 + r() * 0.28, rr: 0.014 + r() * 0.012 }));
-  const wins = Array.from({ length: P.wins }, () => ({ x: 0.74 + r() * 0.2, y: 0.38 + r() * 0.22, w: 0.018, h: 0.03 }));
-  const n = (x, y) => Math.sin(x * 53 + Math.sin(y * 41)) * 0.5 + Math.sin(y * 67 + x * 13) * 0.5; // ragged painted edges
-  const wallRight = 0.58;
-  return (x, y) => {
-    const top = 0.1 + (x / P.vp.x) * (P.vp.y - 0.1) * 0.55;
-    const bottom = 0.34 + (x / P.vp.x) * (P.vp.y - 0.34) * 0.55;
-    if (x < 0.62 + n(x, y) * 0.01 && y > top + n(y, x) * 0.008 && y < bottom + n(x, y) * 0.01) return { ang: Math.atan2(P.vp.y - 0.1, P.vp.x) * 0.6 + Math.sin(y * 40) * 0.15, col: mix(awn, wall, r() * 0.7), j: 25, len: 14, w: 5 };
-    if (x < wallRight && y >= bottom && y < 0.72) {
-      const glow = Math.max(0, 1 - Math.hypot(x - P.lamp.x, (y - P.lamp.y) * 1.4) * 2.4);
-      if (x > P.door && x < P.door + 0.08 && y > 0.5) return { ang: Math.PI / 2, col: mix(hex("#5a3016"), dark, r()), j: 18, len: 10, w: 4.5 };
-      return { ang: Math.PI / 2 + Math.sin(x * 30) * 0.25, col: mix(mix(orange, wall, r()), lamp, glow * 0.8), j: 28, len: 11, w: 4.5 };
-    }
-    if (y > 0.72 - (x > wallRight ? (x - wallRight) * 0.35 : 0)) {
-      const warm = Math.max(0, 1 - Math.hypot(x - P.lamp.x, y - 0.72) * 1.7);
-      const cell = Math.floor(x * 46) + Math.floor(y * 34);
-      return { ang: cell % 2 ? 0.25 : -0.25, col: mix(stone2, stone1, warm * (0.55 + r() * 0.45)), j: 32, len: 6 + (y - 0.7) * 10, w: 4.5 + (y - 0.7) * 4 };
-    }
-    if (x > 0.64 && y > 0.3 + (x - 0.64) * 0.2) {
-      for (const w of wins) if (x > w.x && x < w.x + w.w && y > w.y && y < w.y + w.h) return { ang: Math.PI / 2, col: mix(wall, lamp, r() * 0.5), j: 20, len: 6, w: 4 };
-      return { ang: Math.PI / 2 + Math.sin(y * 25) * 0.2, col: mix(dark, violet, r()), j: 16, len: 12, w: 4.5 };
-    }
-    for (const s of stars) {
-      const d = Math.hypot(x - s.x, (y - s.y) * 1.6);
-      if (d < s.rr) return { ang: r() * 6.28, col: star, j: 20, len: 6, w: 4.5 };
-      if (d < s.rr * 2.6) return { ang: Math.atan2(y - s.y, x - s.x) + 1.57, col: mix(star, halo, (d / s.rr - 1) / 1.6), j: 20, len: 8, w: 4 };
-    }
-    return { ang: Math.sin(x * 10 + y * 6 + variant) * 0.5 + 0.2, col: mix(deep, night, r()), j: 18, len: 14, w: 4.5 };
-  };
-}
-
-const BUILDERS = { starry, wheat, cafe };
+const BUILDERS = { starry };
 
 /**
  * The stroke at (x, y), both 0..1: direction `ang` (radians), colour `col` (0..255 channels), colour jitter `j`,
@@ -193,6 +106,7 @@ const rgb = (c, j, r) => `rgb(${c.map((v) => Math.max(0, Math.min(255, Math.roun
 
 /** Paints the scene on a 2D canvas context of `width` x `height`: an under-painting, then two passes of strokes. */
 export function paintScene(g, scene, variant, width, height) {
+  if (DRAWN_SCENES.includes(scene)) return drawScene(g, scene, variant, width, height);
   const sceneIndex = Object.values(SCENES).indexOf(scene);
   const r = rng(1000 * variant + 97 * (sceneIndex + 1) + 13);
   const field = sceneField(scene, variant, r);

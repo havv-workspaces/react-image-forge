@@ -1,0 +1,13 @@
+/* The big cat above the steps of an empty area: one drawing per scene (scripts/make-cat.mjs), never animated. */
+.cat {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.cat--large {
+  justify-self: center;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 4px;
+}

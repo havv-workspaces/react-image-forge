@@ -158,4 +158,49 @@ describe("edit recipes in rows", () => {
     rows = rowsReducer(rows, { type: "setTarget", id, target: "png" });
     expect(rows[0]).toMatchObject({ target: "png", status: "queued", recipe: edit });
   });
+
+  describe("Edit pictures live in their own list", () => {
+    const add = (rows: Row[], names: string[], origin?: "edit") =>
+      rowsReducer(rows, { type: "add", files: names.map((n) => file(n, 10, n.endsWith(".svg") ? "image/svg+xml" : n.endsWith(".jpg") ? "image/jpeg" : "image/png")), target: origin ? "keep" : "webp", ...(origin ? { origin } : {}) });
+
+    it("adding with origin edit tags the rows and 'keep' becomes each picture's own format", () => {
+      const rows = add([], ["a.jpg", "b.png", "c.svg"], "edit");
+      expect(rows.map((r) => r.origin)).toEqual(["edit", "edit", "edit"]);
+      expect(rows.map((r) => r.target)).toEqual(["jpeg", "png", "png"]);
+    });
+
+    it("Convert rows carry no origin", () => {
+      expect(add([], ["a.png"])[0]!.origin).toBeUndefined();
+    });
+
+    it("setTarget all only touches the list it names", () => {
+      let rows = add(add([], ["a.png"]), ["b.png"], "edit");
+      rows = rowsReducer(rows, { type: "setTarget", id: "all", target: "jpeg", origin: "convert" });
+      expect(rows.map((r) => r.target)).toEqual(["jpeg", "png"]);
+      rows = rowsReducer(rows, { type: "setTarget", id: "all", target: "keep", origin: "edit" });
+      expect(rows.map((r) => r.target)).toEqual(["jpeg", "png"]);
+      rows = rowsReducer(rows, { type: "setTarget", id: "all", target: "webp", origin: "edit" });
+      expect(rows.map((r) => r.target)).toEqual(["jpeg", "webp"]);
+    });
+
+    it("clear with an origin empties only that list", () => {
+      const rows = add(add([], ["a.png"]), ["b.png", "c.png"], "edit");
+      expect(rowsReducer(rows, { type: "clear", origin: "edit" }).map((r) => r.file.name)).toEqual(["a.png"]);
+      expect(rowsReducer(rows, { type: "clear", origin: "convert" }).map((r) => r.file.name)).toEqual(["b.png", "c.png"]);
+      expect(rowsReducer(rows, { type: "clear" })).toEqual([]);
+    });
+
+    it("an edit row stays an edit row when its recipe or format changes and it is queued again", () => {
+      let rows = add([], ["a.png"], "edit");
+      const id = rows[0]!.id;
+      rows = rowsReducer(rows, { type: "start", id, at: 1 });
+      rows = rowsReducer(rows, { type: "finish", id, result: { ok: true, bytes: new ArrayBuffer(1), mime: "image/png", extension: "png", width: 1, height: 1, srcFormat: "png" } as never, outName: "a.png" });
+      rows = rowsReducer(rows, { type: "setRecipe", id, recipe: sanitize({ exposure: 0.5 } as never) });
+      expect(rows[0]).toMatchObject({ origin: "edit", status: "queued" });
+      rows = rowsReducer(rows, { type: "start", id, at: 2 });
+      rows = rowsReducer(rows, { type: "finish", id, result: { ok: false, code: "corrupt" } });
+      rows = rowsReducer(rows, { type: "setTarget", id, target: "jpeg" });
+      expect(rows[0]).toMatchObject({ origin: "edit", status: "queued", target: "jpeg" });
+    });
+  });
 });

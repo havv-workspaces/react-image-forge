@@ -11,6 +11,8 @@ interface Args {
   rows: Row[];
   dispatch: Dispatch<Action>;
   options: RefObject<UiOptions>;
+  /** What Edit pictures use: one format and quality, never a size target or resizing. */
+  editOptions: RefObject<UiOptions>;
   telemetry: RefObject<Telemetry | null>;
   onResult: (row: Row, result: ConvertResult, outName?: string) => void;
 }
@@ -19,7 +21,7 @@ interface Args {
  * Feeds queued rows to the worker pool: at most `poolSize * 2` rows are in flight, and each file
  * is read into memory only when its row is dispatched.
  */
-export function useRunner({ rows, dispatch, options, telemetry, onResult }: Args) {
+export function useRunner({ rows, dispatch, options, editOptions, telemetry, onResult }: Args) {
   const pool = useRef<ForgePool | null>(null);
   const size = useRef(defaultPoolSize());
   const inFlight = useRef(new Set<string>());
@@ -64,7 +66,8 @@ export function useRunner({ rows, dispatch, options, telemetry, onResult }: Args
         let result: ConvertResult;
         try {
           const buf = await row.file.arrayBuffer();
-          const co = { ...toConvertOptions(options.current, row.target), ...(row.recipe ? { recipe: row.recipe } : {}) };
+          const ui = row.origin === "edit" ? { ...editOptions.current, resize: false, targetKb: "" } : options.current;
+          const co = { ...toConvertOptions(ui, row.target), ...(row.recipe ? { recipe: row.recipe } : {}) };
           result = await p.convert(buf, co, { timeoutMs: timeoutFor(co, buf.byteLength) });
         } catch {
           result = { ok: false, code: "corrupt" };
@@ -82,7 +85,7 @@ export function useRunner({ rows, dispatch, options, telemetry, onResult }: Args
         onResultRef.current(row, result, outName);
       })();
     }
-  }, [rows, dispatch, options, telemetry, releaseName]);
+  }, [rows, dispatch, options, editOptions, telemetry, releaseName]);
 
   return { releaseName, resetNames, converterDown };
 }

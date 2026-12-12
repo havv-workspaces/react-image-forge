@@ -13,7 +13,7 @@ export interface AiOutputLike {
   height: number;
   mode: "gpu" | "cpu";
 }
-type Progress = { phase: "download"; loaded: number; total: number } | { phase: "run"; fraction: number };
+type Progress = { phase: "download"; loaded: number; total: number; cached: boolean } | { phase: "run"; fraction: number };
 interface CallOpts {
   signal: AbortSignal;
   onProgress: (p: Progress) => void;
@@ -26,6 +26,8 @@ export interface RunApi {
   removeBackground(file: Blob, opts: CallOpts & { choice?: BackgroundChoice }): Promise<AiResult<AiOutputLike>>;
   upscale(file: Blob, factor: 2 | 4, opts: CallOpts): Promise<AiResult<AiOutputLike>>;
   createUrl(blob: Blob): string;
+  /** Called once a model is ready: ask the browser to keep its storage (a no-op when already granted). */
+  persist?(): void;
 }
 
 export async function runAiJob(job: AiJob, ctx: { signal: AbortSignal; dispatch: (a: AiAction) => void; api: RunApi }): Promise<void> {
@@ -49,13 +51,14 @@ export async function runAiJob(job: AiJob, ctx: { signal: AbortSignal; dispatch:
       signal,
       onProgress: (p) => {
         if (signal.aborted) return; // a late event of a cancelled job
-        dispatch(p.phase === "download" ? { type: "downloading", id: job.id, loaded: p.loaded, total: p.total } : { type: "progress", id: job.id, fraction: p.fraction });
+        dispatch(p.phase === "download" ? { type: "downloading", id: job.id, loaded: p.loaded, total: p.total, cached: p.cached } : { type: "progress", id: job.id, fraction: p.fraction });
       },
     };
     // the model is fetched and checked first: its progress is shown, and whether it runs on the GPU is known
     const warm = await api.prefetch(model.id, opts);
     if (signal.aborted) return;
     if (!warm.ok) return fail(warm.code);
+    api.persist?.(); // cheap and a no-op once granted: also covers a model saved before this was asked
     dispatch({ type: "running", id: job.id, mode: warm.value.mode });
     const r = factor ? await api.upscale(job.file, factor, opts) : await api.removeBackground(job.file, { ...opts, choice: job.choice });
     if (signal.aborted) return;

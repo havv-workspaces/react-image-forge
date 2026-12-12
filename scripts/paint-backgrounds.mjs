@@ -26,7 +26,7 @@ avif.initSync({ module: fs.readFileSync(path.join(avifDir, "image_forge_avif_bg.
 const PAGE = `<!doctype html><meta charset="utf-8"><title>paint</title><script type="module">
 import { paintScene } from "/art/scenes.mjs";
 const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
-window.paint = (scene, variant, w, h) => { const c = new OffscreenCanvas(w, h); const g = c.getContext("2d"); paintScene(g, scene, variant, w, h); window.__c = c; return { w, h }; };
+window.paint = (scene, variant, w, h) => { const c = new OffscreenCanvas(w, h); const g = c.getContext("2d", { willReadFrequently: true }); paintScene(g, scene, variant, w, h); window.__c = c; return { w, h }; };
 window.rgba = () => { const c = window.__c; return b64(new Uint8Array(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.buffer)); };
 window.webp = async (q) => b64(new Uint8Array(await (await window.__c.convertToBlob({ type: "image/webp", quality: q })).arrayBuffer()));
 document.title = "ready";

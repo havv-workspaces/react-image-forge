@@ -20,6 +20,27 @@ function setup(over: Partial<RunApi> = {}) {
   return { actions, calls, api, ctl, run: (j: AiJob) => runAiJob(j, { signal: ctl.signal, dispatch: (a) => actions.push(a), api }) };
 }
 
+describe("runAiJob model storage", () => {
+  const withProgress = (cached: boolean) => (async (id: string, o: { onProgress: (p: { phase: "download"; loaded: number; total: number; cached: boolean }) => void }) => {
+    o.onProgress({ phase: "download", loaded: 5, total: 5, cached });
+    return { ok: true as const, value: { mode: "gpu" as const }, id };
+  });
+  it("passes where the bytes come from on to the job", async () => {
+    const t = setup({ prefetch: withProgress(true) as unknown as RunApi["prefetch"] });
+    await t.run(job("removeBg"));
+    expect(t.actions[0]).toEqual({ type: "downloading", id: "j1", loaded: 5, total: 5, cached: true });
+  });
+  it("asks the browser to keep the storage after a model is ready, also one saved before this was asked, but not when it failed", async () => {
+    const persist = vi.fn();
+    await setup({ prefetch: withProgress(false) as unknown as RunApi["prefetch"], persist }).run(job("removeBg"));
+    expect(persist).toHaveBeenCalledTimes(1);
+    await setup({ prefetch: withProgress(true) as unknown as RunApi["prefetch"], persist }).run(job("removeBg"));
+    expect(persist).toHaveBeenCalledTimes(2);
+    await setup({ prefetch: async () => ({ ok: false, code: "model_unavailable" }), persist }).run(job("removeBg"));
+    expect(persist).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("runAiJob", () => {
   it("prefetches the chosen model, runs, and finishes with a named PNG result", async () => {
     const t = setup();

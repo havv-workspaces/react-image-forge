@@ -22,8 +22,10 @@ describe("aiJobsReducer", () => {
     const id = jobs[0]!.id;
     jobs = aiJobsReducer(jobs, { type: "start", id });
     expect(jobs[0]!.status).toBe("download");
-    jobs = aiJobsReducer(jobs, { type: "downloading", id, loaded: 5, total: 10 });
-    expect(jobs[0]).toMatchObject({ status: "download", downloaded: { loaded: 5, total: 10 } });
+    jobs = aiJobsReducer(jobs, { type: "downloading", id, loaded: 5, total: 10, cached: false });
+    expect(jobs[0]).toMatchObject({ status: "download", downloaded: { loaded: 5, total: 10, cached: false } });
+    jobs = aiJobsReducer(jobs, { type: "downloading", id, loaded: 10, total: 10, cached: true });
+    expect(jobs[0]).toMatchObject({ downloaded: { cached: true } });
     jobs = aiJobsReducer(jobs, { type: "running", id, mode: "gpu" });
     jobs = aiJobsReducer(jobs, { type: "progress", id, fraction: 0.4 });
     expect(jobs[0]).toMatchObject({ status: "run", progress: 0.4, mode: "gpu" });

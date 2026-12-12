@@ -4,6 +4,14 @@
  */
 export const WRITABLE_FORMATS = ["jpeg", "png", "webp", "avif", "gif", "bmp", "ico", "tiff", "tga", "qoi", "pnm"] as const;
 
+/** The "same as the original" choice of the Edit area; each picture resolves it to a concrete format. */
+export const KEEP = "keep";
+
+/** The format an edited picture is saved in when the user keeps its own: SVG and anything unwritable become PNG. */
+export function resolveKeep(src: string | undefined): string {
+  return src !== undefined && (WRITABLE_FORMATS as readonly string[]).includes(src) ? src : "png";
+}
+
 /** Targets with a quality setting. */
 export const LOSSY_TARGETS: ReadonlySet<string> = new Set(["jpeg", "webp", "avif"]);
 
