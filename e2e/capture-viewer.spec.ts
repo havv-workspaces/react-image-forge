@@ -1,19 +1,10 @@
 import { unzipSync } from "fflate";
 import { expect, test, type Page } from "@playwright/test";
-import { writeGlb } from "../src/capture/glb";
+import { boxGlb } from "./capture-helpers";
 import { gotoApp } from "./fixtures";
 
 // Needs the capture build: VITE_CAPTURE=1 pnpm build && VITE_CAPTURE=1 pnpm exec playwright test capture
 test.skip(process.env.VITE_CAPTURE !== "1", "3D Capture is hidden unless the build is made with VITE_CAPTURE=1");
-
-/** A small upright coloured box: no GPU model needed to look at it. */
-function boxGlb(): Buffer {
-  const [x0, x1, y0, y1, z0, z1] = [-0.3, 0.3, 0, 0.8, -0.2, 0.2];
-  const v = [x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1];
-  const f = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 6, 2, 3, 7, 6, 1, 2, 6, 1, 6, 5, 0, 4, 7, 0, 7, 3];
-  const colors = v.map((_, i) => (i % 3 === 0 ? 0.8 : i % 3 === 1 ? 0.3 : 0.2));
-  return Buffer.from(writeGlb({ positions: new Float32Array(v), indices: new Uint32Array(f), colors: new Float32Array(colors) }));
-}
 
 async function openModel(page: Page) {
   await gotoApp(page);
