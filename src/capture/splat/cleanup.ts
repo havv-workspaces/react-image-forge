@@ -160,3 +160,10 @@ export function autoBox(s: Splats, opt: { trim?: number; margin?: number } = {})
   }
   return { min, max };
 }
+
+/** Starting options for "clean up this splat" when nothing else (masks, poses) says where the object is. */
+export function autoCleanupOptions(s: Splats): CleanupOptions {
+  const box = autoBox(s, { trim: 0.02, margin: 0.05 });
+  const extent = Math.max(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]);
+  return { box, minOpacity: 0.1, maxScale: extent * 0.15, voxel: extent / 20, minComponentShare: 0.05 };
+}
