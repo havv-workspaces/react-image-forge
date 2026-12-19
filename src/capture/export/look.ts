@@ -42,3 +42,15 @@ export function viewerDpr(busy: boolean, devicePixelRatio: number): number {
   if (busy || !Number.isFinite(devicePixelRatio) || devicePixelRatio < 1) return 1;
   return Math.min(2, devicePixelRatio);
 }
+
+/** A look read back from storage: anything unexpected falls back, field by field, to the default (stored data is not trusted). */
+export function parseLook(raw: unknown): Look {
+  const o = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const lighting = LIGHTINGS.includes(o.lighting as LightingId) ? (o.lighting as LightingId) : DEFAULT_LOOK.lighting;
+  const b = (typeof o.background === "object" && o.background !== null ? o.background : {}) as Record<string, unknown>;
+  let background: Look["background"] = DEFAULT_LOOK.background;
+  if (b.kind === "transparent") background = { kind: "transparent" };
+  else if (b.kind === "color" && typeof b.hex === "string" && HEX.test(b.hex)) background = { kind: "color", hex: b.hex };
+  else if (b.kind === "preset") background = { kind: "preset" };
+  return { lighting, background, groundShadow: typeof o.groundShadow === "boolean" ? o.groundShadow : null };
+}

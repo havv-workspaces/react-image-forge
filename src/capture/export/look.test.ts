@@ -49,3 +49,20 @@ describe("viewerDpr", () => {
     expect(viewerDpr(false, NaN)).toBe(1);
   });
 });
+
+import { parseLook } from "./look";
+
+describe("parseLook", () => {
+  it("keeps a good look as it is", () => {
+    const look = { lighting: "studio-hard", background: { kind: "color", hex: "#a1b2c3" }, groundShadow: true } as const;
+    expect(parseLook(look)).toEqual(look);
+    expect(parseLook({ lighting: "outdoor", background: { kind: "transparent" }, groundShadow: null })).toEqual({ lighting: "outdoor", background: { kind: "transparent" }, groundShadow: null });
+  });
+  it("falls back field by field for anything unexpected", () => {
+    expect(parseLook(null)).toEqual(DEFAULT_LOOK);
+    expect(parseLook("x")).toEqual(DEFAULT_LOOK);
+    expect(parseLook({ lighting: "disco" })).toEqual(DEFAULT_LOOK);
+    expect(parseLook({ background: { kind: "color", hex: "red" } }).background).toEqual({ kind: "preset" });
+    expect(parseLook({ groundShadow: "yes" }).groundShadow).toBeNull();
+  });
+});
