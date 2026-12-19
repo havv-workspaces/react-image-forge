@@ -14,6 +14,7 @@ export default function ModelStudio({ t, glb, baseName, busy }: { t: Translate; 
   const [preset, setPreset] = useState<PresetId>("ecommerce-8");
   const [exp, setExp] = useState<ExportState>({ status: "idle" });
   const [viewError, setViewError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false); // the model is parsed: before that there is nothing to draw
   const apiRef = useRef<ViewerApi | null>(null);
   const abort = useRef<AbortController | null>(null);
 
@@ -42,6 +43,7 @@ export default function ModelStudio({ t, glb, baseName, busy }: { t: Translate; 
 
   const bgValue = look.background.kind === "color" ? "color" : look.background.kind;
   const working = exp.status === "working";
+  const cannotExport = working || !ready;
   return (
     <section className="capture__studio" aria-labelledby="capture-studio" data-export={exp.status}>
       <h3 id="capture-studio">{t("capture.studio")}</h3>
@@ -50,7 +52,7 @@ export default function ModelStudio({ t, glb, baseName, busy }: { t: Translate; 
           {t(viewError === "context_lost" ? "capture.view.lost" : "capture.view.failed")}
         </p>
       ) : (
-        <Viewer glb={glb} look={look} preset={preset} busy={busy} apiRef={apiRef} onError={setViewError} />
+        <Viewer glb={glb} look={look} preset={preset} busy={busy} apiRef={apiRef} onError={setViewError} onReady={setReady} />
       )}
       <p className="capture__muted">{t("capture.view.hint")}</p>
 
@@ -90,7 +92,7 @@ export default function ModelStudio({ t, glb, baseName, busy }: { t: Translate; 
         <button
           type="button"
           className="capture__button"
-          disabled={working}
+          disabled={cannotExport}
           onClick={() => {
             setPreset("ecommerce-8");
             void run("ecommerce-8");
@@ -101,7 +103,7 @@ export default function ModelStudio({ t, glb, baseName, busy }: { t: Translate; 
         <button
           type="button"
           className="capture__button capture__button--quiet"
-          disabled={working}
+          disabled={cannotExport}
           onClick={() => {
             setPreset("square-2000");
             void run("square-2000");

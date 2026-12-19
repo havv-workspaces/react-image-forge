@@ -23,6 +23,8 @@ export interface ViewerProps {
   busy?: boolean;
   apiRef: MutableRefObject<ViewerApi | null>;
   onError?: (code: "parse_failed" | "context_lost") => void;
+  /** True once the model is loaded and `apiRef` can render; false again when it goes away. */
+  onReady?: (ready: boolean) => void;
 }
 
 /** Parses the glb; the mesh stays upright (y up, base at y = 0) as the builder made it. */
@@ -103,7 +105,7 @@ function Lights({ lighting }: { lighting: Look["lighting"] }) {
 }
 
 /** The one scene both the screen and the export draw. */
-function ProductScene({ glb, look, preset, apiRef, onError }: Omit<ViewerProps, "busy">) {
+function ProductScene({ glb, look, preset, apiRef, onError, onReady }: Omit<ViewerProps, "busy">) {
   const loaded = useModel(glb, onError);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -131,9 +133,12 @@ function ProductScene({ glb, look, preset, apiRef, onError }: Omit<ViewerProps, 
         return renderFrames({ gl, scene, bounds, preset: p, look, cameras, signal: opts.signal, onProgress: opts.onProgress }).finally(invalidate);
       },
     };
+    onReady?.(true);
     return () => {
       apiRef.current = null;
+      onReady?.(false);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, gl, scene, look, camera, controls, invalidate, apiRef]);
 
   useEffect(() => {
@@ -181,7 +186,7 @@ export default function Viewer(props: ViewerProps) {
         }}
       >
         <OrbitControls makeDefault enableDamping={false} minPolarAngle={0.05} maxPolarAngle={Math.PI / 2 + 0.2} />
-        <ProductScene glb={props.glb} look={props.look} preset={props.preset} apiRef={props.apiRef} onError={props.onError} />
+        <ProductScene glb={props.glb} look={props.look} preset={props.preset} apiRef={props.apiRef} onError={props.onError} onReady={props.onReady} />
       </Canvas>
     </div>
   );
