@@ -1,4 +1,5 @@
 import { saveBlob } from "@workspaces/shared";
+import { lazy, Suspense, useState } from "react";
 import type { Key, Translate } from "../i18n";
 import { gridSizeFor, type DeviceVerdict } from "./capability";
 import type { Stage } from "./fast3d";
@@ -6,11 +7,15 @@ import { errorKey, overallProgress, STAGE_ORDER } from "./progress";
 import type { PhotoItem } from "./usePhotos";
 import { useFast3d } from "./useFast3d";
 
+// three.js and react-three-fiber live in their own chunk: they load only when a model has been built.
+const ModelStudio = lazy(() => import("./export/ModelStudio"));
+
 const baseName = (name: string) => name.replace(/\.[^./\\]+$/, "") || "model";
 
 /** Make a 3D model from the chosen photo, watch it being made, and save the .glb. */
 export function Fast3dPanel({ t, photo, verdict }: { t: Translate; photo: PhotoItem | null; verdict: DeviceVerdict | null }) {
   const { state, start, cancel, reset } = useFast3d();
+  const [opened, setOpened] = useState<{ glb: Uint8Array; name: string } | null>(null);
   const canRun = photo !== null && verdict !== null && verdict.fast !== "blocked";
 
   function stageText(): { text: string; value: number | undefined } {
@@ -43,6 +48,29 @@ export function Fast3dPanel({ t, photo, verdict }: { t: Translate; photo: PhotoI
         </>
       )}
 
+      {state.status !== "running" && state.status !== "done" && (
+        <p>
+          <label className="capture__button capture__button--quiet capture__open">
+            {t("capture.openGlb")}
+            <input
+              type="file"
+              accept=".glb,model/gltf-binary"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f && f.size <= 50 * 1024 * 1024) setOpened({ glb: new Uint8Array(await f.arrayBuffer()), name: baseName(f.name) });
+              }}
+            />
+          </label>
+        </p>
+      )}
+      {opened && state.status !== "done" && (
+        <Suspense fallback={<p role="status">{t("capture.checking")}</p>}>
+          <ModelStudio key={opened.name} t={t} glb={opened.glb} baseName={opened.name} />
+        </Suspense>
+      )}
+
       {state.status === "running" && (
         <>
           <p role="status">{stageText().text}</p>
@@ -70,6 +98,9 @@ export function Fast3dPanel({ t, photo, verdict }: { t: Translate; photo: PhotoI
             <img src={state.previewUrl} alt="" width={160} height={160} />
             <figcaption className="capture__muted">{t("capture.shown")}</figcaption>
           </figure>
+          <Suspense fallback={<p role="status">{t("capture.checking")}</p>}>
+            <ModelStudio t={t} glb={state.glb} baseName={baseName(photo?.name ?? "model")} />
+          </Suspense>
           <p>
             <button type="button" className="capture__button" onClick={() => saveBlob(new Blob([state.glb as BlobPart], { type: "model/gltf-binary" }), `${baseName(photo?.name ?? "model")}.glb`)}>
               {t("capture.download")}

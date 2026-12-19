@@ -177,3 +177,34 @@
   border-radius: var(--radius-small, 6px);
   background: var(--bg-soft);
 }
+
+.capture__studio {
+  display: grid;
+  gap: 10px;
+}
+.capture__viewer {
+  position: relative;
+  width: 100%;
+  max-width: 34rem;
+  aspect-ratio: 1;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  touch-action: none;
+}
+/* transparent background: a checkerboard shows through the canvas */
+.capture__viewer[data-bg="transparent"],
+.capture__viewer[data-bg="preset"] {
+  background: repeating-conic-gradient(var(--bg-soft) 0 25%, var(--bg) 0 50%) 0 0 / 20px 20px;
+}
+.capture__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.capture__controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
