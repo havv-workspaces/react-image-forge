@@ -6,6 +6,8 @@ import { gotoApp } from "./fixtures";
 // The splat viewer (Spark) starts workers and WebAssembly: it must work under the SAME headers the deployed site sends
 // (public/_headers), which `vite preview` does not apply. So the page and its scripts are fetched with those headers added.
 test.skip(process.env.VITE_CAPTURE !== "1", "3D Capture is hidden unless the build is made with VITE_CAPTURE=1");
+// A 4000 px frame on software GL (a CI runner has no GPU) takes ~7 s: exports get generous limits.
+test.setTimeout(240_000);
 
 function siteHeaders(): Record<string, string> {
   const text = readFileSync("public/_headers", "utf8").replace(/\r/g, "");
@@ -47,7 +49,7 @@ test("the splat viewer works under the site's real security headers", async ({ p
   await page.getByRole("tab", { name: "3D Capture" }).click();
   await page.locator('input[type="file"][accept=".ply"]').setInputFiles({ name: "ball.ply", mimeType: "application/octet-stream", buffer: Buffer.from(ball()) });
   await expect(page.getByRole("button", { name: /Save this view/ })).toBeEnabled({ timeout: 30_000 });
-  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 55_000 }), page.getByRole("button", { name: /Save this view/ }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 180_000 }), page.getByRole("button", { name: /Save this view/ }).click()]);
   expect(dl.suggestedFilename()).toBe("ball.png");
   expect(problems).toEqual([]);
 });

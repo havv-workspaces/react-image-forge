@@ -5,6 +5,8 @@ import { gotoApp } from "./fixtures";
 
 // Needs the capture build: VITE_CAPTURE=1 pnpm build && VITE_CAPTURE=1 pnpm exec playwright test capture
 test.skip(process.env.VITE_CAPTURE !== "1", "3D Capture is hidden unless the build is made with VITE_CAPTURE=1");
+// A 4000 px frame on software GL (a CI runner has no GPU) takes ~7 s: exports get generous limits.
+test.setTimeout(240_000);
 
 async function openModel(page: Page) {
   await gotoApp(page);
@@ -23,7 +25,7 @@ test("a .glb opens in the viewer and exports 8 angles as a 2000 x 2000 ZIP", asy
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await openModel(page);
-  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 55_000 }), page.getByRole("button", { name: /Save 8 angles/ }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 180_000 }), page.getByRole("button", { name: /Save 8 angles/ }).click()]);
   expect(dl.suggestedFilename()).toBe("box-ecommerce-8.zip");
   const path = await dl.path();
   const files = unzipSync(new Uint8Array(await (await import("node:fs/promises")).readFile(path)));
@@ -34,7 +36,7 @@ test("a .glb opens in the viewer and exports 8 angles as a 2000 x 2000 ZIP", asy
 
 test("the single view exports a transparent 2000 x 2000 PNG", async ({ page }) => {
   await openModel(page);
-  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 55_000 }), page.getByRole("button", { name: /Save this view/ }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 180_000 }), page.getByRole("button", { name: /Save this view/ }).click()]);
   expect(dl.suggestedFilename()).toBe("box.png");
   const bytes = new Uint8Array(await (await import("node:fs/promises")).readFile((await dl.path())!));
   expect(pngSize(bytes)).toEqual({ w: 2000, h: 2000 });
@@ -43,7 +45,7 @@ test("the single view exports a transparent 2000 x 2000 PNG", async ({ page }) =
   // the picture is not blank: decode it in the page and look at the corner and the centre
   const b64 = Buffer.from(bytes).toString("base64");
   const px = await page.evaluate(async (b64) => {
-    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const img = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))])) /* not fetch(data:): the site's CSP forbids it */;
     const c = new OffscreenCanvas(img.width, img.height);
     const g = c.getContext("2d")!;
     g.drawImage(img, 0, 0);
