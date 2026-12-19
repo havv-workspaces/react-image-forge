@@ -21,7 +21,7 @@ test("a real photo becomes a ZIP of 8 pictures, and no GPU submit is longer than
   await page.addInitScript(() => localStorage.setItem("oc:gpu-trace", "1"));
   await gotoApp(page);
   await page.getByRole("tab", { name: "3D Capture" }).click();
-  await page.locator('input[type="file"]:not([accept*=".glb"])').setInputFiles(PHOTO);
+  await page.locator('input[type="file"]:not([accept*=".glb"]):not([accept=".ply"])').setInputFiles(PHOTO);
   await page.waitForFunction(() => !document.querySelector('.capture__photo[data-level="checking"]'));
 
   const t0 = Date.now();
@@ -52,7 +52,7 @@ test("Remove background in a second tab waits for a running 3D build instead of 
 
   await gotoApp(page);
   await page.getByRole("tab", { name: "3D Capture" }).click();
-  await page.locator('input[type="file"]:not([accept*=".glb"])').setInputFiles(PHOTO);
+  await page.locator('input[type="file"]:not([accept*=".glb"]):not([accept=".ply"])').setInputFiles(PHOTO);
   await page.waitForFunction(() => !document.querySelector('.capture__photo[data-level="checking"]'));
   await page.getByRole("button", { name: "Make 3D" }).click();
   await expect(page.locator(".capture__make")).toHaveAttribute("data-status", "running");

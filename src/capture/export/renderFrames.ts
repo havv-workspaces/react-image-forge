@@ -14,6 +14,8 @@ export interface RenderJob {
   /** Overrides the preset's cameras (the single-view export uses the camera the user is looking through). */
   cameras?: CameraSpec[];
   signal?: AbortSignal;
+  /** Runs with each frame's camera just before it is drawn (a splat set sorts itself for that viewpoint here). */
+  beforeRender?: (camera: THREE.Camera) => Promise<void>;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -52,6 +54,8 @@ export async function renderFrames(job: RenderJob): Promise<ExportFrame[]> {
 
       const rt = new THREE.WebGLRenderTarget(sizes.render.w, sizes.render.h, { samples: sizes.supersample > 1 ? 0 : 4, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, colorSpace: THREE.SRGBColorSpace });
       try {
+        camera.updateMatrixWorld(true);
+        await job.beforeRender?.(camera);
         gl.setRenderTarget(rt);
         if (resolved.background.kind === "color") gl.setClearColor(new THREE.Color(resolved.background.hex), 1);
         else gl.setClearColor(0x000000, 0);

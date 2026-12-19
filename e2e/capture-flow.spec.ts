@@ -55,7 +55,7 @@ test("without WebGPU the page explains why, Make 3D stays off, and a .glb can st
   await page.getByRole("tab", { name: "3D Capture" }).click();
   await expect(page.getByText("This device is not supported yet.")).toBeVisible();
   await expect(page.getByText(/no WebGPU/i)).toBeVisible();
-  await page.locator('input[type="file"]:not([accept*=".glb"])').setInputFiles(await photo(page, "thing.jpg", "sharp"));
+  await page.locator('input[type="file"]:not([accept*=".glb"]):not([accept=".ply"])').setInputFiles(await photo(page, "thing.jpg", "sharp"));
   await page.waitForFunction(() => !document.querySelector('.capture__photo[data-level="checking"]'));
   await expect(make(page)).toBeDisabled();
 

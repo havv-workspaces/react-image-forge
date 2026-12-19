@@ -10,7 +10,7 @@ type ExportState = { status: "idle" } | { status: "working"; done: number; total
 
 /** The 3D model on screen with light and background controls, and the export to PNG / ZIP. */
 /** `initialLook` is where it starts (a saved project); `onLookChange` hears the new look shortly after each change. */
-export default function ModelStudio({ t, glb, baseName, busy, initialLook, onLookChange }: { t: Translate; glb: Uint8Array; baseName: string; busy?: boolean; initialLook?: Look; onLookChange?: (look: Look) => void }) {
+export default function ModelStudio({ t, glb, splat, baseName, busy, initialLook, onLookChange }: { t: Translate; glb?: Uint8Array; splat?: Uint8Array; baseName: string; busy?: boolean; initialLook?: Look; onLookChange?: (look: Look) => void }) {
   const [look, setLook] = useState<Look>(initialLook ?? DEFAULT_LOOK);
   const lastHeard = useRef<Look>(look);
   useEffect(() => {
@@ -62,11 +62,13 @@ export default function ModelStudio({ t, glb, baseName, busy, initialLook, onLoo
           {t(viewError === "context_lost" ? "capture.view.lost" : "capture.view.failed")}
         </p>
       ) : (
-        <Viewer glb={glb} look={look} preset={preset} busy={busy} apiRef={apiRef} onError={setViewError} onReady={setReady} />
+        <Viewer glb={glb} splat={splat} look={look} preset={preset} busy={busy} apiRef={apiRef} onError={setViewError} onReady={setReady} />
       )}
       <p className="capture__muted">{t("capture.view.hint")}</p>
+      {splat && <p className="capture__muted">{t("capture.splat.note")}</p>}
 
       <div className="capture__controls">
+        {!splat && (
         <label>
           {t("capture.light")}
           <select value={look.lighting} onChange={(e) => setLook({ ...look, lighting: e.target.value as Look["lighting"] })}>
@@ -77,6 +79,7 @@ export default function ModelStudio({ t, glb, baseName, busy, initialLook, onLoo
             ))}
           </select>
         </label>
+        )}
         <label>
           {t("capture.bg")}
           <select

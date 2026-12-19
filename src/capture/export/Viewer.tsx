@@ -5,6 +5,9 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+import { placeSplats, splatShadow } from "../splat/placement";
+import { readSplatPly } from "../splat/ply";
 import type { ExportFrame } from "./exportZip";
 import { resolveLook, specFromPosition, viewerDpr, type Look } from "./look";
 import { cameraPose, DEFAULT_FOV_DEG, type Bounds, type PresetId } from "./presets";
@@ -16,7 +19,9 @@ export interface ViewerApi {
   render(preset: PresetId, opts: { view?: boolean; signal?: AbortSignal; onProgress?: (done: number, total: number) => void }): Promise<ExportFrame[]>;
 }
 export interface ViewerProps {
-  glb: Uint8Array;
+  /** A mesh (.glb) or a Gaussian splat set (.ply); one of the two. */
+  glb?: Uint8Array;
+  splat?: Uint8Array;
   look: Look;
   preset: PresetId;
   /** A heavy GPU job is running: draw at 1x so the viewer stays out of its way. */
@@ -28,9 +33,10 @@ export interface ViewerProps {
 }
 
 /** Parses the glb; the mesh stays upright (y up, base at y = 0) as the builder made it. */
-function useModel(glb: Uint8Array, onError?: ViewerProps["onError"]): { model: THREE.Group; bounds: Bounds } | null {
+function useModel(glb: Uint8Array | undefined, onError?: ViewerProps["onError"]): { model: THREE.Group; bounds: Bounds } | null {
   const [state, setState] = useState<{ model: THREE.Group; bounds: Bounds } | null>(null);
   useEffect(() => {
+    if (!glb) return;
     let alive = true;
     let group: THREE.Group | null = null;
     const bytes = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer;
@@ -59,6 +65,77 @@ function useModel(glb: Uint8Array, onError?: ViewerProps["onError"]): { model: T
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [glb]);
   return state;
+}
+
+/** A splat set in the same scene: Spark draws it (no lights: the colour was baked in when it was photographed). */
+function useSplat(splat: Uint8Array | undefined, onError?: ViewerProps["onError"]): { spark: SparkRenderer; bounds: Bounds } | null {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  const [state, setState] = useState<{ spark: SparkRenderer; bounds: Bounds } | null>(null);
+  useEffect(() => {
+    if (!splat) return;
+    let alive = true;
+    let spark: SparkRenderer | null = null;
+    let mesh: SplatMesh | null = null;
+    try {
+      const placement = placeSplats(readSplatPly(splat));
+      spark = new SparkRenderer({ renderer: gl, onDirty: () => invalidate() });
+      scene.add(spark);
+      mesh = new SplatMesh({ fileBytes: splat.slice() });
+      mesh.quaternion.set(1, 0, 0, 0); // y down -> y up
+      mesh.scale.setScalar(placement.scale);
+      mesh.position.set(...placement.offset);
+      scene.add(mesh);
+      const s = spark;
+      const m = mesh;
+      m.initialized.then(
+        () => alive && setState({ spark: s, bounds: placement.bounds }),
+        () => alive && onError?.("parse_failed"),
+      );
+    } catch {
+      onError?.("parse_failed");
+    }
+    return () => {
+      alive = false;
+      if (mesh) {
+        scene.remove(mesh);
+        mesh.dispose();
+      }
+      if (spark) {
+        scene.remove(spark);
+        spark.dispose();
+      }
+      setState(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [splat, gl, scene]);
+  return state;
+}
+
+/** A soft dark ellipse on the floor under a splat (it has no geometry to cast a real shadow). */
+function BlobShadow({ bounds }: { bounds: Bounds }) {
+  const texture = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(0,0,0,0.45)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  const r = splatShadow(bounds);
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(bounds.min[0] + bounds.max[0]) / 2, 0.001, (bounds.min[2] + bounds.max[2]) / 2]} scale={[r.radiusX * 2, r.radiusZ * 2, 1]} renderOrder={-1}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} />
+    </mesh>
+  );
 }
 
 /** Procedural studio reflections: no HDR file to download. */
@@ -105,8 +182,10 @@ function Lights({ lighting }: { lighting: Look["lighting"] }) {
 }
 
 /** The one scene both the screen and the export draw. */
-function ProductScene({ glb, look, preset, apiRef, onError, onReady }: Omit<ViewerProps, "busy">) {
-  const loaded = useModel(glb, onError);
+function ProductScene({ glb, splat, look, preset, apiRef, onError, onReady }: Omit<ViewerProps, "busy">) {
+  const mesh = useModel(glb, onError);
+  const splatState = useSplat(splat, onError);
+  const loaded = mesh ?? (splatState && { model: null, bounds: splatState.bounds });
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
@@ -130,7 +209,8 @@ function ProductScene({ glb, look, preset, apiRef, onError, onReady }: Omit<View
       render: (p, opts) => {
         const bounds = loaded.bounds;
         const cameras = opts.view && controls ? [{ ...specFromPosition(camera.position.toArray() as [number, number, number], controls.target.toArray() as [number, number, number]), fovDeg: DEFAULT_FOV_DEG }] : undefined;
-        return renderFrames({ gl, scene, bounds, preset: p, look, cameras, signal: opts.signal, onProgress: opts.onProgress }).finally(invalidate);
+        const beforeRender = splatState ? (cam: THREE.Camera) => splatState.spark.update({ scene, camera: cam }) : undefined;
+        return renderFrames({ gl, scene, bounds, preset: p, look, cameras, signal: opts.signal, beforeRender, onProgress: opts.onProgress }).finally(invalidate);
       },
     };
     onReady?.(true);
@@ -139,7 +219,7 @@ function ProductScene({ glb, look, preset, apiRef, onError, onReady }: Omit<View
       onReady?.(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, gl, scene, look, camera, controls, invalidate, apiRef]);
+  }, [loaded, splatState, gl, scene, look, camera, controls, invalidate, apiRef]);
 
   useEffect(() => {
     gl.shadowMap.enabled = resolved.groundShadow;
@@ -152,9 +232,10 @@ function ProductScene({ glb, look, preset, apiRef, onError, onReady }: Omit<View
   if (!loaded) return null;
   return (
     <>
-      <Lights lighting={resolved.lighting} />
-      <primitive object={loaded.model} />
-      {resolved.groundShadow && (
+      {loaded.model && <Lights lighting={resolved.lighting} />}
+      {loaded.model && <primitive object={loaded.model} />}
+      {!loaded.model && resolved.groundShadow && <BlobShadow bounds={loaded.bounds} />}
+      {loaded.model && resolved.groundShadow && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0005, 0]} receiveShadow>
           <planeGeometry args={[8, 8]} />
           <shadowMaterial opacity={0.28} />
@@ -186,7 +267,7 @@ export default function Viewer(props: ViewerProps) {
         }}
       >
         <OrbitControls makeDefault enableDamping={false} minPolarAngle={0.05} maxPolarAngle={Math.PI / 2 + 0.2} />
-        <ProductScene glb={props.glb} look={props.look} preset={props.preset} apiRef={props.apiRef} onError={props.onError} onReady={props.onReady} />
+        <ProductScene glb={props.glb} splat={props.splat} look={props.look} preset={props.preset} apiRef={props.apiRef} onError={props.onError} onReady={props.onReady} />
       </Canvas>
     </div>
   );
