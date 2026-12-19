@@ -7,6 +7,7 @@ import { chooseRuntime, detectRuntimeEnv, ortUrl } from "../ai/ort-runtime";
 import { maskToBytes, normalizeToTensor } from "../ai/preprocess";
 import { SessionCache, type OrtLike, type SessionLike } from "../ai/session";
 import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
+import { withGpuLock } from "../lib/gpuLock";
 import { MAX_FILE_BYTES } from "../state";
 import { makeFast3d, type Fast3dDeps, type Photo } from "./fast3d";
 import { traceSubmits, type QueueLike } from "./gpuTrace";
@@ -143,19 +144,9 @@ async function run(req: Fast3dRequest): Promise<void> {
 
 self.onmessage = (e: MessageEvent<Fast3dRequest>) => {
   const req = e.data;
-  // One heavy GPU job at a time on this origin (ADR-0015): wait for the lock rather than fight another tab for the card
-  // The page treats silence as a hang, so say "still waiting" while another tab holds the GPU.
-  const beat = () => post({ id: req.id, type: "progress", stage: "waiting", fraction: 0 });
-  beat();
-  const heartbeat = setInterval(beat, 5000);
-  const locked = navigator.locks
-    ? navigator.locks.request("gpu-heavy", { mode: "exclusive" }, () => {
-        clearInterval(heartbeat);
-        return run(req);
-      })
-    : (clearInterval(heartbeat), run(req));
-  locked.catch((err: unknown) => {
-    clearInterval(heartbeat);
+  // One heavy GPU job at a time on this origin (ADR-0015, shared with the converter's AI jobs): wait for the lock rather
+  // than fight another tab for the card. The page treats silence as a hang, so say "still waiting" meanwhile.
+  withGpuLock({ locks: navigator.locks, gpu: true, onWaiting: () => post({ id: req.id, type: "progress", stage: "waiting", fraction: 0 }) }, () => run(req)).catch((err: unknown) => {
     post({ id: req.id, type: "error", code: codeOf(err) });
   });
 };

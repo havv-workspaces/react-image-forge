@@ -41,3 +41,34 @@ test("a real photo becomes a ZIP of 8 pictures, and no GPU submit is longer than
   expect(gpu.maxMs, "the longest submit of any step (onnxruntime's included)").toBeLessThan(500);
   expect(seconds).toBeLessThan(60);
 });
+
+// Phase 1 "done when" 3: a 3D build in one tab and Remove background in another must queue behind the one GPU lock
+// (gpu-heavy) instead of running together. Real models and a real GPU, like the test above.
+test("Remove background in a second tab waits for a running 3D build instead of fighting it for the GPU", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "edge", "one desktop Edge run is enough");
+  const errors: string[] = [];
+  const other = await context.newPage();
+  for (const p of [page, other]) p.on("pageerror", (e) => errors.push(String(e)));
+
+  await gotoApp(page);
+  await page.getByRole("tab", { name: "3D Capture" }).click();
+  await page.locator('input[type="file"]:not([accept*=".glb"])').setInputFiles(PHOTO);
+  await page.waitForFunction(() => !document.querySelector('.capture__photo[data-level="checking"]'));
+  await page.getByRole("button", { name: "Make 3D" }).click();
+  await expect(page.locator(".capture__make")).toHaveAttribute("data-status", "running");
+  const build = page.waitForFunction(() => document.querySelector(".capture__make")?.getAttribute("data-status") === "done", null, { timeout: 5 * 60_000 }).then(() => Date.now());
+
+  await gotoApp(other);
+  await other.getByRole("tab", { name: "Remove background" }).click();
+  await other.locator('input[type="file"]').first().setInputFiles(PHOTO);
+  await expect
+    .poll(() => other.evaluate(async () => ((await navigator.locks.query()).pending ?? []).some((l) => l.name === "gpu-heavy")), { timeout: 60_000, message: "the second tab queues for gpu-heavy" })
+    .toBe(true);
+  const held = await other.evaluate(async () => ((await navigator.locks.query()).held ?? []).map((l) => l.name));
+  expect(held).toContain("gpu-heavy");
+
+  const removed = other.waitForSelector('ul.rows > li.job button:has-text("Download")', { timeout: 5 * 60_000 }).then(() => Date.now());
+  const [builtAt, removedAt] = await Promise.all([build, removed]);
+  expect(removedAt, "the background removal finished after the 3D build").toBeGreaterThanOrEqual(builtAt);
+  expect(errors).toEqual([]);
+});

@@ -10,6 +10,8 @@ export interface AiRequest {
 export type AiResponse =
   | { id: number; type: "progress"; phase: "download"; loaded: number; total: number; cached: boolean }
   | { id: number; type: "progress"; phase: "run"; fraction: number }
+  /** The job is queued behind another GPU job (here or in another tab): a sign of life, not progress. */
+  | { id: number; type: "progress"; phase: "waiting" }
   | { id: number; type: "done"; value: unknown }
   | { id: number; type: "error"; code: string };
 
@@ -105,6 +107,7 @@ export class AiClient {
         if (m.id !== id) return; // an answer for a job that was given up on
         if (m.type === "progress") {
           arm();
+          if (m.phase === "waiting") return;
           opts.onProgress?.(m.phase === "download" ? { phase: "download", loaded: m.loaded, total: m.total, cached: m.cached === true } : { phase: "run", fraction: m.fraction });
         } else if (m.type === "done") finish({ ok: true, value: m.value as T }, false);
         else finish({ ok: false, code: m.code }, false);

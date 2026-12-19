@@ -4,6 +4,7 @@
 // browser pieces: decoding, resizing, the self-hosted runtime and the wasm package. Cancelling is the page
 // terminating this worker.
 import init, * as wasm from "../../vendor/wasm/image_forge_wasm.js";
+import { withGpuLock } from "../lib/gpuLock";
 import { MAX_FILE_BYTES } from "../state";
 import type { AiRequest, AiResponse } from "./client";
 import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
@@ -82,28 +83,32 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
   try {
     const cache = await session();
     report = (loaded, total, cached) => post({ id, type: "progress", phase: "download", loaded, total, cached });
-    const deps: JobDeps = {
-      wasm: wasm as unknown as JobDeps["wasm"],
-      decode,
-      resize,
-      runModel: (model, data, dims) => cache.run(model, data, dims).then((t) => ({ data: t.data, dims: [...t.dims] })),
-      onProgress: (fraction) => post({ id, type: "progress", phase: "run", fraction }),
-    };
-    const p = payload as { file?: unknown; feather?: unknown; factor?: unknown; model?: unknown; choice?: unknown };
-    if ((op === "removeBackground" || op === "upscale") && !(p.file instanceof Blob)) throw new Error("ai_failed");
-    const file = p.file as Blob;
-    let result;
-    if (op === "removeBackground") result = await removeBackground(deps, file, backgroundModelFor(p.choice), cleanFeather(p.feather));
-    else if (op === "upscale") {
-      if (p.factor !== 2 && p.factor !== 4) throw new Error("ai_failed");
-      result = await upscale(deps, file, UPSCALE_MODEL, p.factor);
-    } else if (op === "prefetch") {
-      if (!isKnownModelId(p.model)) throw new Error("ai_failed");
-      await cache.warm(p.model); // download, verify, build the session: the first job then starts at once
-      post({ id, type: "done", value: { mode: runtime?.mode } });
-      return;
-    } else throw new Error("ai_failed");
-    post({ id, type: "done", value: { png: result.png, width: result.width, height: result.height, mode: runtime?.mode } }, [result.png.buffer as ArrayBuffer]);
+    // A job on the GPU waits for its turn (ADR-0015): another tab, or 3D Capture, may be using the card. Work on the
+    // CPU (the wasm fallback) takes no lock.
+    await withGpuLock({ locks: navigator.locks, gpu: runtime?.mode === "gpu", onWaiting: () => post({ id, type: "progress", phase: "waiting" }) }, async () => {
+      const deps: JobDeps = {
+        wasm: wasm as unknown as JobDeps["wasm"],
+        decode,
+        resize,
+        runModel: (model, data, dims) => cache.run(model, data, dims).then((t) => ({ data: t.data, dims: [...t.dims] })),
+        onProgress: (fraction) => post({ id, type: "progress", phase: "run", fraction }),
+      };
+      const p = payload as { file?: unknown; feather?: unknown; factor?: unknown; model?: unknown; choice?: unknown };
+      if ((op === "removeBackground" || op === "upscale") && !(p.file instanceof Blob)) throw new Error("ai_failed");
+      const file = p.file as Blob;
+      let result;
+      if (op === "removeBackground") result = await removeBackground(deps, file, backgroundModelFor(p.choice), cleanFeather(p.feather));
+      else if (op === "upscale") {
+        if (p.factor !== 2 && p.factor !== 4) throw new Error("ai_failed");
+        result = await upscale(deps, file, UPSCALE_MODEL, p.factor);
+      } else if (op === "prefetch") {
+        if (!isKnownModelId(p.model)) throw new Error("ai_failed");
+        await cache.warm(p.model); // download, verify, build the session: the first job then starts at once
+        post({ id, type: "done", value: { mode: runtime?.mode } });
+        return;
+      } else throw new Error("ai_failed");
+      post({ id, type: "done", value: { png: result.png, width: result.width, height: result.height, mode: runtime?.mode } }, [result.png.buffer as ArrayBuffer]);
+    });
   } catch (err) {
     post({ id, type: "error", code: codeOf(err) });
   }
