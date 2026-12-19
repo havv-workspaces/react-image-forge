@@ -67,7 +67,7 @@ export function Fast3dPanel({ t, photo, verdict }: { t: Translate; photo: PhotoI
       )}
       {opened && state.status !== "done" && (
         <Suspense fallback={<p role="status">{t("capture.checking")}</p>}>
-          <ModelStudio key={opened.name} t={t} glb={opened.glb} baseName={opened.name} />
+          <ModelStudio key={opened.name} t={t} glb={opened.glb} baseName={opened.name} busy={state.status === "running"} />
         </Suspense>
       )}
 

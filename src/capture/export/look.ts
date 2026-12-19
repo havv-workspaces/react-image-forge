@@ -36,3 +36,9 @@ export function specFromPosition(position: Vec3, target: Vec3): { azimuthDeg: nu
   const el = (Math.atan2(dy, Math.hypot(dx, dz)) * 180) / Math.PI;
   return { azimuthDeg: (az + 360) % 360, elevationDeg: Math.min(MAX_ELEVATION_DEG, Math.max(MIN_ELEVATION_DEG, el)) };
 }
+
+/** Pixel density for the on-screen canvas: 1x while a heavy GPU job runs (keep out of its way), else the screen's, up to 2x. */
+export function viewerDpr(busy: boolean, devicePixelRatio: number): number {
+  if (busy || !Number.isFinite(devicePixelRatio) || devicePixelRatio < 1) return 1;
+  return Math.min(2, devicePixelRatio);
+}

@@ -6,7 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three/examples/jsm/cont
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { ExportFrame } from "./exportZip";
-import { resolveLook, specFromPosition, type Look } from "./look";
+import { resolveLook, specFromPosition, viewerDpr, type Look } from "./look";
 import { cameraPose, DEFAULT_FOV_DEG, type Bounds, type PresetId } from "./presets";
 import { renderFrames } from "./renderFrames";
 
@@ -168,7 +168,7 @@ export default function Viewer(props: ViewerProps) {
         flat
         shadows="percentage"
         frameloop="demand"
-        dpr={props.busy ? 1 : [1, 2]}
+        dpr={viewerDpr(!!props.busy, window.devicePixelRatio)}
         camera={{ fov: DEFAULT_FOV_DEG, near: 0.01, far: 100, position: [0, 1, 3] }}
         gl={{ alpha: true, antialias: true, preserveDrawingBuffer: false }}
         onCreated={({ gl, invalidate }) => {

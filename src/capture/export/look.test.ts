@@ -34,3 +34,18 @@ describe("specFromPosition", () => {
     expect(specFromPosition([0, -5, 1], [0, 0, 0]).elevationDeg).toBe(-10);
   });
 });
+
+import { viewerDpr } from "./look";
+
+describe("viewerDpr", () => {
+  it("draws at 1x while a heavy GPU job runs, otherwise at the screen's density up to 2x", () => {
+    expect(viewerDpr(true, 3)).toBe(1);
+    expect(viewerDpr(false, 3)).toBe(2);
+    expect(viewerDpr(false, 1.5)).toBe(1.5);
+    expect(viewerDpr(false, 1)).toBe(1);
+  });
+  it("ignores a nonsense density", () => {
+    expect(viewerDpr(false, 0)).toBe(1);
+    expect(viewerDpr(false, NaN)).toBe(1);
+  });
+});
