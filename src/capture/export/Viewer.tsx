@@ -166,7 +166,7 @@ export default function Viewer(props: ViewerProps) {
     <div className="capture__viewer" data-bg={bg.kind} style={bg.kind === "color" ? { background: bg.hex } : undefined}>
       <Canvas
         flat
-        shadows
+        shadows="percentage"
         frameloop="demand"
         dpr={props.busy ? 1 : [1, 2]}
         camera={{ fov: DEFAULT_FOV_DEG, near: 0.01, far: 100, position: [0, 1, 3] }}

@@ -25,7 +25,7 @@ export function maxTarget(gl: THREE.WebGLRenderer): number {
 
 /**
  * Renders the preset's cameras through the SAME scene the viewer shows (so the files look like the preview),
- * into an off-screen multisampled target, one frame at a time, and returns PNG bytes. The renderer's own state
+ * into an off-screen target (2x supersampled; MSAA only when the GPU forces 1x, since both together cost ~1.5 GB of VRAM at 4000 px), one frame at a time, and returns PNG bytes. The renderer's own state
  * is restored afterwards, also when it fails or is cancelled.
  */
 export async function renderFrames(job: RenderJob): Promise<ExportFrame[]> {
@@ -50,7 +50,7 @@ export async function renderFrames(job: RenderJob): Promise<ExportFrame[]> {
       camera.position.set(...pose.position);
       camera.lookAt(...pose.target);
 
-      const rt = new THREE.WebGLRenderTarget(sizes.render.w, sizes.render.h, { samples: 4, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, colorSpace: THREE.SRGBColorSpace });
+      const rt = new THREE.WebGLRenderTarget(sizes.render.w, sizes.render.h, { samples: sizes.supersample > 1 ? 0 : 4, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, colorSpace: THREE.SRGBColorSpace });
       try {
         gl.setRenderTarget(rt);
         if (resolved.background.kind === "color") gl.setClearColor(new THREE.Color(resolved.background.hex), 1);
