@@ -1,6 +1,7 @@
 // The page's side of Fast 3D: one worker per run. Whatever the outcome, the worker is ended afterwards: that is what
 // gives the GPU memory (the models, the buffers) back to the page, and it is also how a run is cancelled.
 import type { Fast3dStats } from "./fast3d";
+import type { GpuTraceSummary } from "./gpuTrace";
 import type { Fast3dRequest, Fast3dResponse, ProgressStage } from "./protocol";
 
 export interface Fast3dWorkerLike {
@@ -9,7 +10,7 @@ export interface Fast3dWorkerLike {
   postMessage(msg: Fast3dRequest): void;
   terminate(): void;
 }
-export type Fast3dOutcome = { ok: true; glb: Uint8Array; preview: Blob; stats: Fast3dStats } | { ok: false; code: string };
+export type Fast3dOutcome = { ok: true; glb: Uint8Array; preview: Blob; stats: Fast3dStats; gpu?: GpuTraceSummary } | { ok: false; code: string };
 export interface Fast3dProgress {
   stage: ProgressStage;
   fraction: number;
@@ -17,6 +18,8 @@ export interface Fast3dProgress {
 }
 export interface RunOptions {
   gridSize: number;
+  /** Ask the worker to time its GPU submits. */
+  trace?: boolean;
   onProgress?: (p: Fast3dProgress) => void;
   signal?: AbortSignal;
   /** The run is given up on when the worker says nothing for this long (a slow download keeps reporting; a hang does not). */
@@ -67,10 +70,10 @@ export function runFast3d(create: () => Fast3dWorkerLike, file: Blob, opts: RunO
       if (m.type === "progress") {
         arm();
         opts.onProgress?.({ stage: m.stage, fraction: m.fraction, cached: m.cached });
-      } else if (m.type === "done") finish({ ok: true, glb: m.glb, preview: m.preview, stats: m.stats });
+      } else if (m.type === "done") finish({ ok: true, glb: m.glb, preview: m.preview, stats: m.stats, gpu: m.gpu });
       else finish({ ok: false, code: m.code });
     };
     worker.onerror = () => finish({ ok: false, code: "worker_crashed" });
-    worker.postMessage({ id, file, gridSize: opts.gridSize });
+    worker.postMessage({ id, file, gridSize: opts.gridSize, ...(opts.trace ? { trace: true } : {}) });
   });
 }

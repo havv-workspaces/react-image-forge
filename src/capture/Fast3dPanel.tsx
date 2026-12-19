@@ -28,7 +28,7 @@ export function Fast3dPanel({ t, photo, verdict }: { t: Translate; photo: PhotoI
   }
 
   return (
-    <section className="capture__make" aria-labelledby="capture-make" data-status={state.status} data-vertices={state.status === "done" ? state.stats.vertices : undefined} data-faces={state.status === "done" ? state.stats.faces : undefined} data-timings={state.status === "done" ? JSON.stringify(state.stats.timingsMs) : undefined}>
+    <section className="capture__make" aria-labelledby="capture-make" data-status={state.status} data-vertices={state.status === "done" ? state.stats.vertices : undefined} data-faces={state.status === "done" ? state.stats.faces : undefined} data-timings={state.status === "done" ? JSON.stringify(state.stats.timingsMs) : undefined} data-gpu={state.status === "done" && state.gpu ? JSON.stringify(state.gpu) : undefined}>
       <h3 id="capture-make">{t("capture.make")}</h3>
       <p className="capture__muted">{t("capture.fastNote")}</p>
 

@@ -109,3 +109,20 @@ describe("runFast3d", () => {
     expect(w.terminated).toBe(1);
   });
 });
+
+describe("runFast3d GPU trace", () => {
+  it("asks the worker to trace when told to, and hands the summary back", async () => {
+    const w = new FakeWorker();
+    const gpu = { submits: 3, maxMs: 40, overLimit: 0, limitMs: 100 };
+    const p = runFast3d(() => w, file, { gridSize: 128, trace: true });
+    expect(w.posted[0]!.trace).toBe(true);
+    w.say({ id: w.posted[0]!.id, type: "done", glb: new Uint8Array([1]), preview: new Blob(["x"]), stats, gpu });
+    const r = await p;
+    expect(r.ok && r.gpu).toEqual(gpu);
+  });
+  it("does not trace by default", async () => {
+    const w = new FakeWorker();
+    void runFast3d(() => w, file, { gridSize: 128 });
+    expect(w.posted[0]!.trace).toBeUndefined();
+  });
+});

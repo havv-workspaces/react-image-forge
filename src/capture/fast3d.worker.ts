@@ -9,6 +9,7 @@ import { SessionCache, type OrtLike, type SessionLike } from "../ai/session";
 import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
 import { MAX_FILE_BYTES } from "../state";
 import { makeFast3d, type Fast3dDeps, type Photo } from "./fast3d";
+import { traceSubmits, type QueueLike } from "./gpuTrace";
 import { resizeMask, tightenMask } from "./mask";
 import type { Fast3dRequest, Fast3dResponse } from "./protocol";
 import { runGrid, type DecoderSession } from "./triposrGpu";
@@ -63,6 +64,9 @@ function resizeRgba(rgba: Uint8ClampedArray, w: number, h: number, tw: number, t
 
 async function run(req: Fast3dRequest): Promise<void> {
   allowOwnOriginWorkerUrls(self as unknown as Parameters<typeof allowOwnOriginWorkerUrls>[0], self.location.origin);
+  // diagnostics only: patch GPUQueue before onnxruntime creates its device so every submit is timed
+  let step = "setup";
+  const trace = req.trace && typeof GPUQueue !== "undefined" ? traceSubmits(GPUQueue.prototype as unknown as QueueLike, { tag: () => step, measure: (start, end) => performance.measure("oc:gpu-submit", { start, end }) }) : null;
   const runtime = chooseRuntime(detectRuntimeEnv(self as never));
   if (runtime.mode !== "gpu") throw new Error("no_webgpu");
   if (import.meta.env.DEV) {
@@ -119,7 +123,10 @@ async function run(req: Fast3dRequest): Promise<void> {
         await decoder.release().catch(() => undefined);
       }
     },
-    onStage: (stage, fraction) => post({ id: req.id, type: "progress", stage, fraction }),
+    onStage: (stage, fraction) => {
+      step = stage;
+      post({ id: req.id, type: "progress", stage, fraction });
+    },
   };
 
   try {
@@ -127,8 +134,9 @@ async function run(req: Fast3dRequest): Promise<void> {
     const canvas = new OffscreenCanvas(512, 512);
     canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(r.preview), 512, 512), 0, 0);
     const preview = await canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
-    post({ id: req.id, type: "done", glb: r.glb, preview, stats: r.stats }, [r.glb.buffer as ArrayBuffer]);
+    post({ id: req.id, type: "done", glb: r.glb, preview, stats: r.stats, gpu: await trace?.summary() }, [r.glb.buffer as ArrayBuffer]);
   } finally {
+    trace?.stop();
     await background.dispose().catch(() => undefined);
   }
 }
