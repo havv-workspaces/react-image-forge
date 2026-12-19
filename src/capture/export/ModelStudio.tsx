@@ -1,5 +1,5 @@
 import { saveBlob } from "@workspaces/shared";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Key, Translate } from "../../i18n";
 import { zipExport } from "./exportZip";
 import { DEFAULT_LOOK, LIGHTINGS, type Look } from "./look";
@@ -9,8 +9,18 @@ import Viewer, { type ViewerApi } from "./Viewer";
 type ExportState = { status: "idle" } | { status: "working"; done: number; total: number } | { status: "done"; name: string } | { status: "failed"; code: string };
 
 /** The 3D model on screen with light and background controls, and the export to PNG / ZIP. */
-export default function ModelStudio({ t, glb, baseName, busy }: { t: Translate; glb: Uint8Array; baseName: string; busy?: boolean }) {
-  const [look, setLook] = useState<Look>(DEFAULT_LOOK);
+/** `initialLook` is where it starts (a saved project); `onLookChange` hears the new look shortly after each change. */
+export default function ModelStudio({ t, glb, baseName, busy, initialLook, onLookChange }: { t: Translate; glb: Uint8Array; baseName: string; busy?: boolean; initialLook?: Look; onLookChange?: (look: Look) => void }) {
+  const [look, setLook] = useState<Look>(initialLook ?? DEFAULT_LOOK);
+  const lastHeard = useRef<Look>(look);
+  useEffect(() => {
+    if (!onLookChange || look === lastHeard.current) return;
+    const timer = setTimeout(() => {
+      lastHeard.current = look;
+      onLookChange(look);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [look, onLookChange]);
   const [preset, setPreset] = useState<PresetId>("ecommerce-8");
   const [exp, setExp] = useState<ExportState>({ status: "idle" });
   const [viewError, setViewError] = useState<string | null>(null);

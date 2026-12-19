@@ -3,6 +3,7 @@ import type { Key, Translate } from "../i18n";
 import { assessDevice, formatBytes, type DeviceFacts, type DeviceVerdict, type Reason } from "./capability";
 import { collectDeviceFacts } from "./collect";
 import { PhotosPanel } from "./PhotosPanel";
+import { ProjectsPanel } from "./ProjectsPanel";
 import "./capture.css";
 
 const REASON_KEYS: Record<Reason, Key> = {
@@ -24,6 +25,7 @@ export default function CaptureWorkbench({ t }: { t: Translate }) {
       </h2>
       <p>{t("capture.intro")}</p>
       <p className="capture__muted">{t("capture.soon")}</p>
+      <ProjectsPanel t={t} />
       <PhotosPanel t={t} verdict={verdict} />
       <DevicePanel t={t} facts={facts} verdict={verdict} />
     </section>

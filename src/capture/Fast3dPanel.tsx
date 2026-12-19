@@ -1,10 +1,12 @@
 import { saveBlob } from "@workspaces/shared";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { Key, Translate } from "../i18n";
 import { gridSizeFor, type DeviceVerdict } from "./capability";
 import type { Stage } from "./fast3d";
 import { errorKey, overallProgress, STAGE_ORDER } from "./progress";
 import type { PhotoItem } from "./usePhotos";
+import { browserRepo } from "./storage/browser";
+import { DEFAULT_LOOK, type Look } from "./export/look";
 import { useFast3d } from "./useFast3d";
 
 // three.js and react-three-fiber live in their own chunk: they load only when a model has been built.
@@ -16,6 +18,29 @@ const baseName = (name: string) => name.replace(/\.[^./\\]+$/, "") || "model";
 export function Fast3dPanel({ t, photo, verdict }: { t: Translate; photo: PhotoItem | null; verdict: DeviceVerdict | null }) {
   const { state, start, cancel, reset } = useFast3d();
   const [opened, setOpened] = useState<{ glb: Uint8Array; name: string } | null>(null);
+  const [save, setSave] = useState<{ status: "idle" | "saving" | "saved" | "quota" | "failed" | "off"; id?: string }>({ status: "idle" });
+  const savedGlb = useRef<Uint8Array | null>(null);
+  // a finished model is saved to the projects by itself, once
+  useEffect(() => {
+    if (state.status !== "done") {
+      savedGlb.current = null;
+      setSave({ status: "idle" });
+      return;
+    }
+    if (savedGlb.current === state.glb) return;
+    savedGlb.current = state.glb;
+    const repo = browserRepo();
+    if (!repo) return setSave({ status: "off" });
+    setSave({ status: "saving" });
+    const f = photo?.file;
+    void repo
+      .saveRun({ name: baseName(photo?.name ?? "model"), photo: f ? { type: f.type, bytes: f } : undefined, glb: state.glb, vertices: state.stats.vertices, faces: state.stats.faces, look: DEFAULT_LOOK })
+      .then((id) => setSave({ status: "saved", id }), (e: unknown) => setSave({ status: e instanceof Error && e.message === "quota" ? "quota" : "failed" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+  const rememberLook = (look: Look) => {
+    if (save.id) void browserRepo()?.saveLook(save.id, look);
+  };
   const canRun = photo !== null && verdict !== null && verdict.fast !== "blocked";
 
   function stageText(): { text: string; value: number | undefined } {
@@ -93,13 +118,18 @@ export function Fast3dPanel({ t, photo, verdict }: { t: Translate; photo: PhotoI
               {t("capture.multi", { n: state.stats.parts })}
             </p>
           )}
+          {(save.status === "saved" || save.status === "quota" || save.status === "failed") && (
+            <p role={save.status === "saved" ? "status" : "alert"} className={save.status === "saved" ? "capture__muted" : "capture__problem"} data-save={save.status}>
+              {t(save.status === "saved" ? "capture.saved" : save.status === "quota" ? "capture.saveFailed.quota" : "capture.saveFailed")}
+            </p>
+          )}
           <p className="capture__muted">{t("capture.stats", { v: state.stats.vertices, f: state.stats.faces, g: state.stats.gridSize, s: state.seconds.toFixed(1) })}</p>
           <figure className="capture__shown">
             <img src={state.previewUrl} alt="" width={160} height={160} />
             <figcaption className="capture__muted">{t("capture.shown")}</figcaption>
           </figure>
           <Suspense fallback={<p role="status">{t("capture.checking")}</p>}>
-            <ModelStudio t={t} glb={state.glb} baseName={baseName(photo?.name ?? "model")} />
+            <ModelStudio t={t} glb={state.glb} baseName={baseName(photo?.name ?? "model")} onLookChange={rememberLook} />
           </Suspense>
           <p>
             <button type="button" className="capture__button" onClick={() => saveBlob(new Blob([state.glb as BlobPart], { type: "model/gltf-binary" }), `${baseName(photo?.name ?? "model")}.glb`)}>

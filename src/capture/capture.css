@@ -208,3 +208,26 @@
   align-items: center;
   gap: 6px;
 }
+
+.capture__projects {
+  display: grid;
+  gap: 10px;
+}
+.capture__project {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.capture__project .capture__info {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.capture__opened {
+  display: grid;
+  gap: 10px;
+}
+.capture__thumb {
+  border-radius: var(--radius-card);
+  object-fit: cover;
+}

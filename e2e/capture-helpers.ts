@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { gotoApp } from "./fixtures";
 import { writeGlb } from "../src/capture/glb";
 import type { UploadFile } from "./fixtures";
 
@@ -49,4 +50,48 @@ export function boxGlb(): Buffer {
   const f = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 6, 2, 3, 7, 6, 1, 2, 6, 1, 6, 5, 0, 4, 7, 0, 7, 3];
   const colors = v.map((_, i) => (i % 3 === 0 ? 0.8 : i % 3 === 1 ? 0.3 : 0.2));
   return Buffer.from(writeGlb({ positions: new Float32Array(v), indices: new Uint32Array(f), colors: new Float32Array(colors) }));
+}
+
+export type Mode = "ok" | "fail" | "hang";
+
+function fakeWorkerSource(mode: Mode, glb: Buffer): string {
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  return `
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const GLB = b64(${JSON.stringify(glb.toString("base64"))});
+const PNG = b64(${JSON.stringify(png)});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+self.onmessage = async (e) => {
+  const { id } = e.data;
+  const say = (m) => self.postMessage({ id, ...m });
+  say({ type: "progress", stage: "waiting", fraction: 0 });
+  if (${JSON.stringify(mode)} === "hang") return;
+  await sleep(150);
+  say({ type: "progress", stage: "download", fraction: 0.5, cached: false });
+  await sleep(250);
+  for (const stage of ["decode", "cutout", "triplane", "grid", "mesh"]) {
+    say({ type: "progress", stage, fraction: 0 });
+    await sleep(250);
+    say({ type: "progress", stage, fraction: 1 });
+  }
+  if (${JSON.stringify(mode)} === "fail") return say({ type: "error", code: "model_unavailable" });
+  say({ type: "done", glb: GLB, preview: new Blob([PNG], { type: "image/png" }), stats: { vertices: 8, faces: 12, parts: 1, gridSize: 192, size: [0.6, 0.8, 0.4], subject: { x0: 0, y0: 0, x1: 1, y1: 1 }, timingsMs: { decode: 1, cutout: 1, triplane: 1, grid: 1, mesh: 1 } } });
+};
+`;
+}
+
+/** A page that has "WebGPU" (a stub, enough for the device check) and runs `mode` instead of the real worker. */
+export async function fakeCapture(page: Page, mode: Mode) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", {
+      configurable: true,
+      value: { requestAdapter: async () => ({ info: { vendor: "test", architecture: "stub" }, limits: { maxBufferSize: 2 ** 32, maxStorageBufferBindingSize: 2 ** 30 } }) },
+    });
+  });
+  const glb = boxGlb();
+  await page.route("**/assets/fast3d.worker-*.js", (route) => route.fulfill({ contentType: "text/javascript", body: fakeWorkerSource(mode, glb) }));
+  await gotoApp(page);
+  await page.getByRole("tab", { name: "3D Capture" }).click();
+  await page.locator('input[type="file"]:not([accept*=".glb"])').setInputFiles(await photo(page, "thing.jpg", "sharp"));
+  await page.waitForFunction(() => !document.querySelector('.capture__photo[data-level="checking"]'));
 }
