@@ -36,8 +36,17 @@ export function parseModelsLock(text) {
     if (typeof m.url !== "string" || !m.url.startsWith("https://")) throw new Error(`models.lock: ${m.id} url must be https`);
     if (!ALLOWED_LICENSES.has(m.license?.spdx)) throw new Error(`models.lock: ${m.id} licence ${m.license?.spdx} is not in the allow-list (${[...ALLOWED_LICENSES].join(", ")})`);
     if (typeof m.license.file !== "string" || m.license.file.includes("..")) throw new Error(`models.lock: ${m.id} licence file path`);
+    if (m.requires !== undefined && m.requires !== "capture") throw new Error(`models.lock: ${m.id} requires must be "capture" when present`);
   }
   return lock;
+}
+
+/**
+ * The models this build serves. A model with `requires: "capture"` belongs to 3D Capture (hundreds of MB) and is
+ * only fetched when the build is made with VITE_CAPTURE=1, so the default deploy does not grow.
+ */
+export function selectModels(lock, env = process.env) {
+  return lock.models.filter((m) => m.requires === undefined || (m.requires === "capture" && env.VITE_CAPTURE === "1"));
 }
 
 export function isUpToDate({ model, outDir }) {
@@ -127,7 +136,10 @@ async function main() {
   }
   const lock = parseModelsLock(fs.readFileSync(path.join(root, "models.lock"), "utf8"));
   fs.mkdirSync(cacheDir, { recursive: true });
-  for (const model of lock.models) {
+  const chosen = selectModels(lock, process.env);
+  const left = lock.models.length - chosen.length;
+  if (left > 0) console.log(`models: ${left} model(s) for 3D Capture left out (build with VITE_CAPTURE=1 to include them)`);
+  for (const model of chosen) {
     if (isUpToDate({ model, outDir })) {
       console.log(`models: ${model.id} is up to date`);
       continue;

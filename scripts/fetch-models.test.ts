@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { EventEmitter } from "node:events";
 // @ts-expect-error plain ESM script without types
-import { download, installModel, isUpToDate, parseModelsLock, splitParts, MAX_PART_BYTES } from "./fetch-models.mjs";
+import { download, installModel, isUpToDate, parseModelsLock, selectModels, splitParts, MAX_PART_BYTES } from "./fetch-models.mjs";
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const MiB = 1024 * 1024;
@@ -109,7 +109,7 @@ describe("parseModelsLock", () => {
   });
   it("reads the real models.lock", () => {
     const real = parseModelsLock(fs.readFileSync(new URL("../models.lock", import.meta.url), "utf8"));
-    expect(real.models.map((m: { id: string }) => m.id)).toEqual(["isnet-general-use", "realesr-general-x4v3", "u2netp"]);
+    expect(real.models.map((m: { id: string }) => m.id)).toEqual(["isnet-general-use", "realesr-general-x4v3", "u2netp", "triposr-triplane", "triposr-triplane-data", "triposr-decoder"]);
   });
 });
 
@@ -167,5 +167,32 @@ describe("download", () => {
     await expect(download("http://example.test/m.onnx", 10)).rejects.toThrow(/https/);
     const get = fake((res) => Object.assign(res, { statusCode: 404 }));
     await expect(download("https://example.test/m.onnx", 10, { get: (u: URL, o: object, cb: (r: never) => void) => get(u, o, ((r: { statusCode: number }) => { r.statusCode = 404; cb(r as never); }) as never) })).rejects.toThrow(/HTTP 404/);
+  });
+});
+
+describe("selectModels (models that belong to a build-time feature)", () => {
+  const lock = {
+    models: [
+      { id: "always", requires: undefined },
+      { id: "needs-capture", requires: "capture" },
+    ],
+  };
+  it("leaves out the 3D Capture models unless the build is made with VITE_CAPTURE=1, so the default deploy does not grow", () => {
+    expect(selectModels(lock, {}).map((m: { id: string }) => m.id)).toEqual(["always"]);
+    expect(selectModels(lock, { VITE_CAPTURE: "0" }).map((m: { id: string }) => m.id)).toEqual(["always"]);
+    expect(selectModels(lock, { VITE_CAPTURE: "1" }).map((m: { id: string }) => m.id)).toEqual(["always", "needs-capture"]);
+  });
+  it("parseModelsLock only accepts a known `requires` value", () => {
+    const text = (requires: unknown) => JSON.stringify({ version: 1, models: [{ ...model(Buffer.from("x")), url: "https://example.org/x", requires }] });
+    expect(() => parseModelsLock(text("capture"))).not.toThrow();
+    expect(() => parseModelsLock(text(undefined))).not.toThrow();
+    expect(() => parseModelsLock(text("everything"))).toThrow(/requires/);
+  });
+  it("the real models.lock keeps every model the converter needs outside the flag", () => {
+    const real = parseModelsLock(fs.readFileSync("models.lock", "utf8"));
+    const base = selectModels(real, {}).map((m: { id: string }) => m.id);
+    expect(base).toEqual(expect.arrayContaining(["isnet-general-use", "u2netp", "realesr-general-x4v3"]));
+    expect(base.some((id: string) => id.startsWith("triposr"))).toBe(false);
+    expect(selectModels(real, { VITE_CAPTURE: "1" }).map((m: { id: string }) => m.id)).toEqual(expect.arrayContaining(["triposr-triplane", "triposr-triplane-data", "triposr-decoder"]));
   });
 });

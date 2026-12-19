@@ -31,6 +31,36 @@
       "license": { "spdx": "Apache-2.0", "source": "https://github.com/xuebinqin/U-2-Net", "file": "licenses/u2netp.LICENSE" },
       "input": { "name": "input.1", "layout": "NCHW", "channels": "RGB", "w": 320, "h": 320, "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225] },
       "output": { "name": "first output", "shape": [1, 1, 320, 320], "post": "min-max" }
+    },
+    {
+      "id": "triposr-triplane",
+      "feature": "3d-capture",
+      "requires": "capture",
+      "url": "https://huggingface.co/cgb/triposr-onnx-webgpu/resolve/6f63d20348a169e9a2f04bdd8c520816dd3200e0/triplane_q8.onnx",
+      "sha256": "7721f5a45e79e02de8c6e909c21fb8e922fd0b594038a8fc1cfefa42c79ad6d5",
+      "bytes": 885712,
+      "license": { "spdx": "MIT", "source": "https://github.com/VAST-AI-Research/TripoSR", "file": "licenses/triposr.LICENSE" },
+      "note": "Graph of the TripoSR image encoder and triplane head (int8 weight-only, block 32); its weights are in triposr-triplane-data (ONNX external data). Community export of TripoSR (MIT) containing the DINO ViT-B/16 encoder (Apache-2.0)."
+    },
+    {
+      "id": "triposr-triplane-data",
+      "feature": "3d-capture",
+      "requires": "capture",
+      "url": "https://huggingface.co/cgb/triposr-onnx-webgpu/resolve/6f63d20348a169e9a2f04bdd8c520816dd3200e0/triplane_q8.onnx.data",
+      "sha256": "50bf9b1c1218dc2c7fb6051d0d2cb7a48a1c5f75cc86e67a9d0e09a931298e35",
+      "bytes": 483785728,
+      "license": { "spdx": "MIT", "source": "https://github.com/VAST-AI-Research/TripoSR", "file": "licenses/triposr.LICENSE" },
+      "note": "External weights file of triposr-triplane (461 MiB); the graph refers to it by the name triplane_q8.onnx.data."
+    },
+    {
+      "id": "triposr-decoder",
+      "feature": "3d-capture",
+      "requires": "capture",
+      "url": "https://huggingface.co/cgb/triposr-onnx-webgpu/resolve/6f63d20348a169e9a2f04bdd8c520816dd3200e0/decoder.onnx",
+      "sha256": "6ff43581f1d2b46aa61764c2729a8d33985b51cb6c8088cf36ffee3fd70355eb",
+      "bytes": 173796,
+      "license": { "spdx": "MIT", "source": "https://github.com/VAST-AI-Research/TripoSR", "file": "licenses/triposr.LICENSE" },
+      "note": "Triplane features (120) to density and colour; the activations are inside the graph."
     }
   ]
 }
