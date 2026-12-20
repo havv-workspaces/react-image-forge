@@ -184,3 +184,90 @@ test("a build cut off by a reload resumes from its checkpoints without solving t
   await expect(page.locator(".capture__saved li")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// Milestone 2.5, cancelling and sharing the GPU. By hand: VITE_CAPTURE=1 OC_REAL=1 pnpm exec playwright test capture-real -g "cancel|second tab" --project=edge
+async function maskedFrames(page: import("@playwright/test").Page) {
+  await gotoApp(page);
+  await page.getByRole("tab", { name: "3D Capture" }).click();
+  await page.locator('input[type="file"][accept^="video"]').setInputFiles(VIDEO);
+  await expect(page.locator(".capture__video")).toHaveAttribute("data-status", "done", { timeout: 3 * 60_000 });
+  await page.getByRole("button", { name: "Cut out the object in every frame" }).click();
+  await expect(page.locator(".capture__masks")).toHaveAttribute("data-status", "done", { timeout: 8 * 60_000 });
+}
+const heldLocks = (page: import("@playwright/test").Page) => page.evaluate(async () => ((await navigator.locks.query()).held ?? []).map((l) => l.name ?? ""));
+
+test("cancelling during the camera solve and during training lets the GPU go, keeps what was saved, and the build can be resumed", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "edge", "one desktop Edge run is enough");
+  test.setTimeout(20 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await maskedFrames(page);
+  const hq = page.locator(".capture__hq");
+  const build = page.getByRole("button", { name: "Build the high-quality 3D (splat)" });
+  const noGpuLocks = async () => expect.poll(async () => (await heldLocks(page)).filter((n) => n === "gpu-heavy" || n.startsWith("oc-job:")), { timeout: 20_000, message: "the GPU lock and the job lock are let go" }).toEqual([]);
+
+  // 1. cancelled while the cameras are being found
+  await build.click();
+  await expect(hq).toHaveAttribute("data-step", "solve", { timeout: 60_000 });
+  expect(await heldLocks(page)).toContain("gpu-heavy");
+  await hq.getByRole("button", { name: "Cancel" }).click();
+  await expect(hq).toHaveAttribute("data-status", "idle");
+  await noGpuLocks();
+  const row = page.locator(".capture__saved li").first();
+  await expect(row).toContainText("1 of 3 steps saved", { timeout: 20_000 });
+  expect(await row.getAttribute("data-state")).toBe("cancelled");
+
+  // 2. resumed: the frames come from the checkpoint; cancelled again once training has begun
+  await row.getByRole("button", { name: "Resume" }).click();
+  await expect(hq).toHaveAttribute("data-step", "train", { timeout: 5 * 60_000 });
+  await hq.getByRole("button", { name: "Cancel" }).click();
+  await expect(hq).toHaveAttribute("data-status", "idle");
+  await noGpuLocks();
+  await expect(page.locator(".capture__saved li").first()).toContainText("2 of 3 steps saved", { timeout: 20_000 });
+  expect(await page.locator(".capture__saved li").first().getAttribute("data-state")).toBe("cancelled");
+
+  // 3. and it still finishes, without solving the cameras a second time
+  await page.locator(".capture__saved li").first().getByRole("button", { name: "Resume" }).click();
+  await expect(hq).toHaveAttribute("data-status", "done", { timeout: 10 * 60_000 });
+  const stats = JSON.parse((await hq.getAttribute("data-stats")) ?? "null");
+  console.log(`cancel/resume: ${JSON.stringify(stats)}`);
+  expect(stats.seconds.solve).toBeUndefined();
+  expect(stats.registered / stats.frames).toBeGreaterThanOrEqual(0.9);
+  await noGpuLocks();
+  expect(errors).toEqual([]);
+});
+
+test("a second tab sees a running build as running (not cut off) and its own GPU job waits for the build", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "edge", "one desktop Edge run is enough");
+  test.setTimeout(20 * 60_000);
+  const errors: string[] = [];
+  const other = await context.newPage();
+  for (const p of [page, other]) p.on("pageerror", (e) => errors.push(String(e)));
+  await maskedFrames(page);
+  await page.getByRole("button", { name: "Build the high-quality 3D (splat)" }).click();
+  await expect(page.locator(".capture__hq")).toHaveAttribute("data-step", "train", { timeout: 5 * 60_000 });
+  const built = page.waitForFunction(() => document.querySelector(".capture__hq")?.getAttribute("data-status") === "done", null, { timeout: 10 * 60_000 }).then(() => Date.now());
+
+  // the other tab: the build is listed as running, with its buttons off, and is not marked "interrupted"
+  await gotoApp(other);
+  await other.getByRole("tab", { name: "3D Capture" }).click();
+  const row = other.locator(".capture__saved li").first();
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  expect(await row.getAttribute("data-state")).toBe("running");
+  await expect(row.getByRole("button", { name: "Resume" })).toBeDisabled();
+  await expect(row.getByRole("button", { name: "Delete" })).toBeDisabled();
+
+  // and a GPU job there queues behind the build instead of fighting it
+  await other.getByRole("tab", { name: "Remove background" }).click();
+  await other.locator('input[type="file"]').first().setInputFiles(PHOTO);
+  await expect.poll(() => other.evaluate(async () => ((await navigator.locks.query()).pending ?? []).some((l) => l.name === "gpu-heavy")), { timeout: 60_000, message: "the second tab queues for gpu-heavy" }).toBe(true);
+  const removed = other.waitForSelector('ul.rows > li.job button:has-text("Download")', { timeout: 10 * 60_000 }).then(() => Date.now());
+  const [builtAt, removedAt] = await Promise.all([built, removed]);
+  expect(removedAt, "the background removal finished after the build").toBeGreaterThanOrEqual(builtAt);
+
+  // once finished the build is a saved one, openable from either tab
+  await other.reload();
+  await other.getByRole("tab", { name: "3D Capture" }).click();
+  await expect(other.locator(".capture__saved li").first()).toContainText("3 of 3 steps saved", { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
