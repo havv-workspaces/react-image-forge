@@ -1,12 +1,16 @@
 import { saveBlob } from "@workspaces/shared";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { Key, Translate } from "../../i18n";
 import { errorKey } from "../progress";
 import { zipFiles } from "../../lib/zip";
 import type { ExtractedFrame } from "./extract";
 import { VIDEO_LIMITS } from "./frames";
-import { useFrameMasks } from "./useFrameMasks";
+import type { TrainPreset } from "../splat/trainPlan";
+import { useSplatTrain } from "../splat/useSplatTrain";
+import { useFrameMasks, type MaskedFrame } from "./useFrameMasks";
 import { useVideoFrames } from "./useVideoFrames";
+
+const ModelStudio = lazy(() => import("../export/ModelStudio"));
 
 const baseName = (name: string) => name.replace(/\.[^./\\]+$/, "") || "video";
 
@@ -95,6 +99,7 @@ export function VideoPanel({ t }: { t: Translate }) {
             </button>
           </p>
           <MasksBlock t={t} frames={state.result.frames} masks={masks} />
+          {masks.state.status === "done" && masks.state.kept.length >= 8 && <HqBlock t={t} kept={masks.state.kept} name={baseName(state.name)} />}
         </>
       )}
     </section>
@@ -148,6 +153,72 @@ function MasksBlock({ t, frames, masks }: { t: Translate; frames: ExtractedFrame
               {t("capture.masks.few", { n: state.kept.length })}
             </p>
           )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function HqBlock({ t, kept, name }: { t: Translate; kept: readonly MaskedFrame[]; name: string }) {
+  const { state, start, cancel } = useSplatTrain();
+  const [preset, setPreset] = useState<TrainPreset>("draft");
+  const p = state.status === "running" ? state.progress : null;
+  const stageText = () => {
+    if (!p) return "";
+    if (p.stage === "waiting") return t("capture.hq.waiting");
+    if (p.stage === "train") return t("capture.hq.train", { i: p.iter ?? 0, n: preset === "high" ? 30000 : 8000, k: p.splats ?? 0 });
+    if (p.stage === "seed") return t("capture.hq.seed");
+    if (p.stage === "decode") return t("capture.hq.decode");
+    return t("capture.hq.solve");
+  };
+  return (
+    <div className="capture__hq" data-status={state.status} data-stats={state.status === "done" ? JSON.stringify(state.stats) : undefined}>
+      <p className="capture__muted">{t("capture.hq.hint")}</p>
+      {state.status !== "running" && (
+        <p>
+          <select value={preset} onChange={(e) => setPreset(e.target.value as TrainPreset)} aria-label={t("capture.hq.run")}>
+            <option value="draft">{t("capture.hq.draft")}</option>
+            <option value="high">{t("capture.hq.high")}</option>
+          </select>{" "}
+          <button type="button" className="capture__button" onClick={() => void start(kept, preset)}>
+            {t("capture.hq.run")}
+          </button>
+        </p>
+      )}
+      {p && (
+        <>
+          <p role="status">{stageText()}</p>
+          <progress className="capture__bar" max={1} value={p.stage === "waiting" ? undefined : p.fraction} aria-label={t("capture.hq.run")} />
+          <p>
+            <button type="button" className="capture__button capture__button--quiet" onClick={cancel}>
+              {t("capture.cancel")}
+            </button>
+          </p>
+        </>
+      )}
+      {state.status === "failed" && (
+        <p className="capture__problem" role="alert">
+          {t(errorKey(state.code))}
+        </p>
+      )}
+      {state.status === "done" && (
+        <>
+          <p role="status" className="capture__verdict capture__verdict--ready">
+            {t("capture.hq.done", { n: state.stats.splats, r: state.stats.registered, f: state.stats.frames, s: Math.round(Object.values(state.stats.seconds).reduce((a, b) => a + b, 0)) })}
+          </p>
+          {state.stats.poses === "few_poses" && (
+            <p role="note" className="capture__problem">
+              {t("capture.hq.few", { r: state.stats.registered, f: state.stats.frames })}
+            </p>
+          )}
+          <p>
+            <button type="button" className="capture__button capture__button--quiet" onClick={() => saveBlob(new Blob([state.ply as BlobPart], { type: "application/octet-stream" }), `${name}-splat.ply`)}>
+              {t("capture.hq.download")}
+            </button>
+          </p>
+          <Suspense fallback={<p role="status">{t("capture.checking")}</p>}>
+            <ModelStudio key={state.ply.byteLength} t={t} splat={state.ply} baseName={name} busy={false} />
+          </Suspense>
         </>
       )}
     </div>

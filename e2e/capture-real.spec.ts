@@ -101,3 +101,35 @@ test("the frames of a real video all get a mask in one batch, with one model loa
   expect(names.filter((n) => n.startsWith("masks/"))).toHaveLength(kept);
   expect(names.filter((n) => /^frame-\d+\.jpg$/.test(n))).toHaveLength(kept);
 });
+
+// Milestone 2.5: the whole high-quality chain on a real video, in the GPU worker: frames -> masks -> camera solve -> training -> splat in the viewer.
+//   OC_REAL_PRESET=high for the 30,000 step run (default: the draft).
+test("a real video becomes a trained splat in the GPU worker: cameras found, splat shown and downloadable", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "edge", "one desktop Edge run is enough");
+  test.setTimeout(20 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await gotoApp(page);
+  await page.getByRole("tab", { name: "3D Capture" }).click();
+  await page.locator('input[type="file"][accept^="video"]').setInputFiles(VIDEO);
+  await expect(page.locator(".capture__video")).toHaveAttribute("data-status", "done", { timeout: 3 * 60_000 });
+  await page.getByRole("button", { name: "Cut out the object in every frame" }).click();
+  await expect(page.locator(".capture__masks")).toHaveAttribute("data-status", "done", { timeout: 8 * 60_000 });
+
+  if (process.env.OC_REAL_PRESET === "high") await page.getByLabel("Build the high-quality 3D (splat)").selectOption("high");
+  const t0 = Date.now();
+  await page.getByRole("button", { name: "Build the high-quality 3D (splat)" }).click();
+  const hq = page.locator(".capture__hq");
+  await expect(hq).toHaveAttribute("data-status", /done|failed/, { timeout: 15 * 60_000 });
+  const wall = (Date.now() - t0) / 1000;
+  expect(await hq.getAttribute("data-status"), await hq.innerText()).toBe("done");
+  const stats = JSON.parse((await hq.getAttribute("data-stats")) ?? "null");
+  console.log(`hq: wall ${wall.toFixed(1)} s; ${JSON.stringify(stats)}`);
+  expect(stats.registered / stats.frames).toBeGreaterThanOrEqual(0.9);
+  expect(stats.splats).toBeGreaterThan(10_000);
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), page.getByRole("button", { name: "Download the splat (.ply)" }).click()]);
+  const file = await readFile((await dl.path())!);
+  expect(file.subarray(0, 3).toString()).toBe("ply");
+  await expect(page.locator(".capture__hq canvas")).toBeVisible({ timeout: 60_000 });
+  expect(errors).toEqual([]);
+});

@@ -29,6 +29,8 @@ const ERRORS = {
   unsupported: "capture.err.unsupported",
   worker_timeout: "capture.err.worker_timeout",
   worker_crashed: "capture.err.worker_crashed",
+  no_poses: "capture.err.no_poses",
+  too_few_frames: "capture.err.too_few_frames",
   ai_failed: "capture.err.ai_failed",
 } as const satisfies Record<string, Key>;
 
