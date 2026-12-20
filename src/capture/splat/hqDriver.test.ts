@@ -43,8 +43,9 @@ describe("createHqDriver", () => {
     const p = d.solve((f) => seen.push(f));
     await vi.waitFor(() => expect(w.sent.map((m) => m.op)).toEqual(["open", "solve"]));
     w.say({ type: "progress", stage: "match", fraction: 0.4 });
-    w.say({ type: "done", value: { op: "solve", recon: Uint8Array.of(1), registered: 9, total: 10 } });
-    expect(await p).toEqual({ recon: Uint8Array.of(1), registered: 9, total: 10 });
+    const coverage = { arcDeg: 340, elevationSpreadDeg: 5, verdict: "full" as const };
+    w.say({ type: "done", value: { op: "solve", recon: Uint8Array.of(1), registered: 9, total: 10, coverage } });
+    expect(await p).toEqual({ recon: Uint8Array.of(1), registered: 9, total: 10, coverage });
     expect(seen).toEqual([0.4]);
   });
   it("asks for training with the preset's iteration count and returns the .ply", async () => {

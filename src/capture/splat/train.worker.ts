@@ -7,6 +7,7 @@
 import { allowOwnOriginWorkerUrls } from "../../forge/avif-threads";
 import { withGpuLock } from "../../lib/gpuLock";
 import { createSession, undistortFrames, type SplatRecon, type SplatSession } from "../third_party/splatjs/session.js";
+import { orbitCoverage, type PoseLike } from "./orbitCoverage";
 import { packValue, unpackValue } from "./pack";
 import type { HqRequest, HqResponse, HqValue } from "./trainProtocol";
 
@@ -57,7 +58,7 @@ async function handle(req: HqRequest): Promise<HqValue> {
       const bar = forward((f) => say("solve", f));
       s.on("stage", (e) => e.stage !== "decode" && e.stage !== "seed" && e.stage !== "train" && e.total > 0 && bar(e.stage === "solved" ? 1 : Math.min(0.95, e.done / e.total)));
       const recon = await s.solve();
-      return { op: "solve", recon: packValue(recon), registered: recon.cams.length, total: s.frames.length };
+      return { op: "solve", recon: packValue(recon), registered: recon.cams.length, total: s.frames.length, coverage: orbitCoverage(recon.cams as unknown as PoseLike[]) };
     }
     case "useRecon": {
       const s = need();

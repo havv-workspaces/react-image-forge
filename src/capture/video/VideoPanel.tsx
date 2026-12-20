@@ -6,6 +6,7 @@ import { zipFiles } from "../../lib/zip";
 import type { ExtractedFrame } from "./extract";
 import { VIDEO_LIMITS } from "./frames";
 import type { TrainPreset } from "../splat/trainPlan";
+import type { OrbitCoverage } from "../splat/orbitCoverage";
 import { useHqBuild, type SavedBuild } from "../splat/useHqBuild";
 import { useFrameMasks, type MaskedFrame } from "./useFrameMasks";
 import { useVideoFrames } from "./useVideoFrames";
@@ -160,6 +161,16 @@ function MasksBlock({ t, frames, masks }: { t: Translate; frames: ExtractedFrame
   );
 }
 
+/** Tells the user when the video went round only part of the object: the splat is only right from the sides that were filmed. */
+function CoverageNote({ t, coverage }: { t: Translate; coverage: OrbitCoverage }) {
+  if (coverage.verdict === "full") return null;
+  return (
+    <p role="note" className="capture__problem" data-coverage={coverage.verdict}>
+      {t(coverage.verdict === "narrow" ? "capture.hq.coverage.narrow" : "capture.hq.coverage.partial", { arc: Math.round(coverage.arcDeg) })}
+    </p>
+  );
+}
+
 const STEPS = 3;
 
 function HqBlock({ t, hq, kept, name }: { t: Translate; hq: ReturnType<typeof useHqBuild>; kept?: readonly MaskedFrame[]; name: string }) {
@@ -197,6 +208,7 @@ function HqBlock({ t, hq, kept, name }: { t: Translate; hq: ReturnType<typeof us
           </p>
         </>
       )}
+      {running?.coverage && <CoverageNote t={t} coverage={running.coverage} />}
       {state.status === "failed" && (
         <p className="capture__problem" role="alert">
           {t(errorKey(state.code))}
@@ -219,6 +231,7 @@ function HqResultView({ t, hq, name }: { t: Translate; hq: ReturnType<typeof use
           <p role="status" className="capture__verdict capture__verdict--ready">
             {t("capture.hq.done", { n: state.result.splats, r: state.result.registered, f: state.result.frames, s: Math.round(Object.values(state.result.seconds).reduce((a, b) => a + b, 0)) })}
           </p>
+          {state.result.coverage && <CoverageNote t={t} coverage={state.result.coverage} />}
           {state.result.registered / state.result.frames < 0.9 && (
             <p role="note" className="capture__problem">
               {t("capture.hq.few", { r: state.result.registered, f: state.result.frames })}

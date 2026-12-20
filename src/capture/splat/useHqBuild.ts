@@ -8,6 +8,7 @@ import { memoryBlobs } from "../storage/memory";
 import { opfsBlobs } from "../storage/opfs";
 import type { BlobStore } from "../storage/types";
 import type { MaskedFrame } from "../video/useFrameMasks";
+import type { OrbitCoverage } from "./orbitCoverage";
 import { readSplatPly } from "./ply";
 import { createHqDriver, type HqWorkerLike } from "./hqDriver";
 import type { TrainPreset } from "./trainPlan";
@@ -17,12 +18,14 @@ export interface HqResult {
   frames: number;
   registered: number;
   splats: number;
+  /** How much of a circle the cameras went around the object (missing in builds saved before it was measured). */
+  coverage?: OrbitCoverage;
   /** Seconds each step took in this run (empty when the build is opened from the saved ones). */
   seconds: Partial<Record<"frames" | "solve" | "train", number>>;
 }
 export type HqState =
   | { status: "idle" }
-  | { status: "running"; jobId: string; step: string; overall: number; waiting: boolean; iter?: number; splats?: number; preset: TrainPreset }
+  | { status: "running"; jobId: string; step: string; overall: number; waiting: boolean; iter?: number; splats?: number; preset: TrainPreset; coverage?: OrbitCoverage }
   | { status: "done"; jobId: string; result: HqResult }
   | { status: "failed"; jobId: string; code: string };
 /** A build kept in this browser: finished (open it) or cut off (resume it). */
@@ -78,9 +81,10 @@ export function useHqBuild() {
       let detail: { iter?: number; splats?: number } = {};
       let waiting = false;
       let overall = 0;
+      let coverage: OrbitCoverage | undefined;
       const seconds: HqResult["seconds"] = {};
       const began: Record<string, number> = {};
-      const push = () => !ac.signal.aborted && setState({ status: "running", jobId: id, step, overall, waiting, preset, ...detail });
+      const push = () => !ac.signal.aborted && setState({ status: "running", jobId: id, step, overall, waiting, preset, ...detail, ...(coverage ? { coverage } : {}) });
       const driver = createHqDriver(defaultWorker, {
         signal: ac.signal,
         onWaiting: () => {
@@ -104,7 +108,16 @@ export function useHqBuild() {
               if (e.type === "step") {
                 step = e.step;
                 if (e.state === "running") began[e.step] = e.ts;
-                else if (e.state === "succeeded" && began[e.step] !== undefined) seconds[e.step as keyof HqResult["seconds"]] = Math.round((e.ts - began[e.step]!) / 100) / 10;
+                else if (e.state === "succeeded") {
+                  if (began[e.step] !== undefined) seconds[e.step as keyof HqResult["seconds"]] = Math.round((e.ts - began[e.step]!) / 100) / 10;
+                  if (e.step === "solve") {
+                    // known as soon as the cameras are found: the user can stop before the training if the video went round only part of the object
+                    void cp.get(id, "solve").then((b) => {
+                      coverage = b ? readSolveSummary(b).coverage : undefined;
+                      push();
+                    }).catch(() => undefined);
+                  }
+                }
               } else if (e.type === "progress") {
                 overall = e.overall;
                 waiting = false;
@@ -116,8 +129,8 @@ export function useHqBuild() {
         if (ac.signal.aborted) return;
         if (rec.state !== "succeeded") return setState({ status: "failed", jobId: id, code: rec.state === "cancelled" ? "aborted" : (rec.error ?? "ai_failed") });
         const ply = (await cp.get(id, "train"))!;
-        const { registered, total } = readSolveSummary((await cp.get(id, "solve"))!);
-        setState({ status: "done", jobId: id, result: { ply, frames: total, registered, splats: readSplatPly(ply).count, seconds } });
+        const { registered, total, coverage: cov } = readSolveSummary((await cp.get(id, "solve"))!);
+        setState({ status: "done", jobId: id, result: { ply, frames: total, registered, splats: readSplatPly(ply).count, seconds, ...(cov ? { coverage: cov } : {}) } });
       } catch (e) {
         if (!ac.signal.aborted) setState({ status: "failed", jobId: id, code: e instanceof Error && e.message === "job_busy" ? "job_busy" : "ai_failed" });
       } finally {
@@ -138,8 +151,8 @@ export function useHqBuild() {
         const ply = await cp.get(b.id, "train");
         const solve = await cp.get(b.id, "solve");
         if (!ply || !solve) return setState({ status: "failed", jobId: b.id, code: "ai_failed" });
-        const { registered, total } = readSolveSummary(solve);
-        setState({ status: "done", jobId: b.id, result: { ply, frames: total, registered, splats: readSplatPly(ply).count, seconds: {} } });
+        const { registered, total, coverage } = readSolveSummary(solve);
+        setState({ status: "done", jobId: b.id, result: { ply, frames: total, registered, splats: readSplatPly(ply).count, seconds: {}, ...(coverage ? { coverage } : {}) } });
       } catch {
         setState({ status: "failed", jobId: b.id, code: "ai_failed" });
       }

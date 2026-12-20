@@ -14,6 +14,8 @@ export interface CleanupOptions {
   minOpacity?: number;
   /** Drop splats whose largest axis (world units) is above this. Default: no limit. */
   maxScale?: number;
+  /** Drop "needles": splats whose longest axis is more than this many times their middle one (a flat disc has two long axes and stays). Default: off. */
+  maxAspect?: number;
   /** Cell size for the connected-parts step; 0 turns the step off. Default 0. */
   voxel?: number;
   /** A connected part smaller than this share of the biggest one is dropped. Default 0.05. */
@@ -24,6 +26,7 @@ export interface CleanupStats {
   outsideBox: number;
   lowOpacity: number;
   tooLarge: number;
+  needles: number;
   detached: number;
   kept: number;
 }
@@ -114,7 +117,7 @@ function connectedKeep(s: Splats, ids: number[], voxelIn: number, share: number)
 export function cleanupSplats(s: Splats, opt: CleanupOptions): { splats: Splats; stats: CleanupStats } {
   const minOpacity = opt.minOpacity ?? 0.05;
   const maxScale = opt.maxScale ?? Infinity;
-  const stats: CleanupStats = { input: s.count, outsideBox: 0, lowOpacity: 0, tooLarge: 0, detached: 0, kept: 0 };
+  const stats: CleanupStats = { input: s.count, outsideBox: 0, lowOpacity: 0, tooLarge: 0, needles: 0, detached: 0, kept: 0 };
   let ids: number[] = [];
   for (let i = 0; i < s.count; i++) {
     const p = s.position;
@@ -124,8 +127,11 @@ export function cleanupSplats(s: Splats, opt: CleanupOptions): { splats: Splats;
       if (out) { stats.outsideBox++; continue; }
     }
     if (sigmoid(s.opacity[i]!) < minOpacity) { stats.lowOpacity++; continue; }
-    const big = Math.exp(Math.max(s.scale[i * 3]!, s.scale[i * 3 + 1]!, s.scale[i * 3 + 2]!));
-    if (big > maxScale) { stats.tooLarge++; continue; }
+    const a = s.scale[i * 3]!, b = s.scale[i * 3 + 1]!, c = s.scale[i * 3 + 2]!;
+    const top = Math.max(a, b, c);
+    if (Math.exp(top) > maxScale) { stats.tooLarge++; continue; }
+    // scales are logs: the ratio of the longest to the middle axis is exp(longest - middle)
+    if (opt.maxAspect !== undefined && top - (a + b + c - top - Math.min(a, b, c)) > Math.log(opt.maxAspect)) { stats.needles++; continue; }
     ids.push(i);
   }
   const voxel = opt.voxel ?? 0;
@@ -165,5 +171,5 @@ export function autoBox(s: Splats, opt: { trim?: number; margin?: number } = {})
 export function autoCleanupOptions(s: Splats): CleanupOptions {
   const box = autoBox(s, { trim: 0.02, margin: 0.05 });
   const extent = Math.max(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]);
-  return { box, minOpacity: 0.1, maxScale: extent * 0.15, voxel: extent / 20, minComponentShare: 0.05 };
+  return { box, minOpacity: 0.1, maxScale: extent * 0.15, maxAspect: 8, voxel: extent / 20, minComponentShare: 0.05 };
 }

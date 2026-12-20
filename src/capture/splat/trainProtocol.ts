@@ -1,3 +1,5 @@
+import type { OrbitCoverage } from "./orbitCoverage";
+
 export interface TrainFrame {
   name: string;
   /** The whole frame (JPEG): the camera solve needs the background too. */
@@ -19,7 +21,7 @@ export interface TrainSummary {
   iterations: number;
 }
 /** What a finished request hands back. */
-export type HqValue = { op: "open" } | { op: "load" } | { op: "solve"; recon: Uint8Array; registered: number; total: number } | { op: "useRecon" } | { op: "train"; ply: Uint8Array; summary: TrainSummary };
+export type HqValue = { op: "open" } | { op: "load" } | { op: "solve"; recon: Uint8Array; registered: number; total: number; coverage: OrbitCoverage } | { op: "useRecon" } | { op: "train"; ply: Uint8Array; summary: TrainSummary };
 
 /** `waiting`: another job holds the GPU. `fraction` is how far the current request is. */
 export type HqResponse =

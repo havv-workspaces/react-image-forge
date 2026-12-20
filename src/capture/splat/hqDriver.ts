@@ -115,7 +115,7 @@ export function createHqDriver(create: () => HqWorkerLike, opts: HqDriverOptions
     },
     async solve(onProgress) {
       const v = await request<"solve">({ op: "solve" }, onProgress);
-      return { recon: v.recon, registered: v.registered, total: v.total };
+      return { recon: v.recon, registered: v.registered, total: v.total, coverage: v.coverage };
     },
     async useRecon(recon) {
       await request<"useRecon">({ op: "useRecon", recon });

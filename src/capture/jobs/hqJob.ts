@@ -5,6 +5,7 @@
 //   train  : the trained splat (.ply). Training is one step: an interruption in it costs the training, not the solve.
 // The GPU session lives behind `HqDriver` (a worker in the page); this file only decides what runs, in what order, and
 // what is read back from the checkpoints.
+import type { OrbitCoverage } from "../splat/orbitCoverage";
 import { judgePoses } from "../splat/trainPlan";
 import type { TrainPreset } from "../splat/trainPlan";
 import { packValue, unpackValue } from "../splat/pack";
@@ -17,7 +18,7 @@ export interface HqDriver {
   /** Decode the frames in a fresh session (the camera solve and the training both need them). */
   load(frames: TrainFrame[], onProgress: (fraction: number) => void): Promise<void>;
   /** Find the camera of every loaded frame. `recon` is the solve, packed (see splat/pack.ts), to be handed back to `useRecon` later. */
-  solve(onProgress: (fraction: number) => void): Promise<{ recon: Uint8Array; registered: number; total: number }>;
+  solve(onProgress: (fraction: number) => void): Promise<{ recon: Uint8Array; registered: number; total: number; coverage: OrbitCoverage }>;
   /** Continue from a saved solve instead of solving again (the frames must be loaded). */
   useRecon(recon: Uint8Array): Promise<void>;
   /** Seed and train; the result is the splat as .ply bytes. */
@@ -51,11 +52,13 @@ export async function unpackFrames(bytes: Uint8Array): Promise<TrainFrame[]> {
   });
 }
 
-/** How many frames found their camera, read back from the solve checkpoint. */
-export function readSolveSummary(bytes: Uint8Array): { registered: number; total: number } {
-  const v = unpackValue(bytes) as { registered?: unknown; total?: unknown };
+/** How many frames found their camera and how much of a circle they went around, read back from the solve checkpoint (`coverage` is missing in builds saved before it was measured). */
+export function readSolveSummary(bytes: Uint8Array): { registered: number; total: number; coverage?: OrbitCoverage } {
+  const v = unpackValue(bytes) as { registered?: unknown; total?: unknown; coverage?: unknown };
   if (!v || !Number.isInteger(v.registered) || !Number.isInteger(v.total)) throw new Error("pack_corrupt");
-  return { registered: v.registered as number, total: v.total as number };
+  const c = v.coverage as Partial<OrbitCoverage> | undefined;
+  const coverage = c && typeof c.arcDeg === "number" && typeof c.elevationSpreadDeg === "number" && (c.verdict === "full" || c.verdict === "partial" || c.verdict === "narrow") ? (c as OrbitCoverage) : undefined;
+  return { registered: v.registered as number, total: v.total as number, ...(coverage ? { coverage } : {}) };
 }
 function readSolveRecon(bytes: Uint8Array): Uint8Array {
   const v = unpackValue(bytes) as { recon?: unknown };
@@ -108,7 +111,7 @@ export function hqJob({ id, preset, frames, driver }: HqJobOptions): JobSpec {
           const r = await driver.solve((f) => progress(0.2 + f * 0.8));
           if (judgePoses(r.registered, r.total) === "no_poses") throw coded("no_poses");
           hasRecon = true;
-          return packValue({ registered: r.registered, total: r.total, recon: r.recon });
+          return packValue({ registered: r.registered, total: r.total, coverage: r.coverage, recon: r.recon });
         },
       },
       {
