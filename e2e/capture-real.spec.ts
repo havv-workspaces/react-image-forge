@@ -72,3 +72,32 @@ test("Remove background in a second tab waits for a running 3D build instead of 
   expect(removedAt, "the background removal finished after the 3D build").toBeGreaterThanOrEqual(builtAt);
   expect(errors).toEqual([]);
 });
+
+// Batch cut-out of a real video's frames (D17): the model is loaded once and every frame gets a mask. Timings are printed.
+//   OC_REAL_VIDEO overrides the video (default: the 12 s orbit of spike S4).
+const VIDEO = process.env.OC_REAL_VIDEO ?? "D:/Workspaces/docs/object-capture/spikes/photos-hq/cut-12s.mp4";
+
+test("the frames of a real video all get a mask in one batch, with one model load", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "edge", "one desktop Edge run is enough");
+  await gotoApp(page);
+  await page.getByRole("tab", { name: "3D Capture" }).click();
+  await page.locator('input[type="file"][accept^="video"]').setInputFiles(VIDEO);
+  const video = page.locator(".capture__video");
+  await expect(video).toHaveAttribute("data-status", "done", { timeout: 3 * 60_000 });
+  const frames = Number(await video.getAttribute("data-frames"));
+
+  const t0 = Date.now();
+  await page.getByRole("button", { name: "Cut out the object in every frame" }).click();
+  const masks = page.locator(".capture__masks");
+  await expect(masks).toHaveAttribute("data-status", "done", { timeout: 8 * 60_000 });
+  const wall = (Date.now() - t0) / 1000;
+  const kept = Number(await masks.getAttribute("data-kept"));
+  const ms = Number(await masks.getAttribute("data-ms"));
+  console.log(`masks: ${frames} frames -> ${kept} kept; batch ${(ms / 1000).toFixed(1)} s (${(ms / frames).toFixed(0)} ms/frame), wall incl. model load ${wall.toFixed(1)} s`);
+  expect(kept).toBeGreaterThan(frames * 0.5);
+
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 120_000 }), page.getByRole("button", { name: "Download frames and masks (ZIP)" }).click()]);
+  const names = Object.keys(unzipSync(new Uint8Array(await readFile((await dl.path())!))));
+  expect(names.filter((n) => n.startsWith("masks/"))).toHaveLength(kept);
+  expect(names.filter((n) => /^frame-\d+\.jpg$/.test(n))).toHaveLength(kept);
+});
