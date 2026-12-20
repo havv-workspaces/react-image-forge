@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three/examples/jsm/cont
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+import { sortSplatsFor } from "./splatSort";
 import { placeSplats, splatShadow } from "../splat/placement";
 import { readSplatPly } from "../splat/ply";
 import type { ExportFrame } from "./exportZip";
@@ -209,7 +210,7 @@ function ProductScene({ glb, splat, look, preset, apiRef, onError, onReady }: Om
       render: (p, opts) => {
         const bounds = loaded.bounds;
         const cameras = opts.view && controls ? [{ ...specFromPosition(camera.position.toArray() as [number, number, number], controls.target.toArray() as [number, number, number]), fovDeg: DEFAULT_FOV_DEG }] : undefined;
-        const beforeRender = splatState ? (cam: THREE.Camera) => splatState.spark.update({ scene, camera: cam }) : undefined;
+        const beforeRender = splatState ? (cam: THREE.Camera) => sortSplatsFor(splatState.spark, scene, cam) : undefined;
         return renderFrames({ gl, scene, bounds, preset: p, look, cameras, signal: opts.signal, beforeRender, onProgress: opts.onProgress }).finally(invalidate);
       },
     };
