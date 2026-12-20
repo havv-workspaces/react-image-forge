@@ -1,6 +1,6 @@
-import { ArrowLeftRight, Eraser, Maximize2, SlidersHorizontal } from "lucide-react";
+import { ArrowLeftRight, Box, Eraser, Maximize2, SlidersHorizontal } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { MODES, modeFromKey, type Mode } from "../mode";
+import { CAPTURE_ENABLED, modeFromKey, modesFor, type Mode } from "../mode";
 import type { Key, Translate } from "../i18n";
 
 const ICONS: Record<Mode, ReactNode> = {
@@ -8,8 +8,10 @@ const ICONS: Record<Mode, ReactNode> = {
   edit: <SlidersHorizontal size={18} aria-hidden="true" />,
   removeBg: <Eraser size={18} aria-hidden="true" />,
   upscale: <Maximize2 size={18} aria-hidden="true" />,
+  capture: <Box size={18} aria-hidden="true" />,
 };
-const LABELS: Record<Mode, Key> = { convert: "mode.convert", edit: "mode.edit", removeBg: "mode.removeBg", upscale: "mode.upscale" };
+const LABELS: Record<Mode, Key> = { convert: "mode.convert", edit: "mode.edit", removeBg: "mode.removeBg", upscale: "mode.upscale", capture: "mode.capture" };
+const SHOWN = modesFor(CAPTURE_ENABLED);
 
 interface Props {
   t: Translate;
@@ -23,13 +25,13 @@ export function ModeBar({ t, mode, onChange }: Props) {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (!["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
     e.preventDefault();
-    const next = modeFromKey(mode, e.key);
+    const next = modeFromKey(mode, e.key, SHOWN);
     onChange(next);
     document.getElementById(`tab-${next}`)?.focus();
   }
   return (
     <div className="modebar" role="tablist" aria-label={t("mode.label")} onKeyDown={onKeyDown}>
-      {MODES.map((m) => (
+      {SHOWN.map((m) => (
         <button key={m} id={`tab-${m}`} type="button" role="tab" aria-selected={m === mode} aria-controls="mode-panel" tabIndex={m === mode ? 0 : -1} className="modebar__tab" onClick={() => onChange(m)}>
           {ICONS[m]}
           <span>{t(LABELS[m])}</span>

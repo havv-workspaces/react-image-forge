@@ -161,3 +161,22 @@ describe("AiClient", () => {
     await expect(c.run("a", {})).resolves.toEqual({ ok: false, code: "worker_crashed" });
   });
 });
+
+describe("AiClient waiting for the GPU", () => {
+  it("treats a `waiting` message as a sign of life (the watchdog restarts) without telling the page's progress", async () => {
+    vi.useFakeTimers();
+    const onProgress = vi.fn();
+    const c = make(1000);
+    const p = c.run("removeBackground", { file: new Blob() }, { onProgress });
+    await vi.advanceTimersByTimeAsync(0);
+    const w = workers[0]!;
+    const id = w.sent[0]!.id;
+    await vi.advanceTimersByTimeAsync(900);
+    w.reply({ id, type: "progress", phase: "waiting" });
+    await vi.advanceTimersByTimeAsync(900); // 1800 ms in total: past the first limit, inside the restarted one
+    expect(w.terminated).toBe(false);
+    expect(onProgress).not.toHaveBeenCalled();
+    w.reply({ id, type: "done", value: 1 });
+    await expect(p).resolves.toEqual({ ok: true, value: 1 });
+  });
+});

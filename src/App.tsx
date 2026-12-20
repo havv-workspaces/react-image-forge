@@ -1,5 +1,5 @@
 import { revokeAllSaved, saveBlob, switchTheme, useTheme, useToast } from "@workspaces/shared";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { DropZone } from "./components/DropZone";
 import { EmptyState } from "./components/EmptyState";
@@ -10,6 +10,9 @@ import { AiJobsProvider } from "./ai/AiJobsContext";
 import { rowsBusy } from "./theme/motion/layer";
 import { MotionLayer } from "./theme/motion/MotionLayer";
 import { isAiMode, type Mode } from "./mode";
+
+// 3D Capture loads on demand: it must not weigh on the converter (see src/capture and docs).
+const CaptureWorkbench = lazy(() => import("./capture/CaptureWorkbench"));
 import { CompareSheet } from "./components/CompareSheet";
 import { EditorSheet } from "./components/EditorSheet";
 import { sha256Hex } from "./editor/hash";
@@ -340,7 +343,11 @@ export default function App() {
               {t("fatal.noWasm")}
             </p>
           )}
-          {isAiMode(mode) ? (
+          {mode === "capture" ? (
+            <Suspense fallback={null}>
+              <CaptureWorkbench t={t} />
+            </Suspense>
+          ) : isAiMode(mode) ? (
             <AiWorkbench t={t} kind={mode} />
           ) : (
             <>

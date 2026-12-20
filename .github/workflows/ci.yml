@@ -72,6 +72,23 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:8788 pnpm exec playwright test
         env:
           CI: "true"
+      # 3D Capture is hidden unless the build is made with VITE_CAPTURE=1, so the run above skips its specs. This one
+      # builds with the flag (no model download: the specs use a scripted worker and a stub WebGPU) and runs them in
+      # Chromium. The real GPU run is manual (e2e/capture-real.spec.ts).
+      - name: 3D Capture e2e (flagged build, scripted worker, no GPU)
+        run: |
+          set -euo pipefail
+          pkill -f "wrangler dev" || true
+          VITE_CAPTURE=1 pnpm exec vite build
+          pnpm exec wrangler dev --local --port 8788 > wrangler-capture.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8788/ > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8788/ > /dev/null || { cat wrangler-capture.log; exit 1; }
+          VITE_CAPTURE=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:8788 pnpm exec playwright test capture --project=chromium
+        env:
+          CI: "true"
       - name: Worker log (on failure)
         if: failure()
-        run: cat wrangler.log || true
+        run: cat wrangler.log wrangler-capture.log || true
