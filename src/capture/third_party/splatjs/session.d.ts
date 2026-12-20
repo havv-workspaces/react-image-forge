@@ -12,6 +12,7 @@ export interface SplatSessionOptions {
 export type SplatInput = Blob | { source: Blob; name?: string; mask?: Blob };
 export interface SplatSession {
   frames: unknown[];
+  opts: SplatSessionOptions;
   recon: SplatRecon | null;
   trainer: { iter: number; n: number } | null;
   on(type: "stage", fn: (e: { stage: string; done: number; total: number }) => void): unknown;
@@ -20,6 +21,7 @@ export interface SplatSession {
   on(type: "log", fn: (m: unknown) => void): unknown;
   load(files: SplatInput[]): Promise<unknown[]>;
   solve(): Promise<SplatRecon>;
+  useReconstruction(recon: SplatRecon): SplatRecon;
   seed(): Promise<unknown>;
   start(): void;
   finish(): Promise<void>;
@@ -27,3 +29,4 @@ export interface SplatSession {
   dispose(): void;
 }
 export function createSession(opts?: SplatSessionOptions): SplatSession;
+export function undistortFrames(frames: unknown[], recon: SplatRecon): boolean;

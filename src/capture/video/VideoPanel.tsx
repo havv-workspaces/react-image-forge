@@ -6,7 +6,7 @@ import { zipFiles } from "../../lib/zip";
 import type { ExtractedFrame } from "./extract";
 import { VIDEO_LIMITS } from "./frames";
 import type { TrainPreset } from "../splat/trainPlan";
-import { useSplatTrain } from "../splat/useSplatTrain";
+import { useHqBuild, type SavedBuild } from "../splat/useHqBuild";
 import { useFrameMasks, type MaskedFrame } from "./useFrameMasks";
 import { useVideoFrames } from "./useVideoFrames";
 
@@ -18,6 +18,7 @@ const baseName = (name: string) => name.replace(/\.[^./\\]+$/, "") || "video";
 export function VideoPanel({ t }: { t: Translate }) {
   const { state, start, cancel } = useVideoFrames();
   const masks = useFrameMasks();
+  const hq = useHqBuild();
   const [zipping, setZipping] = useState(false);
 
   async function download() {
@@ -99,9 +100,9 @@ export function VideoPanel({ t }: { t: Translate }) {
             </button>
           </p>
           <MasksBlock t={t} frames={state.result.frames} masks={masks} />
-          {masks.state.status === "done" && masks.state.kept.length >= 8 && <HqBlock t={t} kept={masks.state.kept} name={baseName(state.name)} />}
         </>
       )}
+      <HqBlock t={t} hq={hq} kept={masks.state.status === "done" && masks.state.kept.length >= 8 ? masks.state.kept : undefined} name={state.status === "done" ? baseName(state.name) : "capture"} />
     </section>
   );
 }
@@ -159,22 +160,22 @@ function MasksBlock({ t, frames, masks }: { t: Translate; frames: ExtractedFrame
   );
 }
 
-function HqBlock({ t, kept, name }: { t: Translate; kept: readonly MaskedFrame[]; name: string }) {
-  const { state, start, cancel } = useSplatTrain();
+const STEPS = 3;
+
+function HqBlock({ t, hq, kept, name }: { t: Translate; hq: ReturnType<typeof useHqBuild>; kept?: readonly MaskedFrame[]; name: string }) {
+  const { state, start, cancel } = hq;
   const [preset, setPreset] = useState<TrainPreset>("draft");
-  const p = state.status === "running" ? state.progress : null;
+  const running = state.status === "running" ? state : null;
   const stageText = () => {
-    if (!p) return "";
-    if (p.stage === "waiting") return t("capture.hq.waiting");
-    if (p.stage === "train") return t("capture.hq.train", { i: p.iter ?? 0, n: preset === "high" ? 30000 : 8000, k: p.splats ?? 0 });
-    if (p.stage === "seed") return t("capture.hq.seed");
-    if (p.stage === "decode") return t("capture.hq.decode");
-    return t("capture.hq.solve");
+    if (!running) return "";
+    if (running.waiting) return t("capture.hq.waiting");
+    if (running.step === "train") return running.iter !== undefined ? t("capture.hq.train", { i: running.iter, n: running.preset === "high" ? 30000 : 8000, k: running.splats ?? 0 }) : t("capture.hq.seed");
+    return t(running.step === "solve" ? "capture.hq.solve" : "capture.hq.decode");
   };
   return (
-    <div className="capture__hq" data-status={state.status} data-stats={state.status === "done" ? JSON.stringify(state.stats) : undefined}>
-      <p className="capture__muted">{t("capture.hq.hint")}</p>
-      {state.status !== "running" && (
+    <div className="capture__hq" data-status={state.status} data-step={running?.step} data-stats={state.status === "done" ? JSON.stringify({ frames: state.result.frames, registered: state.result.registered, splats: state.result.splats, seconds: state.result.seconds }) : undefined}>
+      {kept && <p className="capture__muted">{t("capture.hq.hint")}</p>}
+      {kept && !running && (
         <p>
           <select value={preset} onChange={(e) => setPreset(e.target.value as TrainPreset)} aria-label={t("capture.hq.run")}>
             <option value="draft">{t("capture.hq.draft")}</option>
@@ -185,10 +186,10 @@ function HqBlock({ t, kept, name }: { t: Translate; kept: readonly MaskedFrame[]
           </button>
         </p>
       )}
-      {p && (
+      {running && (
         <>
           <p role="status">{stageText()}</p>
-          <progress className="capture__bar" max={1} value={p.stage === "waiting" ? undefined : p.fraction} aria-label={t("capture.hq.run")} />
+          <progress className="capture__bar" max={1} value={running.waiting ? undefined : running.overall} aria-label={t("capture.hq.run")} />
           <p>
             <button type="button" className="capture__button capture__button--quiet" onClick={cancel}>
               {t("capture.cancel")}
@@ -201,26 +202,62 @@ function HqBlock({ t, kept, name }: { t: Translate; kept: readonly MaskedFrame[]
           {t(errorKey(state.code))}
         </p>
       )}
+      <HqResultView t={t} hq={hq} name={name} />
+    </div>
+  );
+}
+
+/** The finished splat of this run (or opened from the saved ones) with its viewer, and the builds kept in this browser. */
+function HqResultView({ t, hq, name }: { t: Translate; hq: ReturnType<typeof useHqBuild>; name: string }) {
+  const { state, saved, resume, open, discard } = hq;
+  const running = state.status === "running";
+  const when = (b: SavedBuild) => new Date(b.startedAt).toLocaleString();
+  return (
+    <>
       {state.status === "done" && (
         <>
           <p role="status" className="capture__verdict capture__verdict--ready">
-            {t("capture.hq.done", { n: state.stats.splats, r: state.stats.registered, f: state.stats.frames, s: Math.round(Object.values(state.stats.seconds).reduce((a, b) => a + b, 0)) })}
+            {t("capture.hq.done", { n: state.result.splats, r: state.result.registered, f: state.result.frames, s: Math.round(Object.values(state.result.seconds).reduce((a, b) => a + b, 0)) })}
           </p>
-          {state.stats.poses === "few_poses" && (
+          {state.result.registered / state.result.frames < 0.9 && (
             <p role="note" className="capture__problem">
-              {t("capture.hq.few", { r: state.stats.registered, f: state.stats.frames })}
+              {t("capture.hq.few", { r: state.result.registered, f: state.result.frames })}
             </p>
           )}
           <p>
-            <button type="button" className="capture__button capture__button--quiet" onClick={() => saveBlob(new Blob([state.ply as BlobPart], { type: "application/octet-stream" }), `${name}-splat.ply`)}>
+            <button type="button" className="capture__button capture__button--quiet" onClick={() => saveBlob(new Blob([state.result.ply as BlobPart], { type: "application/octet-stream" }), `${name}-splat.ply`)}>
               {t("capture.hq.download")}
             </button>
           </p>
           <Suspense fallback={<p role="status">{t("capture.checking")}</p>}>
-            <ModelStudio key={state.ply.byteLength} t={t} splat={state.ply} baseName={name} busy={false} />
+            <ModelStudio key={state.result.ply.byteLength} t={t} splat={state.result.ply} baseName={name} busy={false} />
           </Suspense>
         </>
       )}
-    </div>
+      {saved.length > 0 && (
+        <section aria-label={t("capture.hq.saved")}>
+          <h4>{t("capture.hq.saved")}</h4>
+          <ul className="capture__saved">
+            {saved.map((b) => (
+              <li key={b.id} data-state={b.state}>
+                {t("capture.hq.row", { when: when(b), preset: t(b.preset === "high" ? "capture.hq.highShort" : "capture.hq.draftShort"), n: b.stepsDone, steps: STEPS })}{" "}
+                {b.state === "succeeded" ? (
+                  <button type="button" className="capture__button capture__button--quiet" disabled={running} onClick={() => void open(b)}>
+                    {t("capture.hq.open")}
+                  </button>
+                ) : (
+                  <button type="button" className="capture__button capture__button--quiet" disabled={running || b.state === "running"} onClick={() => void resume(b)}>
+                    {t("capture.hq.resume")}
+                  </button>
+                )}{" "}
+                <button type="button" className="capture__button capture__button--quiet" disabled={running || b.state === "running"} onClick={() => void discard(b.id)}>
+                  {t("capture.hq.discard")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

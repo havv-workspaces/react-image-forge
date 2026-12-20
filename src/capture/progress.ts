@@ -31,6 +31,10 @@ const ERRORS = {
   worker_crashed: "capture.err.worker_crashed",
   no_poses: "capture.err.no_poses",
   too_few_frames: "capture.err.too_few_frames",
+  job_busy: "capture.err.job_busy",
+  frames_missing: "capture.err.hq_data",
+  pack_corrupt: "capture.err.hq_data",
+  pack_unsupported: "capture.err.hq_data",
   ai_failed: "capture.err.ai_failed",
 } as const satisfies Record<string, Key>;
 

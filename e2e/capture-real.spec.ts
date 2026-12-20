@@ -133,3 +133,54 @@ test("a real video becomes a trained splat in the GPU worker: cameras found, spl
   await expect(page.locator(".capture__hq canvas")).toBeVisible({ timeout: 60_000 });
   expect(errors).toEqual([]);
 });
+
+// Milestone 2.5, checkpoints: a build cut off in the middle of training (page reloaded) continues from the saved camera
+// solve instead of starting over, and a finished build can be opened again after a reload.
+//   Run by hand with: VITE_CAPTURE=1 OC_REAL=1 pnpm exec playwright test capture-real -g "reload" --project=edge
+test("a build cut off by a reload resumes from its checkpoints without solving the cameras again, and a finished one reopens", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "edge", "one desktop Edge run is enough");
+  test.setTimeout(25 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const openTab = async () => {
+    await gotoApp(page);
+    await page.getByRole("tab", { name: "3D Capture" }).click();
+  };
+  await openTab();
+  await page.locator('input[type="file"][accept^="video"]').setInputFiles(VIDEO);
+  await expect(page.locator(".capture__video")).toHaveAttribute("data-status", "done", { timeout: 3 * 60_000 });
+  await page.getByRole("button", { name: "Cut out the object in every frame" }).click();
+  await expect(page.locator(".capture__masks")).toHaveAttribute("data-status", "done", { timeout: 8 * 60_000 });
+
+  // cut it off once training has begun (the frames and the camera solve are saved by then)
+  await page.getByRole("button", { name: "Build the high-quality 3D (splat)" }).click();
+  await expect(page.locator(".capture__hq")).toHaveAttribute("data-step", "train", { timeout: 6 * 60_000 });
+  await page.reload();
+  await page.getByRole("tab", { name: "3D Capture" }).click();
+  const row = page.locator(".capture__saved li").first();
+  await expect(row).toContainText("2 of 3 steps saved", { timeout: 30_000 });
+  expect(await row.getAttribute("data-state")).toBe("interrupted");
+
+  const t0 = Date.now();
+  await row.getByRole("button", { name: "Resume" }).click();
+  const hq = page.locator(".capture__hq");
+  await expect(hq).toHaveAttribute("data-status", /done|failed/, { timeout: 10 * 60_000 });
+  const wall = (Date.now() - t0) / 1000;
+  expect(await hq.getAttribute("data-status"), await hq.innerText()).toBe("done");
+  const stats = JSON.parse((await hq.getAttribute("data-stats")) ?? "null");
+  console.log(`resume: wall ${wall.toFixed(1)} s; ${JSON.stringify(stats)}`);
+  expect(stats.seconds.solve, "the camera solve was not run again").toBeUndefined();
+  expect(stats.registered / stats.frames).toBeGreaterThanOrEqual(0.9);
+  await expect(page.locator(".capture__hq canvas")).toBeVisible({ timeout: 60_000 });
+
+  // after another reload the finished build is listed and opens from its checkpoints
+  await page.reload();
+  await page.getByRole("tab", { name: "3D Capture" }).click();
+  const done = page.locator(".capture__saved li").first();
+  await expect(done).toContainText("3 of 3 steps saved", { timeout: 30_000 });
+  await done.getByRole("button", { name: "Open" }).click();
+  await expect(page.locator(".capture__hq canvas")).toBeVisible({ timeout: 60_000 });
+  await done.getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator(".capture__saved li")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
