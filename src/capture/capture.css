@@ -231,3 +231,17 @@
   border-radius: var(--radius-card);
   object-fit: cover;
 }
+
+.capture__video {
+  display: grid;
+  gap: 10px;
+}
+.capture__frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.capture__frames img {
+  border-radius: 6px;
+  object-fit: cover;
+}
