@@ -50,13 +50,18 @@ jobs:
       - run: pnpm forge:fetch --verify-attestation
         env:
           GH_TOKEN: ${{ github.token }}
-      # The pinned on-device models (models.lock, about 180 MiB) are downloaded by `pnpm build`; the cache key is the
-      # lock file, so they are fetched again only when a pin changes. The build still verifies every hash.
+      # The pinned on-device models (models.lock, about 180 MiB, plus about 485 MiB of TripoSR for 3D Capture) are
+      # downloaded by `pnpm build`; the cache key is the lock file, so they are fetched again only when a pin changes.
+      # The build still verifies every hash.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/models
           key: models-${{ hashFiles('models.lock') }}
+      # VITE_CAPTURE=1 shows the 3D Capture tab and makes fetch-models also download the TripoSR weights
+      # (`requires: "capture"` in models.lock); without it the tab is hidden and those models are not served.
       - run: pnpm build
+        env:
+          VITE_CAPTURE: "1"
       - name: Apply D1 migrations (remote)
         run: pnpm exec wrangler d1 migrations apply image-forge --remote
         env:
