@@ -62,6 +62,11 @@ describe("writeMeshPly", () => {
     expect(plain.bodyLength).toBe(3 * 12 + 13);
   });
 
+  it("refuses numbers a PLY reader would choke on (not-a-number, infinity)", () => {
+    expect(() => writeMeshPly({ positions: new Float32Array([0, 0, 0, NaN, 0, 0, 0, 1, 0]), indices: tri.indices })).toThrow("bad_glb");
+    expect(() => writeMeshPly({ positions: tri.positions, indices: tri.indices, colors: new Float32Array([1, 0, 0, 0, Infinity, 0, 0, 0, 1]) })).toThrow("bad_glb");
+  });
+
   it("refuses an empty mesh, indices that are not whole triangles, and a vertex number out of range", () => {
     expect(() => writeMeshPly({ positions: new Float32Array(), indices: new Uint32Array() })).toThrow("empty_mesh");
     expect(() => writeMeshPly({ positions: tri.positions, indices: new Uint32Array([0, 1]) })).toThrow("empty_mesh");

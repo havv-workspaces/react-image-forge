@@ -26,8 +26,8 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
   const [exp, setExp] = useState<ExportState>({ status: "idle" });
   const [viewError, setViewError] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // the model is parsed: before that there is nothing to draw
-  const [plyBusy, setPlyBusy] = useState(false); // a .ply is being made: one at a time, and not beside a picture export
-  const plyRunning = useRef(false);
+  const [meshBusy, setMeshBusy] = useState(false); // a .ply or .usdz is being made: one at a time, and not beside a picture export
+  const meshRunning = useRef(false);
   const apiRef = useRef<ViewerApi | null>(null);
   const abort = useRef<AbortController | null>(null);
 
@@ -54,22 +54,24 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
     [baseName],
   );
 
-  /** The mesh as a .ply file (the .glb itself is saved by the panels that hold it). */
-  const savePly = useCallback(
-    async (bytes: Uint8Array) => {
-      if (plyRunning.current) return;
-      plyRunning.current = true;
-      setPlyBusy(true);
+  /** The mesh as a .ply or .usdz file (the .glb itself is saved by the panels that hold it). */
+  const saveMeshFile = useCallback(
+    async (bytes: Uint8Array, kind: "ply" | "usdz") => {
+      if (meshRunning.current) return;
+      meshRunning.current = true;
+      setMeshBusy(true);
       try {
-        const name = `${baseName}.ply`;
-        saveBlob(new Blob([(await glbToPly(bytes)) as BlobPart], { type: "application/octet-stream" }), name);
+        await new Promise<void>((r) => setTimeout(r, 0)); // let the busy state paint before the work, which holds the page
+        const name = `${baseName}.${kind}`;
+        const made = kind === "ply" ? await glbToPly(bytes) : await (await import("./meshUsdz")).glbToUsdz(bytes);
+        saveBlob(new Blob([made as BlobPart], { type: kind === "usdz" ? "model/vnd.usdz+zip" : "application/octet-stream" }), name);
         setExp({ status: "done", name });
       } catch (e) {
         const code = e instanceof Error && /^[a-z_]+$/.test(e.message) ? e.message : "export_failed";
         setExp({ status: "failed", code: code === "bad_glb" || code === "too_large" || code === "empty_mesh" ? "ply_failed" : code });
       } finally {
-        plyRunning.current = false;
-        setPlyBusy(false);
+        meshRunning.current = false;
+        setMeshBusy(false);
       }
     },
     [baseName],
@@ -77,7 +79,7 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
 
   const bgValue = look.background.kind === "color" ? "color" : look.background.kind;
   const working = exp.status === "working";
-  const cannotExport = working || plyBusy || !ready;
+  const cannotExport = working || meshBusy || !ready;
   return (
     <section className="capture__studio" aria-labelledby="capture-studio" data-export={exp.status}>
       <h3 id="capture-studio">{t("capture.studio")}</h3>
@@ -149,8 +151,13 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
           {t("capture.export.square")}
         </button>
         {glb && (
-          <button type="button" className="capture__button capture__button--quiet" disabled={cannotExport} onClick={() => void savePly(glb)}>
+          <button type="button" className="capture__button capture__button--quiet" disabled={cannotExport} onClick={() => void saveMeshFile(glb, "ply")}>
             {t("capture.downloadPly")}
+          </button>
+        )}
+        {glb && (
+          <button type="button" className="capture__button capture__button--quiet" disabled={cannotExport} onClick={() => void saveMeshFile(glb, "usdz")}>
+            {t("capture.downloadUsdz")}
           </button>
         )}
         {working && (

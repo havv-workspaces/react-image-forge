@@ -76,6 +76,21 @@ test("a saved project can be downloaded as a .ply mesh", async ({ page }) => {
   expect(Number(/element vertex (\d+)/.exec(head)?.[1])).toBeGreaterThan(0);
 });
 
+test("a saved project can be downloaded as a .usdz for Quick Look", async ({ page }) => {
+  await buildOne(page);
+  await expect(list(page)).toHaveCount(1);
+  await reopenTab(page);
+  await list(page).first().getByRole("button", { name: /^Open/ }).click();
+  const opened = page.locator(".capture__opened");
+  await expect(opened.locator(".capture__viewer canvas")).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent("download"), opened.getByRole("button", { name: "Download .usdz" }).click()]);
+  expect(dl.suggestedFilename()).toBe("thing.usdz");
+  if (process.env.OC_SAVE_USDZ) await dl.saveAs(process.env.OC_SAVE_USDZ); // by hand: a copy to check with USD tools or open on a phone
+  const bytes = (await import("node:fs")).readFileSync((await dl.path())!);
+  expect(bytes.subarray(0, 4).toString("latin1")).toBe("PK\x03\x04");
+  expect(bytes.subarray(30, 40).toString("latin1")).toBe("model.usda");
+});
+
 test("the light and background chosen are remembered with the project", async ({ page }) => {
   await buildOne(page);
   await expect(list(page)).toHaveCount(1);

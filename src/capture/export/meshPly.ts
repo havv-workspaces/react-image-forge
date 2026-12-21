@@ -16,11 +16,19 @@ const linearToSrgbByte = (c: number): number => {
   return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
 };
 
+/** Not-a-number and infinity (a damaged accessor, a node scale that overflows) are not numbers any 3D file format can hold. */
+export function assertFinite(mesh: PlyMesh): void {
+  const n = mesh.positions.length;
+  for (let i = 0; i < n; i++) if (!Number.isFinite(mesh.positions[i]!)) throw new Error("bad_glb");
+  if (mesh.colors) for (let i = 0; i < mesh.colors.length; i++) if (!Number.isFinite(mesh.colors[i]!)) throw new Error("bad_glb");
+}
+
 /** A binary little endian PLY: float x y z, optional uchar sRGB red green blue, and faces of `uchar 3` + three `int`. */
 export function writeMeshPly(mesh: PlyMesh): Uint8Array {
   const vertexCount = Math.floor(mesh.positions.length / 3);
   if (vertexCount === 0 || mesh.indices.length === 0 || mesh.indices.length % 3 !== 0) throw new Error("empty_mesh");
   for (let i = 0; i < mesh.indices.length; i++) if (mesh.indices[i]! >= vertexCount) throw new Error("empty_mesh");
+  assertFinite(mesh);
   const colors = mesh.colors && mesh.colors.length >= vertexCount * 3 ? mesh.colors : undefined;
   const faceCount = mesh.indices.length / 3;
   const header =
@@ -55,7 +63,7 @@ const GLB_MAGIC = 0x46546c67, CHUNK_JSON = 0x4e4f534a;
  * MAX_ELEMENTS (a sparse accessor of 2^30 elements is a few bytes in the file and gigabytes once parsed), and the
  * pictures are dropped, because a PLY has none and decoding one can take a gigabyte for a few kilobytes of file.
  */
-export function sanitizeGlb(glb: Uint8Array): Uint8Array {
+export function sanitizeGlb(glb: Uint8Array, maxAccessor: number = MAX_ELEMENTS): Uint8Array {
   if (glb.byteLength < 28) throw new Error("bad_glb");
   const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   if (dv.getUint32(0, true) !== GLB_MAGIC || dv.getUint32(4, true) !== 2 || dv.getUint32(8, true) !== glb.byteLength) throw new Error("bad_glb");
@@ -69,7 +77,7 @@ export function sanitizeGlb(glb: Uint8Array): Uint8Array {
   }
   for (const a of (Array.isArray(json.accessors) ? json.accessors : []) as { count?: unknown; sparse?: { count?: unknown } }[]) {
     const n = Number(a?.count ?? 0), s = Number(a?.sparse?.count ?? 0);
-    if (!(n <= MAX_ELEMENTS) || !(s <= MAX_ELEMENTS)) throw new Error("too_large");
+    if (!(n <= maxAccessor) || !(s <= maxAccessor)) throw new Error("too_large");
   }
   delete json.images;
   delete json.textures;
@@ -97,9 +105,17 @@ export function sanitizeGlb(glb: Uint8Array): Uint8Array {
   return out;
 }
 
+/** The most a conversion will take on; the defaults are far above a model of ours (about a million vertices at most). */
+export interface MeshLimits {
+  maxVertices?: number;
+  maxTriangles?: number;
+}
+
 /** The triangles of a glb (every mesh in it, moved to where its node puts it) and its vertex colours. */
-export async function glbToPlyMesh(glb: Uint8Array): Promise<PlyMesh> {
-  const safe = sanitizeGlb(glb);
+export async function glbToPlyMesh(glb: Uint8Array, limits: MeshLimits = {}): Promise<PlyMesh> {
+  const maxVertices = limits.maxVertices ?? MAX_ELEMENTS, maxTriangles = limits.maxTriangles ?? MAX_ELEMENTS;
+  // A lower limit is applied to the accessor counts first, so a file over it is refused before anything is parsed or allocated.
+  const safe = sanitizeGlb(glb, limits.maxVertices === undefined && limits.maxTriangles === undefined ? MAX_ELEMENTS : Math.max(maxVertices, maxTriangles * 3));
   let scene;
   try {
     scene = (await new GLTFLoader().parseAsync(safe.buffer as ArrayBuffer, "")).scene;
@@ -119,7 +135,7 @@ export async function glbToPlyMesh(glb: Uint8Array): Promise<PlyMesh> {
     indexTotal += m.geometry.index ? m.geometry.index.count : n;
     if (m.geometry.getAttribute("color")) anyColor = true;
   }
-  if (vertexTotal > MAX_ELEMENTS || indexTotal > MAX_ELEMENTS * 3) throw new Error("too_large");
+  if (vertexTotal > maxVertices || indexTotal > maxTriangles * 3) throw new Error("too_large");
   const positions = new Float32Array(vertexTotal * 3);
   const indices = new Uint32Array(indexTotal);
   const colors = anyColor ? new Float32Array(vertexTotal * 3).fill(1) : undefined;
