@@ -184,7 +184,7 @@ function HqBlock({ t, hq, kept, name }: { t: Translate; hq: ReturnType<typeof us
     return t(running.step === "solve" ? "capture.hq.solve" : "capture.hq.decode");
   };
   return (
-    <div className="capture__hq" data-status={state.status} data-step={running?.step} data-stats={state.status === "done" ? JSON.stringify({ frames: state.result.frames, registered: state.result.registered, splats: state.result.splats, seconds: state.result.seconds }) : undefined}>
+    <div className="capture__hq" data-status={state.status} data-step={running?.step} data-stats={state.status === "done" ? JSON.stringify({ frames: state.result.frames, registered: state.result.registered, splats: state.result.splats, seconds: state.result.seconds, coverage: state.result.coverage }) : undefined}>
       {kept && <p className="capture__muted">{t("capture.hq.hint")}</p>}
       {kept && !running && (
         <p>
@@ -243,7 +243,7 @@ function HqResultView({ t, hq, name }: { t: Translate; hq: ReturnType<typeof use
             </button>
           </p>
           <Suspense fallback={<p role="status">{t("capture.checking")}</p>}>
-            <ModelStudio key={state.result.ply.byteLength} t={t} splat={state.result.ply} baseName={name} busy={false} />
+            <ModelStudio key={state.result.ply.byteLength} t={t} splat={state.result.ply} splatUp={state.result.coverage?.up} baseName={name} busy={false} />
           </Suspense>
         </>
       )}

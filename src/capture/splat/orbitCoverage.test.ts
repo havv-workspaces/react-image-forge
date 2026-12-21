@@ -77,3 +77,22 @@ describe("orbitCoverage: thresholds", () => {
     expect(orbitCoverage(ring(18, 0, 15, 20)).verdict).toBe("partial"); // 255 degrees
   });
 });
+
+describe("orbitCoverage: up", () => {
+  const near = (a: readonly number[], b: readonly number[], tol = 0.02) => a.every((v, i) => Math.abs(v - b[i]!) < tol);
+  it("reports the scene's up as a unit vector: +y for cameras held upright in a y-up world", () => {
+    const up = orbitCoverage(ring(24, 0, 15, 20)).up!;
+    expect(Math.hypot(...up)).toBeCloseTo(1);
+    expect(near(up, [0, 1, 0])).toBe(true);
+  });
+  it("follows the scene when it is turned: z up", () => {
+    const turned = ring(24, 0, 15, 20).map((p) => lookAtOrigin(camCenter(p).map((_, i, a) => [a[0]!, -a[2]!, a[1]!][i]!) as V, [0, 0, 1]));
+    expect(near(orbitCoverage(turned).up!, [0, 0, 1])).toBe(true);
+  });
+  it("is still +y for a partial orbit with the cameras looking down at 35 degrees", () => {
+    expect(near(orbitCoverage(ring(14, 0, 15, 35)).up!, [0, 1, 0], 0.03)).toBe(true);
+  });
+  it("falls back to +y with no cameras", () => {
+    expect(orbitCoverage([]).up).toEqual([0, 1, 0]);
+  });
+});

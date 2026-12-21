@@ -23,6 +23,8 @@ export interface ViewerProps {
   /** A mesh (.glb) or a Gaussian splat set (.ply); one of the two. */
   glb?: Uint8Array;
   splat?: Uint8Array;
+  /** The splat's up direction in its own frame (from the camera poses), to stand it upright; without it the capture frame is taken as y down. */
+  splatUp?: readonly number[];
   look: Look;
   preset: PresetId;
   /** A heavy GPU job is running: draw at 1x so the viewer stays out of its way. */
@@ -69,10 +71,11 @@ function useModel(glb: Uint8Array | undefined, onError?: ViewerProps["onError"])
 }
 
 /** A splat set in the same scene: Spark draws it (no lights: the colour was baked in when it was photographed). */
-function useSplat(splat: Uint8Array | undefined, onError?: ViewerProps["onError"]): { spark: SparkRenderer; bounds: Bounds } | null {
+function useSplat(splat: Uint8Array | undefined, up: readonly number[] | undefined, onError?: ViewerProps["onError"]): { spark: SparkRenderer; bounds: Bounds } | null {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
+  const upKey = up ? up.join(",") : "";
   const [state, setState] = useState<{ spark: SparkRenderer; bounds: Bounds } | null>(null);
   useEffect(() => {
     if (!splat) return;
@@ -80,11 +83,11 @@ function useSplat(splat: Uint8Array | undefined, onError?: ViewerProps["onError"
     let spark: SparkRenderer | null = null;
     let mesh: SplatMesh | null = null;
     try {
-      const placement = placeSplats(readSplatPly(splat));
+      const placement = placeSplats(readSplatPly(splat), up);
       spark = new SparkRenderer({ renderer: gl, onDirty: () => invalidate() });
       scene.add(spark);
       mesh = new SplatMesh({ fileBytes: splat.slice() });
-      mesh.quaternion.set(1, 0, 0, 0); // y down -> y up
+      mesh.quaternion.set(...placement.quaternion); // y down -> y up, and the scene's own up to the viewer's
       mesh.scale.setScalar(placement.scale);
       mesh.position.set(...placement.offset);
       scene.add(mesh);
@@ -110,7 +113,7 @@ function useSplat(splat: Uint8Array | undefined, onError?: ViewerProps["onError"
       setState(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [splat, gl, scene]);
+  }, [splat, upKey, gl, scene]);
   return state;
 }
 
@@ -183,9 +186,9 @@ function Lights({ lighting }: { lighting: Look["lighting"] }) {
 }
 
 /** The one scene both the screen and the export draw. */
-function ProductScene({ glb, splat, look, preset, apiRef, onError, onReady }: Omit<ViewerProps, "busy">) {
+function ProductScene({ glb, splat, splatUp, look, preset, apiRef, onError, onReady }: Omit<ViewerProps, "busy">) {
   const mesh = useModel(glb, onError);
-  const splatState = useSplat(splat, onError);
+  const splatState = useSplat(splat, splatUp, onError);
   const loaded = mesh ?? (splatState && { model: null, bounds: splatState.bounds });
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -268,7 +271,7 @@ export default function Viewer(props: ViewerProps) {
         }}
       >
         <OrbitControls makeDefault enableDamping={false} minPolarAngle={0.05} maxPolarAngle={Math.PI / 2 + 0.2} />
-        <ProductScene glb={props.glb} splat={props.splat} look={props.look} preset={props.preset} apiRef={props.apiRef} onError={props.onError} onReady={props.onReady} />
+        <ProductScene glb={props.glb} splat={props.splat} splatUp={props.splatUp} look={props.look} preset={props.preset} apiRef={props.apiRef} onError={props.onError} onReady={props.onReady} />
       </Canvas>
     </div>
   );

@@ -48,3 +48,57 @@ describe("splatShadow", () => {
     expect(s.radiusZ).toBeLessThan(s.radiusX);
   });
 });
+
+describe("placeSplats: up", () => {
+  /** A thin rod of points along `dir` (unit), `len` long, plus a ring so it is not degenerate. */
+  function rod(dir: [number, number, number], len = 4) {
+    const pts: number[][] = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = (i / 40 - 0.5) * len;
+      for (const [dx, dz] of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]]) pts.push([dir[0] * t + dx, dir[1] * t, dir[2] * t + dz]);
+    }
+    return cloud(pts);
+  }
+  const rotated = (q: number[], v: number[]) => {
+    const [x, y, z, w] = q as [number, number, number, number];
+    const [vx, vy, vz] = v as [number, number, number];
+    // v + 2w (u x v) + 2 u x (u x v), u = (x, y, z)
+    const cx = y * vz - z * vy, cy = z * vx - x * vz, cz = x * vy - y * vx;
+    return [vx + 2 * (w * cx + y * cz - z * cy), vy + 2 * (w * cy + z * cx - x * cz), vz + 2 * (w * cz + x * cy - y * cx)];
+  };
+  it("without an up, keeps the half-turn about x it always had", () => {
+    expect(placeSplats(grid([0, 1, 0, 1, 0, 1])).quaternion).toEqual([1, 0, 0, 0]);
+  });
+  it("an up of straight up in the capture frame (y down) is the same as none", () => {
+    expect(placeSplats(grid([0, 1, 0, 1, 0, 1]), [0, -1, 0]).quaternion.map((v) => Math.round(v * 1e6) / 1e6)).toEqual([1, 0, 0, 0]);
+  });
+  it("stands a tilted object upright: a rod along the scene's up ends up vertical", () => {
+    const up: [number, number, number] = [Math.sin(0.5), -Math.cos(0.5), 0]; // 0.5 rad (29 degrees) off the capture frame's up
+    const p = placeSplats(rod(up), up);
+    const h = p.bounds.max[1] - p.bounds.min[1];
+    const w = Math.max(p.bounds.max[0] - p.bounds.min[0], p.bounds.max[2] - p.bounds.min[2]);
+    expect(h).toBeGreaterThan(0.95);
+    expect(w).toBeLessThan(0.1);
+    expect(p.bounds.min[1]).toBeCloseTo(0, 1);
+    // and without it the same rod leans: it is as wide as it is tall times tan(29 degrees)
+    const leaning = placeSplats(rod(up));
+    expect(Math.max(leaning.bounds.max[0] - leaning.bounds.min[0], leaning.bounds.max[2] - leaning.bounds.min[2])).toBeGreaterThan(0.45);
+  });
+  it("the quaternion is a unit one and turns the given up to +y", () => {
+    const up = norm3([0.3, -0.8, 0.4]);
+    const q = placeSplats(grid([0, 1, 0, 1, 0, 1]), up).quaternion;
+    expect(Math.hypot(...q)).toBeCloseTo(1);
+    const v = rotated(q, up);
+    expect(v[0]).toBeCloseTo(0, 5);
+    expect(v[1]).toBeCloseTo(1, 5);
+    expect(v[2]).toBeCloseTo(0, 5);
+  });
+  it("ignores an up that is not a usable direction", () => {
+    expect(placeSplats(grid([0, 1, 0, 1, 0, 1]), [0, 0, 0]).quaternion).toEqual([1, 0, 0, 0]);
+    expect(placeSplats(grid([0, 1, 0, 1, 0, 1]), [NaN, 1, 0]).quaternion).toEqual([1, 0, 0, 0]);
+  });
+});
+function norm3(a: number[]): [number, number, number] {
+  const l = Math.hypot(...a);
+  return [a[0]! / l, a[1]! / l, a[2]! / l];
+}

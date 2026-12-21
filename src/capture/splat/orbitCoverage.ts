@@ -14,6 +14,8 @@ export interface OrbitCoverage {
   arcDeg: number;
   /** How much higher the highest camera is than the lowest, as seen from the object, in degrees. */
   elevationSpreadDeg: number;
+  /** The scene's up direction (unit vector) in the splat's own frame, so a viewer can stand the object upright (missing in builds saved before it was measured). */
+  up?: [number, number, number];
   verdict: CoverageVerdict;
 }
 
@@ -88,7 +90,7 @@ function upDirection(poses: readonly PoseLike[]): V {
 
 export function orbitCoverage(poses: readonly PoseLike[]): OrbitCoverage {
   const n = poses.length;
-  if (n === 0) return { arcDeg: 0, elevationSpreadDeg: 0, verdict: "narrow" };
+  if (n === 0) return { arcDeg: 0, elevationSpreadDeg: 0, up: [0, 1, 0], verdict: "narrow" };
   const centers = poses.map(center);
   const forwards = poses.map((p) => unit(row(p, 2)) ?? ([0, 0, 1] as V));
   const mean = scale(centers.reduce((s, c) => [s[0] + c[0], s[1] + c[1], s[2] + c[2]] as V, [0, 0, 0] as V), 1 / n);
@@ -111,5 +113,6 @@ export function orbitCoverage(poses: readonly PoseLike[]): OrbitCoverage {
   for (let i = 1; i < n; i++) maxGap = Math.max(maxGap, az[i]! - az[i - 1]!);
   const arcDeg = Math.max(0, Math.min(360, 360 - maxGap));
   const verdict: CoverageVerdict = arcDeg >= FULL_ARC ? "full" : arcDeg >= PARTIAL_ARC ? "partial" : "narrow";
-  return { arcDeg: Math.round(arcDeg * 10) / 10, elevationSpreadDeg: Math.round((Math.max(...el) - Math.min(...el)) * 10) / 10, verdict };
+  const round3 = (x: number) => Math.round(x * 1000) / 1000;
+  return { arcDeg: Math.round(arcDeg * 10) / 10, elevationSpreadDeg: Math.round((Math.max(...el) - Math.min(...el)) * 10) / 10, up: [round3(up[0]), round3(up[1]), round3(up[2])], verdict };
 }

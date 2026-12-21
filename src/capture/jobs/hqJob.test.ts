@@ -20,7 +20,7 @@ function fakeDriver(opts: { registered?: number; failTrain?: string[] } = {}) {
     async solve(onProgress) {
       calls.push("solve");
       onProgress(1);
-      return { recon: Uint8Array.of(7, 7, 7), registered: opts.registered ?? 10, total: 10, coverage: { arcDeg: 200, elevationSpreadDeg: 12, verdict: "partial" } };
+      return { recon: Uint8Array.of(7, 7, 7), registered: opts.registered ?? 10, total: 10, coverage: { arcDeg: 200, elevationSpreadDeg: 12, up: [0.1, -0.99, 0.05], verdict: "partial" } };
     },
     async useRecon(bytes) {
       calls.push(`useRecon:${bytes.length}`);
@@ -82,7 +82,7 @@ describe("hqJob", () => {
     const rec = await runJob(hqJob({ id: "j3", preset: "draft", frames, driver: d }), { store, meta });
     expect(rec.state).toBe("succeeded");
     const { readSolveSummary } = await import("./hqJob");
-    expect(readSolveSummary((await store.get("j3", "solve"))!)).toEqual({ registered: 8, total: 10, coverage: { arcDeg: 200, elevationSpreadDeg: 12, verdict: "partial" } });
+    expect(readSolveSummary((await store.get("j3", "solve"))!)).toEqual({ registered: 8, total: 10, coverage: { arcDeg: 200, elevationSpreadDeg: 12, up: [0.1, -0.99, 0.05], verdict: "partial" } });
   });
   it("resumes after a reload from the checkpoints alone: the frames come from the store, the solve is not repeated", async () => {
     const { store, meta } = memoryStores();
