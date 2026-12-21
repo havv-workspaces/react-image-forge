@@ -1,7 +1,9 @@
 import { saveBlob } from "@workspaces/shared";
 import { lazy, Suspense, useState } from "react";
 import type { Key, Translate } from "../../i18n";
+import type { DeviceFacts } from "../capability";
 import { errorKey } from "../progress";
+import { assessHq, type HqReason } from "../splat/hqDevice";
 import { zipFiles } from "../../lib/zip";
 import type { ExtractedFrame } from "./extract";
 import { VIDEO_LIMITS } from "./frames";
@@ -16,7 +18,7 @@ const ModelStudio = lazy(() => import("../export/ModelStudio"));
 const baseName = (name: string) => name.replace(/\.[^./\\]+$/, "") || "video";
 
 /** A video of a walk around the object, turned into the frames the high-quality mode needs. */
-export function VideoPanel({ t }: { t: Translate }) {
+export function VideoPanel({ t, facts }: { t: Translate; facts?: DeviceFacts | null }) {
   const { state, start, cancel } = useVideoFrames();
   const masks = useFrameMasks();
   const hq = useHqBuild();
@@ -103,7 +105,7 @@ export function VideoPanel({ t }: { t: Translate }) {
           <MasksBlock t={t} frames={state.result.frames} masks={masks} />
         </>
       )}
-      <HqBlock t={t} hq={hq} kept={masks.state.status === "done" && masks.state.kept.length >= 8 ? masks.state.kept : undefined} name={state.status === "done" ? baseName(state.name) : "capture"} />
+      <HqBlock t={t} hq={hq} facts={facts} kept={masks.state.status === "done" && masks.state.kept.length >= 8 ? masks.state.kept : undefined} name={state.status === "done" ? baseName(state.name) : "capture"} />
     </section>
   );
 }
@@ -173,10 +175,21 @@ function CoverageNote({ t, coverage }: { t: Translate; coverage: OrbitCoverage }
 
 const STEPS = 3;
 
-function HqBlock({ t, hq, kept, name }: { t: Translate; hq: ReturnType<typeof useHqBuild>; kept?: readonly MaskedFrame[]; name: string }) {
+const HQ_REASONS: Record<HqReason, Key> = {
+  no_webgpu: "capture.reason.no_webgpu",
+  mobile: "capture.reason.mobile",
+  small_buffer: "capture.hq.reason.small_buffer",
+  low_storage: "capture.hq.reason.low_storage",
+  not_isolated: "capture.reason.not_isolated",
+};
+
+function HqBlock({ t, hq, facts, kept, name }: { t: Translate; hq: ReturnType<typeof useHqBuild>; facts?: DeviceFacts | null; kept?: readonly MaskedFrame[]; name: string }) {
   const { state, start, cancel } = hq;
   const [preset, setPreset] = useState<TrainPreset>("draft");
   const running = state.status === "running" ? state : null;
+  // what this device can do and how long it will take, before the build starts (unknown until the device facts are read)
+  const verdict = kept && facts ? assessHq(facts, kept.length, preset) : null;
+  const sec = verdict?.estimateSeconds ?? 0;
   const stageText = () => {
     if (!running) return "";
     if (running.waiting) return t("capture.hq.waiting");
@@ -186,13 +199,23 @@ function HqBlock({ t, hq, kept, name }: { t: Translate; hq: ReturnType<typeof us
   return (
     <div className="capture__hq" data-status={state.status} data-step={running?.step} data-stats={state.status === "done" ? JSON.stringify({ frames: state.result.frames, registered: state.result.registered, splats: state.result.splats, seconds: state.result.seconds, coverage: state.result.coverage }) : undefined}>
       {kept && <p className="capture__muted">{t("capture.hq.hint")}</p>}
+      {kept && !running && verdict && (
+        <>
+          {verdict.level !== "blocked" && <p className="capture__muted" data-estimate={sec}>{t("capture.hq.estimate", { time: sec < 90 ? t("capture.hq.time.s", { n: sec }) : t("capture.hq.time.min", { n: Math.round(sec / 60) }) })}</p>}
+          {verdict.reasons.map((r) => (
+            <p key={r} role="note" className="capture__problem" data-hq-reason={r}>
+              {t(HQ_REASONS[r])}
+            </p>
+          ))}
+        </>
+      )}
       {kept && !running && (
         <p>
           <select value={preset} onChange={(e) => setPreset(e.target.value as TrainPreset)} aria-label={t("capture.hq.run")}>
             <option value="draft">{t("capture.hq.draft")}</option>
             <option value="high">{t("capture.hq.high")}</option>
           </select>{" "}
-          <button type="button" className="capture__button" onClick={() => void start(kept, preset)}>
+          <button type="button" className="capture__button" disabled={verdict?.level === "blocked"} onClick={() => void start(kept, preset)}>
             {t("capture.hq.run")}
           </button>
         </p>

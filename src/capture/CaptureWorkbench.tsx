@@ -28,7 +28,7 @@ export default function CaptureWorkbench({ t }: { t: Translate }) {
       <p className="capture__muted">{t("capture.soon")}</p>
       <ProjectsPanel t={t} />
       <PhotosPanel t={t} verdict={verdict} />
-      <VideoPanel t={t} />
+      <VideoPanel t={t} facts={facts} />
       <DevicePanel t={t} facts={facts} verdict={verdict} />
     </section>
   );

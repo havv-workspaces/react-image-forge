@@ -80,8 +80,15 @@ self.onmessage = async (e) => {
 };
 `;
 
-/** Both workers replaced by scripts; `mode.train` can be changed between page loads. */
-async function scripted(page: Page, mode: { train: TrainMode }) {
+/** Both workers replaced by scripts; `mode.train` can be changed between page loads. `gpu`: a stub WebGPU with ample limits (a CI runner has none), or none at all. */
+async function scripted(page: Page, mode: { train: TrainMode }, gpu: "stub" | "weak" | "none" = "stub") {
+  if (gpu === "stub" || gpu === "weak") {
+    await page.addInitScript((weak) => {
+      Object.defineProperty(navigator, "gpu", { configurable: true, value: { requestAdapter: async () => ({ info: { vendor: "test", architecture: weak ? "weak" : "stub" }, limits: weak ? { maxBufferSize: 64 * 2 ** 20, maxStorageBufferBindingSize: 16 * 2 ** 20 } : { maxBufferSize: 2 ** 32, maxStorageBufferBindingSize: 2 ** 30 } }) } });
+    }, gpu === "weak");
+  } else {
+    await page.addInitScript(() => Object.defineProperty(navigator, "gpu", { configurable: true, value: undefined }));
+  }
   const ply = ball();
   await page.route("**/assets/masks.worker-*.js", (route) => route.fulfill({ contentType: "text/javascript", body: masksSource(), headers: HEADERS }));
   await page.route("**/assets/train.worker-*.js", (route) => route.fulfill({ contentType: "text/javascript", body: trainSource(mode.train, ply), headers: HEADERS }));
@@ -188,4 +195,24 @@ test("cancelling a build in the middle of training stops it, lets go of the job'
   await expect(row).toContainText("2 of 3 steps saved");
   expect(await row.getAttribute("data-state")).toBe("cancelled");
   await expect(row.getByRole("button", { name: "Resume" })).toBeEnabled();
+});
+
+test("before the build the page says how long it takes on a fast card, and warns about a GPU with small buffers", async ({ page }) => {
+  await scripted(page, { train: "ok" }, "weak");
+  await masked(page);
+  const draft = Number(await hq(page).locator("[data-estimate]").getAttribute("data-estimate"));
+  expect(draft).toBeGreaterThan(30);
+  expect(draft).toBeLessThan(300);
+  await expect(hq(page).locator("[data-hq-reason=small_buffer]")).toBeVisible();
+  await expect(build(page)).toBeEnabled(); // limited, not blocked: the user decides
+  await hq(page).locator("select").selectOption("high");
+  expect(Number(await hq(page).locator("[data-estimate]").getAttribute("data-estimate"))).toBeGreaterThan(draft + 100);
+});
+
+test("without WebGPU the build cannot be started and the page says why", async ({ page }) => {
+  await scripted(page, { train: "ok" }, "none");
+  await masked(page);
+  await expect(hq(page).locator("[data-hq-reason=no_webgpu]")).toBeVisible();
+  await expect(build(page)).toBeDisabled();
+  await expect(hq(page).locator("[data-estimate]")).toHaveCount(0);
 });
