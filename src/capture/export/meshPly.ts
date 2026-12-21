@@ -46,39 +46,111 @@ export function writeMeshPly(mesh: PlyMesh): Uint8Array {
   return out;
 }
 
+/** The most vertices, triangles or accessor elements a file may ask for: far above what a model of ours has (about a million). */
+const MAX_ELEMENTS = 10_000_000;
+const GLB_MAGIC = 0x46546c67, CHUNK_JSON = 0x4e4f534a;
+
+/**
+ * A copy of a glb that is safe to hand to GLTFLoader: the chunk lengths are checked, no accessor may claim more than
+ * MAX_ELEMENTS (a sparse accessor of 2^30 elements is a few bytes in the file and gigabytes once parsed), and the
+ * pictures are dropped, because a PLY has none and decoding one can take a gigabyte for a few kilobytes of file.
+ */
+export function sanitizeGlb(glb: Uint8Array): Uint8Array {
+  if (glb.byteLength < 28) throw new Error("bad_glb");
+  const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  if (dv.getUint32(0, true) !== GLB_MAGIC || dv.getUint32(4, true) !== 2 || dv.getUint32(8, true) !== glb.byteLength) throw new Error("bad_glb");
+  const jsonLen = dv.getUint32(12, true);
+  if (dv.getUint32(16, true) !== CHUNK_JSON || jsonLen > glb.byteLength - 20) throw new Error("bad_glb");
+  let json: Record<string, unknown>;
+  try {
+    json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLen)));
+  } catch {
+    throw new Error("bad_glb");
+  }
+  for (const a of (Array.isArray(json.accessors) ? json.accessors : []) as { count?: unknown; sparse?: { count?: unknown } }[]) {
+    const n = Number(a?.count ?? 0), s = Number(a?.sparse?.count ?? 0);
+    if (!(n <= MAX_ELEMENTS) || !(s <= MAX_ELEMENTS)) throw new Error("too_large");
+  }
+  delete json.images;
+  delete json.textures;
+  delete json.samplers;
+  const dropTextures = (o: unknown): void => {
+    if (!o || typeof o !== "object") return;
+    for (const k of Object.keys(o)) {
+      if (/Texture$/.test(k)) delete (o as Record<string, unknown>)[k];
+      else dropTextures((o as Record<string, unknown>)[k]);
+    }
+  };
+  dropTextures(json.materials);
+  let text = JSON.stringify(json);
+  const enc = new TextEncoder();
+  while (enc.encode(text).length % 4) text += " ";
+  const jsonBytes = enc.encode(text);
+  const rest = glb.subarray(20 + jsonLen);
+  const out = new Uint8Array(20 + jsonBytes.length + rest.length);
+  out.set(glb.subarray(0, 20));
+  out.set(jsonBytes, 20);
+  out.set(rest, 20 + jsonBytes.length);
+  const odv = new DataView(out.buffer);
+  odv.setUint32(8, out.length, true);
+  odv.setUint32(12, jsonBytes.length, true);
+  return out;
+}
+
 /** The triangles of a glb (every mesh in it, moved to where its node puts it) and its vertex colours. */
 export async function glbToPlyMesh(glb: Uint8Array): Promise<PlyMesh> {
+  const safe = sanitizeGlb(glb);
   let scene;
   try {
-    const copy = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer;
-    scene = (await new GLTFLoader().parseAsync(copy, "")).scene;
+    scene = (await new GLTFLoader().parseAsync(safe.buffer as ArrayBuffer, "")).scene;
   } catch {
     throw new Error("bad_glb");
   }
   scene.updateMatrixWorld(true);
-  const positions: number[] = [];
-  const indices: number[] = [];
-  const colors: number[] = [];
-  let anyColor = false;
-  const p = new Vector3();
+  const meshes: Mesh3[] = [];
   scene.traverse((o) => {
-    const mesh = o as unknown as { isMesh?: boolean; geometry: BufferGeometry; matrixWorld: Matrix4 };
-    if (!mesh.isMesh) return;
-    const pos = mesh.geometry.getAttribute("position");
-    const col = mesh.geometry.getAttribute("color");
-    const base = positions.length / 3;
-    for (let i = 0; i < pos.count; i++) {
-      p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
-      positions.push(p.x, p.y, p.z);
-      if (col) colors.push(col.getX(i), col.getY(i), col.getZ(i));
-      else colors.push(1, 1, 1);
-    }
-    if (col) anyColor = true;
-    const index = mesh.geometry.index;
-    const n = index ? index.count : pos.count;
-    for (let i = 0; i < n; i++) indices.push(base + (index ? index.getX(i) : i));
+    const m = o as unknown as Mesh3;
+    if (m.isMesh) meshes.push(m);
   });
-  return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices), colors: anyColor ? Float32Array.from(colors) : undefined };
+  let vertexTotal = 0, indexTotal = 0, anyColor = false;
+  for (const m of meshes) {
+    const n = m.geometry.getAttribute("position").count;
+    vertexTotal += n;
+    indexTotal += m.geometry.index ? m.geometry.index.count : n;
+    if (m.geometry.getAttribute("color")) anyColor = true;
+  }
+  if (vertexTotal > MAX_ELEMENTS || indexTotal > MAX_ELEMENTS * 3) throw new Error("too_large");
+  const positions = new Float32Array(vertexTotal * 3);
+  const indices = new Uint32Array(indexTotal);
+  const colors = anyColor ? new Float32Array(vertexTotal * 3).fill(1) : undefined;
+  const p = new Vector3();
+  let v = 0, k = 0;
+  for (const m of meshes) {
+    const pos = m.geometry.getAttribute("position");
+    const col = m.geometry.getAttribute("color");
+    const base = v;
+    for (let i = 0; i < pos.count; i++, v++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      positions[v * 3] = p.x;
+      positions[v * 3 + 1] = p.y;
+      positions[v * 3 + 2] = p.z;
+      if (col && colors) {
+        colors[v * 3] = col.getX(i);
+        colors[v * 3 + 1] = col.getY(i);
+        colors[v * 3 + 2] = col.getZ(i);
+      }
+    }
+    const index = m.geometry.index;
+    const n = index ? index.count : pos.count;
+    for (let i = 0; i < n; i++) indices[k++] = base + (index ? index.getX(i) : i);
+  }
+  return { positions, indices, colors };
+}
+
+interface Mesh3 {
+  isMesh?: boolean;
+  geometry: BufferGeometry;
+  matrixWorld: Matrix4;
 }
 
 /** A glb as a PLY mesh file (see `writeMeshPly`). */

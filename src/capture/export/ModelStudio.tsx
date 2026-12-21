@@ -26,6 +26,8 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
   const [exp, setExp] = useState<ExportState>({ status: "idle" });
   const [viewError, setViewError] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // the model is parsed: before that there is nothing to draw
+  const [plyBusy, setPlyBusy] = useState(false); // a .ply is being made: one at a time, and not beside a picture export
+  const plyRunning = useRef(false);
   const apiRef = useRef<ViewerApi | null>(null);
   const abort = useRef<AbortController | null>(null);
 
@@ -55,12 +57,19 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
   /** The mesh as a .ply file (the .glb itself is saved by the panels that hold it). */
   const savePly = useCallback(
     async (bytes: Uint8Array) => {
+      if (plyRunning.current) return;
+      plyRunning.current = true;
+      setPlyBusy(true);
       try {
         const name = `${baseName}.ply`;
         saveBlob(new Blob([(await glbToPly(bytes)) as BlobPart], { type: "application/octet-stream" }), name);
         setExp({ status: "done", name });
-      } catch {
-        setExp({ status: "failed", code: "export_failed" });
+      } catch (e) {
+        const code = e instanceof Error && /^[a-z_]+$/.test(e.message) ? e.message : "export_failed";
+        setExp({ status: "failed", code: code === "bad_glb" || code === "too_large" || code === "empty_mesh" ? "ply_failed" : code });
+      } finally {
+        plyRunning.current = false;
+        setPlyBusy(false);
       }
     },
     [baseName],
@@ -68,7 +77,7 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
 
   const bgValue = look.background.kind === "color" ? "color" : look.background.kind;
   const working = exp.status === "working";
-  const cannotExport = working || !ready;
+  const cannotExport = working || plyBusy || !ready;
   return (
     <section className="capture__studio" aria-labelledby="capture-studio" data-export={exp.status}>
       <h3 id="capture-studio">{t("capture.studio")}</h3>
@@ -140,7 +149,7 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
           {t("capture.export.square")}
         </button>
         {glb && (
-          <button type="button" className="capture__button capture__button--quiet" disabled={working || !ready} onClick={() => void savePly(glb)}>
+          <button type="button" className="capture__button capture__button--quiet" disabled={cannotExport} onClick={() => void savePly(glb)}>
             {t("capture.downloadPly")}
           </button>
         )}
@@ -162,7 +171,7 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
       )}
       {exp.status === "failed" && (
         <p className="capture__problem" role="alert">
-          {t(exp.code === "size_too_large" ? "capture.export.err.size" : "capture.export.err.failed")}
+          {t(exp.code === "size_too_large" ? "capture.export.err.size" : exp.code === "ply_failed" ? "capture.export.err.ply" : "capture.export.err.failed")}
         </p>
       )}
     </section>

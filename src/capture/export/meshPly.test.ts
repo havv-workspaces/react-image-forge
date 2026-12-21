@@ -97,3 +97,52 @@ describe("glbToPly", () => {
     await expect(glbToPly(new Uint8Array([1, 2, 3, 4]))).rejects.toThrow("bad_glb");
   });
 });
+
+/** Rewrites the JSON chunk of a glb (what a hostile or odd file would carry), keeping the BIN chunk. */
+function rewriteJson(glb: Uint8Array, edit: (json: Record<string, any>) => void): Uint8Array {
+  const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  const jsonLen = dv.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLen)));
+  edit(json);
+  let text = JSON.stringify(json);
+  while (new TextEncoder().encode(text).length % 4) text += " ";
+  const jsonBytes = new TextEncoder().encode(text);
+  const rest = glb.subarray(20 + jsonLen);
+  const out = new Uint8Array(20 + jsonBytes.length + rest.length);
+  out.set(glb.subarray(0, 20));
+  out.set(jsonBytes, 20);
+  out.set(rest, 20 + jsonBytes.length);
+  const odv = new DataView(out.buffer);
+  odv.setUint32(8, out.length, true);
+  odv.setUint32(12, jsonBytes.length, true);
+  return out;
+}
+
+describe("glbToPly on files that are not ours", () => {
+  const mesh: Mesh = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]) };
+  const ours = writeGlb(mesh);
+
+  it("refuses a file whose accessors claim more elements than the work is allowed (before anything is allocated)", async () => {
+    const huge = rewriteJson(ours, (j) => {
+      j.accessors[0].count = 1_000_000_000;
+    });
+    await expect(glbToPly(huge)).rejects.toThrow("too_large");
+  });
+
+  it("never decodes the pictures in a file: they are dropped before the parse, the mesh still comes out", async () => {
+    const withPicture = rewriteJson(ours, (j) => {
+      j.images = [{ uri: "data:image/png;base64,iVBORw0KGgo=" }];
+      j.textures = [{ source: 0 }];
+      j.materials[0].pbrMetallicRoughness = { ...(j.materials[0].pbrMetallicRoughness ?? {}), baseColorTexture: { index: 0 } };
+    });
+    const { header } = split(await glbToPly(withPicture));
+    expect(header).toContain("element vertex 3");
+  });
+
+  it("refuses a file that is cut short or whose chunk lengths lie", async () => {
+    await expect(glbToPly(ours.subarray(0, 40))).rejects.toThrow("bad_glb");
+    const lying = ours.slice();
+    new DataView(lying.buffer).setUint32(12, 0x7fffffff, true);
+    await expect(glbToPly(lying)).rejects.toThrow("bad_glb");
+  });
+});
