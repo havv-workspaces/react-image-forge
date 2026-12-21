@@ -47,6 +47,20 @@ test("a finished model is saved by itself, survives a reload, and opens again", 
   expect(dl.suggestedFilename()).toBe("thing.png");
 });
 
+test("a saved project can be downloaded again as a .glb", async ({ page }) => {
+  await buildOne(page);
+  await expect(list(page)).toHaveCount(1);
+  await reopenTab(page);
+  await list(page).first().getByRole("button", { name: /^Open/ }).click();
+  const opened = page.locator(".capture__opened");
+  await expect(opened.locator(".capture__viewer canvas")).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent("download"), opened.getByRole("button", { name: "Download .glb" }).click()]);
+  expect(dl.suggestedFilename()).toBe("thing.glb");
+  const path = await dl.path();
+  const bytes = (await import("node:fs")).readFileSync(path);
+  expect(bytes.subarray(0, 4).toString("latin1")).toBe("glTF");
+});
+
 test("the light and background chosen are remembered with the project", async ({ page }) => {
   await buildOne(page);
   await expect(list(page)).toHaveCount(1);

@@ -1,3 +1,4 @@
+import { saveBlob } from "@workspaces/shared";
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { Translate } from "../i18n";
 import { formatBytes } from "./capability";
@@ -110,6 +111,13 @@ export function ProjectsPanel({ t }: { t: Translate }) {
             <strong>{opened.name}</strong>{" "}
             <button type="button" className="capture__button capture__button--quiet" onClick={() => setOpened(null)}>
               {t("capture.projects.close")}
+            </button>{" "}
+            <button
+              type="button"
+              className="capture__button capture__button--quiet"
+              onClick={() => saveBlob(new Blob([opened.glb as BlobPart], { type: "model/gltf-binary" }), `${opened.name}.glb`)}
+            >
+              {t("capture.download")}
             </button>
           </p>
           {opened.photoUrl && <img src={opened.photoUrl} alt="" width={96} height={96} className="capture__thumb" />}
