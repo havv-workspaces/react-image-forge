@@ -2,6 +2,7 @@ import { saveBlob } from "@workspaces/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Key, Translate } from "../../i18n";
 import { zipExport } from "./exportZip";
+import { glbToPly } from "./meshPly";
 import { DEFAULT_LOOK, LIGHTINGS, type Look } from "./look";
 import type { PresetId } from "./presets";
 import Viewer, { type ViewerApi } from "./Viewer";
@@ -46,6 +47,20 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
         if (ac.signal.aborted) return setExp({ status: "idle" });
         const code = e instanceof Error && /^[a-z_]+$/.test(e.message) ? e.message : "export_failed";
         setExp({ status: "failed", code });
+      }
+    },
+    [baseName],
+  );
+
+  /** The mesh as a .ply file (the .glb itself is saved by the panels that hold it). */
+  const savePly = useCallback(
+    async (bytes: Uint8Array) => {
+      try {
+        const name = `${baseName}.ply`;
+        saveBlob(new Blob([(await glbToPly(bytes)) as BlobPart], { type: "application/octet-stream" }), name);
+        setExp({ status: "done", name });
+      } catch {
+        setExp({ status: "failed", code: "export_failed" });
       }
     },
     [baseName],
@@ -124,6 +139,11 @@ export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, in
         >
           {t("capture.export.square")}
         </button>
+        {glb && (
+          <button type="button" className="capture__button capture__button--quiet" disabled={working || !ready} onClick={() => void savePly(glb)}>
+            {t("capture.downloadPly")}
+          </button>
+        )}
         {working && (
           <button type="button" className="capture__button capture__button--quiet" onClick={() => abort.current?.abort()}>
             {t("capture.cancel")}

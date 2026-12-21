@@ -61,6 +61,21 @@ test("a saved project can be downloaded again as a .glb", async ({ page }) => {
   expect(bytes.subarray(0, 4).toString("latin1")).toBe("glTF");
 });
 
+test("a saved project can be downloaded as a .ply mesh", async ({ page }) => {
+  await buildOne(page);
+  await expect(list(page)).toHaveCount(1);
+  await reopenTab(page);
+  await list(page).first().getByRole("button", { name: /^Open/ }).click();
+  const opened = page.locator(".capture__opened");
+  await expect(opened.locator(".capture__viewer canvas")).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent("download"), opened.getByRole("button", { name: "Download .ply" }).click()]);
+  expect(dl.suggestedFilename()).toBe("thing.ply");
+  const bytes = (await import("node:fs")).readFileSync((await dl.path())!);
+  const head = bytes.subarray(0, 120).toString("latin1");
+  expect(head.startsWith("ply\nformat binary_little_endian 1.0\nelement vertex ")).toBe(true);
+  expect(Number(/element vertex (\d+)/.exec(head)?.[1])).toBeGreaterThan(0);
+});
+
 test("the light and background chosen are remembered with the project", async ({ page }) => {
   await buildOne(page);
   await expect(list(page)).toHaveCount(1);
