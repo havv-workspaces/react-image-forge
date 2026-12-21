@@ -131,6 +131,9 @@ test("frames get masks (bad ones left out), the build runs, warns about a partia
   expect(stats).toMatchObject({ frames: kept, registered: kept, splats: 600 });
   await expect(hq(page).locator("[data-coverage=partial]")).toContainText("only 200°"); // the scripted solve says so
   await expect(hq(page).locator("canvas")).toBeVisible({ timeout: 60_000 });
+  // the clean-up works on the result in place; the saved checkpoint stays as trained
+  await hq(page).getByRole("button", { name: /Clean up splat/ }).click();
+  await expect(hq(page).getByRole("status").filter({ hasText: "Cleaned up:" })).toContainText(/Cleaned up: 600 to \d+ splats/);
   const [ply] = await Promise.all([page.waitForEvent("download"), hq(page).getByRole("button", { name: "Download the splat (.ply)" }).click()]);
   expect((await readFile((await ply.path())!)).subarray(0, 3).toString()).toBe("ply");
 

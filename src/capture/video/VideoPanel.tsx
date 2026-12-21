@@ -1,10 +1,13 @@
 import { saveBlob } from "@workspaces/shared";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { Key, Translate } from "../../i18n";
 import type { DeviceFacts } from "../capability";
 import { errorKey } from "../progress";
 import { assessHq, type HqReason } from "../splat/hqDevice";
 import { zipFiles } from "../../lib/zip";
+import { storageSupported } from "../storage/browser";
+import { memoryBlobs } from "../storage/memory";
+import { opfsBlobs } from "../storage/opfs";
 import type { ExtractedFrame } from "./extract";
 import { VIDEO_LIMITS } from "./frames";
 import type { TrainPreset } from "../splat/trainPlan";
@@ -247,6 +250,23 @@ function HqResultView({ t, hq, name }: { t: Translate; hq: ReturnType<typeof use
   const { state, saved, resume, open, discard } = hq;
   const running = state.status === "running";
   const when = (b: SavedBuild) => new Date(b.startedAt).toLocaleString();
+  // the clean-up changes only what is shown and downloaded: the saved checkpoint stays as it was trained
+  const [clean, setClean] = useState<"idle" | "working" | "failed" | { ply: Uint8Array; from: number; to: number }>("idle");
+  const jobId = state.status === "done" ? state.jobId : "";
+  useEffect(() => setClean("idle"), [jobId]);
+  const shown = state.status === "done" ? (typeof clean === "object" ? clean.ply : state.result.ply) : undefined;
+  async function cleanUp() {
+    if (state.status !== "done") return;
+    setClean("working");
+    try {
+      const [{ cleanSplatFile }, { readSplatPly }] = await Promise.all([import("../jobs/runSplatCleanup"), import("../splat/ply")]);
+      const from = readSplatPly(state.result.ply).count;
+      const ply = await cleanSplatFile(state.result.ply, storageSupported() ? opfsBlobs() : memoryBlobs());
+      setClean({ ply, from, to: readSplatPly(ply).count });
+    } catch {
+      setClean("failed");
+    }
+  }
   return (
     <>
       {state.status === "done" && (
@@ -261,12 +281,25 @@ function HqResultView({ t, hq, name }: { t: Translate; hq: ReturnType<typeof use
             </p>
           )}
           <p>
-            <button type="button" className="capture__button capture__button--quiet" onClick={() => saveBlob(new Blob([state.result.ply as BlobPart], { type: "application/octet-stream" }), `${name}-splat.ply`)}>
+            <button type="button" className="capture__button capture__button--quiet" onClick={() => saveBlob(new Blob([shown as BlobPart], { type: "application/octet-stream" }), `${name}-splat.ply`)}>
               {t("capture.hq.download")}
+            </button>{" "}
+            <button type="button" className="capture__button capture__button--quiet" disabled={clean === "working"} onClick={() => void cleanUp()}>
+              {t(clean === "working" ? "capture.splat.cleaning" : "capture.splat.clean")}
             </button>
           </p>
+          {typeof clean === "object" && (
+            <p role="status" className="capture__verdict capture__verdict--ready">
+              {t("capture.splat.cleaned", { from: clean.from, to: clean.to })}
+            </p>
+          )}
+          {clean === "failed" && (
+            <p className="capture__problem" role="alert">
+              {t("capture.splat.err")}
+            </p>
+          )}
           <Suspense fallback={<p role="status">{t("capture.checking")}</p>}>
-            <ModelStudio key={state.result.ply.byteLength} t={t} splat={state.result.ply} splatUp={state.result.coverage?.up} baseName={name} busy={false} />
+            <ModelStudio key={shown!.byteLength} t={t} splat={shown} splatUp={state.result.coverage?.up} baseName={name} busy={false} />
           </Suspense>
         </>
       )}
