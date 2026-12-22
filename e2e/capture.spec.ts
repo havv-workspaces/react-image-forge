@@ -24,7 +24,7 @@ test("the 3D Capture tab is the last one and shows the device check", async ({ p
 
 test("a sharp photo is accepted and chosen; a blurry one, a tiny one and a broken file are refused", async ({ page }) => {
   await capturePanel(page);
-  await page.locator('input[type="file"]:not([accept*=".glb"]):not([accept=".ply"])').setInputFiles([
+  await page.locator('input[type="file"]:not([accept*=".glb"]):not([accept=".ply"]):not([accept^="video"])').setInputFiles([
     await photo(page, "sharp.jpg", "sharp"),
     await photo(page, "blurry.jpg", "blurry"),
     await photo(page, "tiny.jpg", "tiny"),
@@ -44,7 +44,7 @@ test("a sharp photo is accepted and chosen; a blurry one, a tiny one and a broke
 
 test("at most four photos are kept, and a photo can be removed", async ({ page }) => {
   await capturePanel(page);
-  const input = page.locator('input[type="file"]:not([accept*=".glb"]):not([accept=".ply"])');
+  const input = page.locator('input[type="file"]:not([accept*=".glb"]):not([accept=".ply"]):not([accept^="video"])');
   await input.setInputFiles([await photo(page, "a.jpg", "sharp"), await photo(page, "b.jpg", "sharp"), await photo(page, "c.jpg", "sharp"), await photo(page, "d.jpg", "sharp")]);
   await settled(page);
   await input.setInputFiles([await photo(page, "e.jpg", "sharp")]);

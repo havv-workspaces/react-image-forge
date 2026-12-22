@@ -93,6 +93,6 @@ export async function fakeCapture(page: Page, mode: Mode) {
   await page.route("**/assets/fast3d.worker-*.js", (route) => route.fulfill({ contentType: "text/javascript", body: fakeWorkerSource(mode, glb), headers: { "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "same-origin" } }));
   await gotoApp(page);
   await page.getByRole("tab", { name: "3D Capture" }).click();
-  await page.locator('input[type="file"]:not([accept*=".glb"]):not([accept=".ply"])').setInputFiles(await photo(page, "thing.jpg", "sharp"));
+  await page.locator('input[type="file"]:not([accept*=".glb"]):not([accept=".ply"]):not([accept^="video"])').setInputFiles(await photo(page, "thing.jpg", "sharp"));
   await page.waitForFunction(() => !document.querySelector('.capture__photo[data-level="checking"]'));
 }

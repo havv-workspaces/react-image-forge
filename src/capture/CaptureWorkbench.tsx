@@ -4,6 +4,7 @@ import { assessDevice, formatBytes, type DeviceFacts, type DeviceVerdict, type R
 import { collectDeviceFacts } from "./collect";
 import { PhotosPanel } from "./PhotosPanel";
 import { ProjectsPanel } from "./ProjectsPanel";
+import { VideoPanel } from "./video/VideoPanel";
 import "./capture.css";
 
 const REASON_KEYS: Record<Reason, Key> = {
@@ -27,6 +28,7 @@ export default function CaptureWorkbench({ t }: { t: Translate }) {
       <p className="capture__muted">{t("capture.soon")}</p>
       <ProjectsPanel t={t} />
       <PhotosPanel t={t} verdict={verdict} />
+      <VideoPanel t={t} facts={facts} />
       <DevicePanel t={t} facts={facts} verdict={verdict} />
     </section>
   );

@@ -2,6 +2,7 @@ import { saveBlob } from "@workspaces/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Key, Translate } from "../../i18n";
 import { zipExport } from "./exportZip";
+import { glbToPly } from "./meshPly";
 import { DEFAULT_LOOK, LIGHTINGS, type Look } from "./look";
 import type { PresetId } from "./presets";
 import Viewer, { type ViewerApi } from "./Viewer";
@@ -10,7 +11,7 @@ type ExportState = { status: "idle" } | { status: "working"; done: number; total
 
 /** The 3D model on screen with light and background controls, and the export to PNG / ZIP. */
 /** `initialLook` is where it starts (a saved project); `onLookChange` hears the new look shortly after each change. */
-export default function ModelStudio({ t, glb, splat, baseName, busy, initialLook, onLookChange }: { t: Translate; glb?: Uint8Array; splat?: Uint8Array; baseName: string; busy?: boolean; initialLook?: Look; onLookChange?: (look: Look) => void }) {
+export default function ModelStudio({ t, glb, splat, splatUp, baseName, busy, initialLook, onLookChange }: { t: Translate; glb?: Uint8Array; splat?: Uint8Array; splatUp?: readonly number[]; baseName: string; busy?: boolean; initialLook?: Look; onLookChange?: (look: Look) => void }) {
   const [look, setLook] = useState<Look>(initialLook ?? DEFAULT_LOOK);
   const lastHeard = useRef<Look>(look);
   useEffect(() => {
@@ -25,6 +26,8 @@ export default function ModelStudio({ t, glb, splat, baseName, busy, initialLook
   const [exp, setExp] = useState<ExportState>({ status: "idle" });
   const [viewError, setViewError] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // the model is parsed: before that there is nothing to draw
+  const [meshBusy, setMeshBusy] = useState(false); // a .ply or .usdz is being made: one at a time, and not beside a picture export
+  const meshRunning = useRef(false);
   const apiRef = useRef<ViewerApi | null>(null);
   const abort = useRef<AbortController | null>(null);
 
@@ -51,9 +54,32 @@ export default function ModelStudio({ t, glb, splat, baseName, busy, initialLook
     [baseName],
   );
 
+  /** The mesh as a .ply or .usdz file (the .glb itself is saved by the panels that hold it). */
+  const saveMeshFile = useCallback(
+    async (bytes: Uint8Array, kind: "ply" | "usdz") => {
+      if (meshRunning.current) return;
+      meshRunning.current = true;
+      setMeshBusy(true);
+      try {
+        await new Promise<void>((r) => setTimeout(r, 0)); // let the busy state paint before the work, which holds the page
+        const name = `${baseName}.${kind}`;
+        const made = kind === "ply" ? await glbToPly(bytes) : await (await import("./meshUsdz")).glbToUsdz(bytes);
+        saveBlob(new Blob([made as BlobPart], { type: kind === "usdz" ? "model/vnd.usdz+zip" : "application/octet-stream" }), name);
+        setExp({ status: "done", name });
+      } catch (e) {
+        const code = e instanceof Error && /^[a-z_]+$/.test(e.message) ? e.message : "export_failed";
+        setExp({ status: "failed", code: code === "bad_glb" || code === "too_large" || code === "empty_mesh" ? "ply_failed" : code });
+      } finally {
+        meshRunning.current = false;
+        setMeshBusy(false);
+      }
+    },
+    [baseName],
+  );
+
   const bgValue = look.background.kind === "color" ? "color" : look.background.kind;
   const working = exp.status === "working";
-  const cannotExport = working || !ready;
+  const cannotExport = working || meshBusy || !ready;
   return (
     <section className="capture__studio" aria-labelledby="capture-studio" data-export={exp.status}>
       <h3 id="capture-studio">{t("capture.studio")}</h3>
@@ -62,7 +88,7 @@ export default function ModelStudio({ t, glb, splat, baseName, busy, initialLook
           {t(viewError === "context_lost" ? "capture.view.lost" : "capture.view.failed")}
         </p>
       ) : (
-        <Viewer glb={glb} splat={splat} look={look} preset={preset} busy={busy} apiRef={apiRef} onError={setViewError} onReady={setReady} />
+        <Viewer glb={glb} splat={splat} splatUp={splatUp} look={look} preset={preset} busy={busy} apiRef={apiRef} onError={setViewError} onReady={setReady} />
       )}
       <p className="capture__muted">{t("capture.view.hint")}</p>
       {splat && <p className="capture__muted">{t("capture.splat.note")}</p>}
@@ -124,6 +150,16 @@ export default function ModelStudio({ t, glb, splat, baseName, busy, initialLook
         >
           {t("capture.export.square")}
         </button>
+        {glb && (
+          <button type="button" className="capture__button capture__button--quiet" disabled={cannotExport} onClick={() => void saveMeshFile(glb, "ply")}>
+            {t("capture.downloadPly")}
+          </button>
+        )}
+        {glb && (
+          <button type="button" className="capture__button capture__button--quiet" disabled={cannotExport} onClick={() => void saveMeshFile(glb, "usdz")}>
+            {t("capture.downloadUsdz")}
+          </button>
+        )}
         {working && (
           <button type="button" className="capture__button capture__button--quiet" onClick={() => abort.current?.abort()}>
             {t("capture.cancel")}
@@ -142,7 +178,7 @@ export default function ModelStudio({ t, glb, splat, baseName, busy, initialLook
       )}
       {exp.status === "failed" && (
         <p className="capture__problem" role="alert">
-          {t(exp.code === "size_too_large" ? "capture.export.err.size" : "capture.export.err.failed")}
+          {t(exp.code === "size_too_large" ? "capture.export.err.size" : exp.code === "ply_failed" ? "capture.export.err.ply" : "capture.export.err.failed")}
         </p>
       )}
     </section>

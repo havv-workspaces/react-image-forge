@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoBox, cleanupSplats, subset } from "./cleanup";
+import { autoBox, autoCleanupOptions, cleanupSplats, subset } from "./cleanup";
 import type { Splats } from "./ply";
 
 let seed = 7;
@@ -79,5 +79,55 @@ describe("autoBox", () => {
     expect(b.max[0]).toBeLessThan(1.5);
     expect(b.min[0]).toBeLessThan(-0.4);
     expect(b.max[0]).toBeGreaterThan(0.4);
+  });
+});
+
+describe("cleanupSplats: needles", () => {
+  /** Splats of a round blob plus a few needles: one long axis, the other two short (scale is stored as logs). */
+  function withNeedles() {
+    const pts: P[] = [];
+    for (let i = 0; i < 200; i++) pts.push({ x: rnd() * 0.4 - 0.2, y: rnd() * 0.4 - 0.2, z: rnd() * 0.4 - 0.2, op: 0.9, sc: 0.02 });
+    const s = build(pts);
+    const needle = build([{ x: 0, y: 0, z: 0, op: 0.9, sc: 0.02 }, { x: 0.1, y: 0, z: 0, op: 0.9, sc: 0.02 }]);
+    needle.scale.set([Math.log(0.2), Math.log(0.01), Math.log(0.01)], 0); // aspect 20
+    needle.scale.set([Math.log(0.05), Math.log(0.01), Math.log(0.04)], 3); // aspect 1.25 against the middle axis
+    return { round: s, needle };
+  }
+  const merge = (a: Splats, b: Splats): Splats => {
+    const n = a.count + b.count;
+    const o: Splats = { count: n, position: new Float32Array(n * 3), scale: new Float32Array(n * 3), rotation: new Float32Array(n * 4), opacity: new Float32Array(n), dc: new Float32Array(n * 3), restCount: 0, rest: new Float32Array(0) };
+    o.position.set(a.position); o.position.set(b.position, a.count * 3);
+    o.scale.set(a.scale); o.scale.set(b.scale, a.count * 3);
+    o.rotation.set(a.rotation); o.rotation.set(b.rotation, a.count * 4);
+    o.opacity.set(a.opacity); o.opacity.set(b.opacity, a.count);
+    return o;
+  };
+  const base = { minOpacity: 0, maxScale: Infinity, voxel: 0, minComponentShare: 0 };
+
+  it("drops splats whose longest axis is more than maxAspect times their middle one, and counts them", () => {
+    const { round, needle } = withNeedles();
+    const { splats, stats } = cleanupSplats(merge(round, needle), { ...base, maxAspect: 12 });
+    expect(stats.needles).toBe(1);
+    expect(splats.count).toBe(201);
+  });
+  it("keeps a flat disc (two long axes, one short): that is a surface, not a needle", () => {
+    const { round } = withNeedles();
+    const disc = build([{ x: 0, y: 0, z: 0, op: 0.9, sc: 0.02 }]);
+    disc.scale.set([Math.log(0.1), Math.log(0.1), Math.log(0.001)], 0);
+    const { stats } = cleanupSplats(merge(round, disc), { ...base, maxAspect: 12 });
+    expect(stats.needles).toBe(0);
+  });
+  it("is off unless asked for", () => {
+    const { round, needle } = withNeedles();
+    const { splats, stats } = cleanupSplats(merge(round, needle), base);
+    expect(stats.needles).toBe(0);
+    expect(splats.count).toBe(202);
+  });
+});
+
+describe("autoCleanupOptions", () => {
+  it("asks for needles (a long axis over 8 times the middle one) to be removed, measured on a real trained splat", () => {
+    const { s } = scene();
+    expect(autoCleanupOptions(s).maxAspect).toBe(8);
   });
 });
