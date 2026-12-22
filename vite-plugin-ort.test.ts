@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { ORT_FILES, ortAssets } from "./vite-plugin-ort";
+import { ORT_FILES, ortAssets } from "@workspaces/shared/vite";
 
 const MAX = 25 * 1024 * 1024;
 

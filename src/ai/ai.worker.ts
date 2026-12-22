@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // AI jobs off the main thread: load (and verify) a model, run it through ONNX Runtime, and hand the result back as a
-// PNG. The logic lives in jobs.ts / session.ts / cache.ts (tested without a browser); this file only wires the
+// PNG. The logic lives in jobs.ts and @workspaces/shared/ml (tested without a browser); this file only wires the
 // browser pieces: decoding, resizing, the self-hosted runtime and the wasm package. Cancelling is the page
 // terminating this worker.
 import init, * as wasm from "../../vendor/wasm/image_forge_wasm.js";

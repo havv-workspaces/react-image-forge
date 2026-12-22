@@ -32,7 +32,7 @@ import { canStreamZip, checkStreamable, pickZipHandle, zipFiles, zipToFile } fro
 import { KEEP } from "./formats";
 import { DEFAULT_OPTIONS, type UiOptions } from "./options";
 import { guessFormat, MAX_FILE_BYTES, rowsReducer, type Row } from "./state";
-import { registerServiceWorker } from "./sw/register";
+import { registerServiceWorker } from "@workspaces/shared/sw";
 import { useBackground } from "./theme/useBackground";
 import { warmPictures } from "./theme/warm";
 import { ThemeContext } from "./theme/ThemeContext";
@@ -117,7 +117,7 @@ export default function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  useEffect(() => registerServiceWorker(() => toast.show(tRef.current("pwa.updated"))), [toast]);
+  useEffect(() => registerServiceWorker(() => toast.show(tRef.current("pwa.updated")), import.meta.env.PROD), [toast]);
 
   useEffect(() => {
     const tel = new Telemetry();

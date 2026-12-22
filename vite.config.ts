@@ -1,11 +1,17 @@
+import { fileURLToPath } from "node:url";
+import { build } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
-import { serviceWorkerPlugin } from "./vite-plugin-sw.ts";
-import { ortPlugin } from "./vite-plugin-ort.ts";
+import { ortPlugin, serviceWorkerPlugin } from "@workspaces/shared/vite";
+import { IMAGE_FORGE_PRECACHE, SW_CACHE_PREFIX } from "./src/sw/config.ts";
 
 // Reserved ports: 5180 (dev), 4180 (preview). Never 5173.
 export default defineConfig({
-  plugins: [react(), ortPlugin(), serviceWorkerPlugin()],
+  plugins: [
+    react(),
+    ortPlugin({ ortDist: fileURLToPath(new URL("node_modules/onnxruntime-web/dist", import.meta.url)) }),
+    serviceWorkerPlugin({ name: "image-forge-sw", entry: "src/sw/sw.ts", hashFiles: ["src/sw/sw.ts", "src/sw/config.ts"], cachePrefix: SW_CACHE_PREFIX, precache: IMAGE_FORGE_PRECACHE, build }),
+  ],
   // The shared library is linked from vendor/ (a junction locally, a checkout in CI): force one copy of
   // React whichever node_modules the shared sources resolve from.
   resolve: { dedupe: ["react", "react-dom"] },
