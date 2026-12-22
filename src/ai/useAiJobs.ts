@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { prefetchModel, removeBackgroundOf, upscaleOf } from "./api";
-import { purgeIncompleteModels, requestPersistence } from "./cache";
+import { purgeIncompleteModels, requestPersistence } from "@workspaces/shared/ml";
 import { aiJobsReducer, revokeResults, type AiJob, type AiKind } from "./jobsState";
 import type { BackgroundChoice } from "./models";
 import { runAiJob, type RunApi } from "./runJob";

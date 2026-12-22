@@ -1,13 +1,13 @@
 /// <reference lib="webworker" />
 // Fast 3D off the main thread: the browser's parts of the pipeline in fast3d.ts. One run per worker; the page ends the
 // worker afterwards (and to cancel), which frees every model and GPU buffer at once. Only fixed codes leave here.
-import { browserDeps, isHtmlResponse, loadModel, type LoadOptions } from "../ai/cache";
+import { browserDeps, isHtmlResponse, loadModel, type LoadOptions } from "@workspaces/shared/ml";
 import { BACKGROUND_MODELS } from "../ai/models";
-import { chooseRuntime, detectRuntimeEnv, ortUrl } from "../ai/ort-runtime";
+import { chooseRuntime, detectRuntimeEnv, ortUrl } from "@workspaces/shared/ml";
 import { maskToBytes, normalizeToTensor } from "../ai/preprocess";
-import { SessionCache, type OrtLike, type SessionLike } from "../ai/session";
+import { SessionCache, type OrtLike, type SessionLike } from "@workspaces/shared/ml";
 import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
-import { withGpuLock } from "../lib/gpuLock";
+import { withGpuLock } from "@workspaces/shared/ml";
 import { MAX_FILE_BYTES } from "../state";
 import { makeFast3d, type Fast3dDeps, type Photo } from "./fast3d";
 import { traceSubmits, type QueueLike } from "./gpuTrace";

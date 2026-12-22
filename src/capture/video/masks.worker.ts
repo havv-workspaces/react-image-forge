@@ -3,13 +3,13 @@
 // the shared `gpu-heavy` lock, and every frame gets a mask the size of the frame. The frames themselves are never touched
 // (the pose search needs the whole picture); the masks are for training only. While the GPU works on one frame the next
 // one is decoded and prepared on the CPU. One run per worker; the page ends the worker afterwards (and to cancel).
-import { browserDeps, isHtmlResponse, loadModel } from "../../ai/cache";
+import { browserDeps, isHtmlResponse, loadModel } from "@workspaces/shared/ml";
 import { BACKGROUND_MODELS } from "../../ai/models";
-import { chooseRuntime, detectRuntimeEnv, ortUrl } from "../../ai/ort-runtime";
+import { chooseRuntime, detectRuntimeEnv, ortUrl } from "@workspaces/shared/ml";
 import { maskToBytes, normalizeToTensor } from "../../ai/preprocess";
-import { SessionCache, type OrtLike } from "../../ai/session";
+import { SessionCache, type OrtLike } from "@workspaces/shared/ml";
 import { allowOwnOriginWorkerUrls } from "../../forge/avif-threads";
-import { withGpuLock } from "../../lib/gpuLock";
+import { withGpuLock } from "@workspaces/shared/ml";
 import { MAX_FILE_BYTES } from "../../state";
 import { resizeMask, tightenMask } from "../mask";
 import { judgeMask, maskStats } from "./maskSelect";
