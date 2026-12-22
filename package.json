@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "shared:link": "node scripts/link-shared.mjs --name react-shared --target ../../shared",
     "dev": "pnpm run shared:link && vite",

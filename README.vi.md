@@ -38,7 +38,7 @@ Số liệu hiệu năng xem `docs/benchmarks.md` của repo lõi (đo native; R
 
 ## Chạy cục bộ (Windows, không cần Docker)
 
-Cần Node 22 và `pnpm` toàn cục (v12). Khi `forge.version` là `local`, artifact được sao chép từ repo Rust ở `../../../rust/apps/image-forge` (thư mục `rust/` ở root workspace), nên phải **build repo đó trước** (xem README của nó): `wasm-pack build crates/wasm --target web --release` cho gói wasm, và `worker-build --release` trong `crates/worker` cho Worker. Nếu không, `pnpm forge:fetch*` thoát với "Rust artifacts are not built yet".
+Cần Node 22.18 trở lên và `pnpm` toàn cục (v12). Khi `forge.version` là `local`, artifact được sao chép từ repo Rust ở `../../../rust/apps/image-forge` (thư mục `rust/` ở root workspace), nên phải **build repo đó trước** (xem README của nó): `wasm-pack build crates/wasm --target web --release` cho gói wasm, và `worker-build --release` trong `crates/worker` cho Worker. Nếu không, `pnpm forge:fetch*` thoát với "Rust artifacts are not built yet".
 
 ```sh
 pnpm install --ignore-workspace
