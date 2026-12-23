@@ -38,7 +38,7 @@ For performance numbers see the core repository's `docs/benchmarks.md` (native m
 
 ## Run locally (Windows, no Docker)
 
-Needs Node 22 and a global `pnpm` (v12). With `forge.version` = `local` the artifacts are copied from the Rust repo at `../../../rust/apps/image-forge` (workspace-root `rust/` tree), so **build it first** (see its README): `wasm-pack build crates/wasm --target web --release` for the wasm package, plus `worker-build --release` in `crates/worker` for the Worker. Otherwise `pnpm forge:fetch*` exits with "Rust artifacts are not built yet".
+Needs Node 22.18 or newer and a global `pnpm` (v12). With `forge.version` = `local` the artifacts are copied from the Rust repo at `../../../rust/apps/image-forge` (workspace-root `rust/` tree), so **build it first** (see its README): `wasm-pack build crates/wasm --target web --release` for the wasm package, plus `worker-build --release` in `crates/worker` for the Worker. Otherwise `pnpm forge:fetch*` exits with "Rust artifacts are not built yet".
 
 ```sh
 pnpm install --ignore-workspace

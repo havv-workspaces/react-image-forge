@@ -1,29 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseRuntime } from "./ort-runtime";
 import { maskToBytes, normalizeToTensor, tensorToRgba, tileToTensor } from "./preprocess";
-
-describe("chooseRuntime", () => {
-  it("uses the JSPI build on WebGPU, falling back to wasm inside it, and reports GPU mode", () => {
-    expect(chooseRuntime({ webgpu: true, jspi: true, isolated: true, cores: 12 })).toEqual({
-      bundle: "jspi",
-      providers: ["webgpu", "wasm"],
-      mode: "gpu",
-      threads: 4,
-    });
-  });
-  it("uses the plain wasm build without WebGPU or without JSPI (slower mode)", () => {
-    for (const env of [{ webgpu: false, jspi: true }, { webgpu: true, jspi: false }, { webgpu: false, jspi: false }]) {
-      const r = chooseRuntime({ ...env, isolated: true, cores: 8 });
-      expect(r).toMatchObject({ bundle: "wasm", providers: ["wasm"], mode: "cpu" });
-    }
-  });
-  it("threads: one without cross-origin isolation, at most four, at least one", () => {
-    expect(chooseRuntime({ webgpu: false, jspi: false, isolated: false, cores: 16 }).threads).toBe(1);
-    expect(chooseRuntime({ webgpu: false, jspi: false, isolated: true, cores: 2 }).threads).toBe(2);
-    expect(chooseRuntime({ webgpu: false, jspi: false, isolated: true, cores: 0 }).threads).toBe(1);
-    expect(chooseRuntime({ webgpu: false, jspi: false, isolated: true, cores: Number.NaN }).threads).toBe(1);
-  });
-});
 
 describe("normalizeToTensor", () => {
   it("lays the pixels out as NCHW with (value/255 - mean) / std per channel", () => {

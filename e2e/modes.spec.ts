@@ -9,6 +9,13 @@ test("the mode bar has four tabs and Convert is the first one shown", async ({ p
   await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
 });
 
+test("the header links to audio-forge and marks this tool as the current one", async ({ page }) => {
+  await gotoApp(page);
+  const tools = page.getByRole("navigation", { name: "Tools" });
+  await expect(tools.getByRole("link", { name: "Audio" })).toHaveAttribute("href", "https://audio-forge.havv-tools.workers.dev/");
+  await expect(tools.getByText("Image", { exact: true })).toHaveAttribute("aria-current", "page");
+});
+
 test("switching modes keeps the conversion list", async ({ page }) => {
   await gotoApp(page);
   await setTarget(page, "png");

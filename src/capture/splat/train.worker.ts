@@ -5,7 +5,7 @@
 // (`open`) waits for the shared `gpu-heavy` lock and keeps it until the page ends this worker, which also cancels the job.
 // Only fixed codes leave here.
 import { allowOwnOriginWorkerUrls } from "../../forge/avif-threads";
-import { withGpuLock } from "../../lib/gpuLock";
+import { withGpuLock } from "@workspaces/shared/ml";
 import { createSession, undistortFrames, type SplatRecon, type SplatSession } from "../third_party/splatjs/session.js";
 import { orbitCoverage, type PoseLike } from "./orbitCoverage";
 import { packValue, unpackValue } from "./pack";

@@ -1,4 +1,4 @@
-import { IconButton, Segmented, ThemeSwitch } from "@workspaces/shared";
+import { IconButton, Segmented, ThemeSwitch, ToolSwitcher } from "@workspaces/shared";
 import { Cog, RefreshCw, Sigma, Sparkles, Terminal } from "lucide-react";
 import type { Lang, Translate } from "../i18n";
 import type { AppTheme } from "../theme/themes";
@@ -26,6 +26,14 @@ export function Header({ t, lang, theme, onLang, onTheme, onBackground }: Props)
           <span className="brand__name">{t("app.name")}</span>
         </p>
         <div className="header__controls">
+          <ToolSwitcher
+            label={t("nav.tools")}
+            current="image"
+            tools={[
+              { id: "image", label: t("nav.tool.image"), href: "/" },
+              { id: "audio", label: t("nav.tool.audio"), href: "https://audio-forge.havv-tools.workers.dev/" },
+            ]}
+          />
           <Segmented items={LANG_ITEMS} value={lang} onChange={onLang} label={t("nav.language")} />
           <ThemeSwitch
             label={t("nav.theme")}

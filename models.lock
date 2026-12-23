@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Pinned on-device models. url + sha256 + bytes are what scripts/fetch-models.mjs checks before anything is served; license files are copied next to each model. Evaluation record: docs/models.md.",
+  "note": "Pinned on-device models. url + sha256 + bytes are what the shared fetcher (@workspaces/shared/tools/fetch-models.mjs) checks before anything is served; license files are copied next to each model. Evaluation record: docs/models.md.",
   "models": [
     {
       "id": "isnet-general-use",
