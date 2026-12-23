@@ -931,6 +931,17 @@ output {
 
 /* the header controls (language, four scenes, change background) leave no room for the name on a phone: the logo stays */
 @media (max-width: 480px) {
+  /* one wrapping row: the tool and language switches sit beside the logo, the scenes below */
+  .header__bar {
+    justify-content: flex-end;
+    padding-block: 8px;
+  }
+  .brand {
+    margin-inline-end: auto;
+  }
+  .header__controls {
+    display: contents;
+  }
   .brand__name {
     position: absolute;
     width: 1px;
