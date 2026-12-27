@@ -1,0 +1,193 @@
+// The Remove object tab's open picture, kept above the tabs: opening, removing and downloading. The pixels live in
+// the session; the model runs in the AI worker (its queue and GPU lock), one crop after another.
+import { purgeIncompleteModels, requestPersistence } from "@workspaces/shared/ml";
+import { saveBlob } from "@workspaces/shared";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { inpaintPatch, prefetchModel } from "../ai/api";
+import { INPAINT_MODEL } from "../ai/models";
+import { MAX_FILE_BYTES } from "../state";
+import { encodePng } from "../sticker/api";
+import { blend } from "./composite";
+import { cutHole, cutPatch, planPatches, WARN_SIDE, type Patch } from "./crop";
+import { rasterise, type Stroke } from "./mask";
+import { editFrom, EditSession, type PatchEdit } from "./session";
+
+const MAX_PIXELS = 16_000_000;
+
+export interface Picture {
+  name: string;
+  session: EditSession;
+  /** The opened pixels, for "see the original". */
+  original: Uint8ClampedArray;
+}
+export type Busy = { phase: "download"; loaded: number; total: number; cached: boolean } | { phase: "run"; done: number; count: number };
+
+async function read(file: File): Promise<Picture> {
+  if (file.size > MAX_FILE_BYTES) throw new Error("too_large");
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error("corrupt");
+  }); // applies the photo's EXIF rotation
+  try {
+    const { width, height } = bitmap;
+    // refused from its size, before the pixels are read
+    if (width * height > MAX_PIXELS) throw new Error("ai_too_large");
+    const ctx = new OffscreenCanvas(width, height).getContext("2d");
+    if (!ctx) throw new Error("corrupt");
+    ctx.drawImage(bitmap, 0, 0);
+    const { data } = ctx.getImageData(0, 0, width, height);
+    return { name: file.name, session: new EditSession(data, width, height), original: data.slice() };
+  } finally {
+    bitmap.close();
+  }
+}
+
+const codeOf = (e: unknown): string => (e instanceof Error && /^[a-z_]{3,32}$/.test(e.message) ? e.message : "ai_failed");
+
+function useRemoveObjectState() {
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const [pending, setPending] = useState<File | null>(null);
+  const [busy, setBusy] = useState<Busy | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  /** The next Remove goes ahead although the fill will look soft. */
+  const [soft, setSoft] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  const [rev, bump] = useReducer((n: number) => n + 1, 0);
+  const pictureRef = useRef(picture);
+  pictureRef.current = picture;
+  const running = useRef<AbortController | null>(null);
+
+  const quiet = () => {
+    setError(null);
+    setSoft(false);
+    setRemoved(false);
+  };
+
+  const load = useCallback(async (file: File) => {
+    quiet();
+    setPending(null);
+    try {
+      const next = await read(file);
+      running.current?.abort();
+      setPicture(next);
+      bump();
+    } catch (e) {
+      setError(codeOf(e));
+    }
+  }, []);
+
+  const open = useCallback(
+    (file: File) => {
+      if (pictureRef.current?.session.dirty) setPending(file);
+      else void load(file);
+    },
+    [load],
+  );
+
+  /** A change of the selection or the history; not while a removal runs. */
+  const change = useCallback((fn: (s: EditSession) => void) => {
+    const p = pictureRef.current;
+    if (!p || running.current) return;
+    quiet();
+    fn(p.session);
+    bump();
+  }, []);
+
+  const addStroke = useCallback((stroke: Stroke) => change((s) => s.addStroke(stroke)), [change]);
+
+  const remove = useCallback(async () => {
+    const p = pictureRef.current;
+    if (!p || running.current) return;
+    const { session } = p;
+    const { width, height } = session;
+    setError(null);
+    setRemoved(false);
+    const mask = rasterise(session.strokes, width, height);
+    let patches: Patch[];
+    try {
+      patches = planPatches(mask, width, height);
+    } catch (e) {
+      setError(codeOf(e));
+      return;
+    }
+    if (!patches.length) return;
+    if (!soft && patches.some((x) => x.side > WARN_SIDE)) {
+      setSoft(true);
+      return;
+    }
+    const ctl = new AbortController();
+    running.current = ctl;
+    const stopped = () => ctl.signal.aborted || pictureRef.current !== p;
+    try {
+      setBusy({ phase: "download", loaded: 0, total: INPAINT_MODEL.bytes, cached: false });
+      const warm = await prefetchModel(INPAINT_MODEL.id, {
+        signal: ctl.signal,
+        onProgress: (x) => x.phase === "download" && setBusy({ phase: "download", loaded: x.loaded, total: x.total, cached: x.cached }),
+      });
+      if (stopped()) return;
+      if (!warm.ok) throw new Error(warm.code);
+      void requestPersistence(navigator.storage);
+      const edits: PatchEdit[] = [];
+      for (const [i, patch] of patches.entries()) {
+        setBusy({ phase: "run", done: i + 1, count: patches.length });
+        const before = cutPatch(session.rgba, width, height, patch);
+        const hole = cutHole(mask, width, height, patch);
+        const r = await inpaintPatch(before, hole, patch.side, { signal: ctl.signal });
+        if (stopped()) return;
+        if (!r.ok) throw new Error(r.code);
+        const edit = editFrom(session.rgba, width, height, patch, blend(before, r.value.rgba, hole, patch.side));
+        if (edit) edits.push(edit);
+      }
+      // all crops together: a removal is one step, and an error or a cancel changes nothing
+      session.apply(edits);
+      setSoft(false);
+      setRemoved(true);
+      bump();
+    } catch (e) {
+      if (!stopped()) setError(codeOf(e));
+    } finally {
+      if (running.current === ctl) {
+        running.current = null;
+        setBusy(null);
+      }
+    }
+  }, [soft]);
+
+  const cancel = useCallback(() => {
+    if (!running.current) return;
+    running.current.abort();
+    running.current = null;
+    setBusy(null);
+    // aborting ends the worker mid-download; the page then removes what the worker could not
+    void purgeIncompleteModels(typeof caches === "undefined" ? undefined : caches);
+  }, []);
+
+  const download = useCallback(async () => {
+    const p = pictureRef.current;
+    if (!p) return;
+    const r = await encodePng(p.session.rgba, p.session.width, p.session.height);
+    if (!r.ok) return setError(r.code);
+    const dot = p.name.lastIndexOf(".");
+    saveBlob(r.value, `${(dot > 0 ? p.name.slice(0, dot) : p.name) || "image"}.removed.png`);
+    p.session.markSaved();
+    bump();
+  }, []);
+
+  useEffect(() => () => running.current?.abort(), []);
+
+  return useMemo(
+    () => ({ picture, rev, pending, busy, error, soft, removed, open, confirm: () => pending && void load(pending), dismiss: () => setPending(null), change, addStroke, remove, cancel, download }),
+    [picture, rev, pending, busy, error, soft, removed, open, load, change, addStroke, remove, cancel, download],
+  );
+}
+
+const Ctx = createContext<ReturnType<typeof useRemoveObjectState> | null>(null);
+
+export function RemoveObjectProvider({ children }: { children: ReactNode }) {
+  return <Ctx.Provider value={useRemoveObjectState()}>{children}</Ctx.Provider>;
+}
+
+export function useRemoveObject(): ReturnType<typeof useRemoveObjectState> {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("RemoveObjectProvider is missing");
+  return v;
+}

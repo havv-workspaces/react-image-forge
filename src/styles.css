@@ -826,6 +826,8 @@ output {
 .stage-gap,
 #main {
   display: grid;
+  /* the tab bar scrolls rather than widening the page when the selected label is long */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .modebar {
@@ -991,4 +993,59 @@ output {
 }
 .sticker__ok {
   color: var(--ok);
+}
+/* Remove object: tools, then the picture in a fixed window that pans and zooms */
+.obj {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+}
+.obj__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.obj__bar .slider {
+  flex: 1 1 140px;
+}
+.obj__group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.obj__stage {
+  position: relative;
+  height: min(70vh, 640px);
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: var(--bg-soft);
+  touch-action: none;
+  cursor: crosshair;
+}
+.obj__stage[data-busy="true"] {
+  cursor: progress;
+}
+.obj__layers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.obj__layers canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  user-select: none;
+}
+.obj__selection {
+  opacity: 0.45;
+  pointer-events: none;
+}
+/* the card never grows past its column: its rows wrap instead */
+.obj {
+  grid-template-columns: minmax(0, 1fr);
+}
+.obj .ai__actions {
+  flex-wrap: wrap;
 }

@@ -153,7 +153,7 @@ test("a rotated phone photo comes out upright", async ({ page }) => {
 test("the tab works with the keyboard alone", async ({ page }) => {
   await gotoApp(page);
   await page.getByRole("tab", { name: "Convert" }).focus();
-  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Sticker" })).toHaveAttribute("aria-selected", "true");
   await panel(page).getByRole("radio", { name: "Cut out the subject" }).focus();
   await page.keyboard.press("ArrowDown");

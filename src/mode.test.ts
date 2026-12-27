@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { MODES, modeFromKey, isAiMode, modesFor } from "./mode";
 
 describe("modes", () => {
-  it("are Convert, Edit, Remove background, Sticker and Upscale in that order", () => {
-    expect(MODES).toEqual(["convert", "edit", "removeBg", "sticker", "upscale"]);
+  it("are Convert, Edit, Remove background, Remove object, Sticker and Upscale in that order", () => {
+    expect(MODES).toEqual(["convert", "edit", "removeBg", "removeObject", "sticker", "upscale"]);
   });
   it("only Remove background and Upscale are AI workbench modes", () => {
-    expect(MODES.map(isAiMode)).toEqual([false, false, true, false, true]);
+    expect(MODES.map(isAiMode)).toEqual([false, false, true, false, false, true]);
   });
 });
 
@@ -29,7 +29,7 @@ describe("3D capture mode", () => {
     expect(modesFor(false)).toEqual(MODES);
   });
   it("comes last when enabled and is not an AI mode", () => {
-    expect(modesFor(true)).toEqual(["convert", "edit", "removeBg", "sticker", "upscale", "capture"]);
+    expect(modesFor(true)).toEqual(["convert", "edit", "removeBg", "removeObject", "sticker", "upscale", "capture"]);
     expect(isAiMode("capture")).toBe(false);
   });
   it("is reached with the arrow keys and wraps around when enabled", () => {

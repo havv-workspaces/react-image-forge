@@ -3,9 +3,9 @@ import { gotoApp, makeImage, MIME, pngFile, rows, setTarget, uploadFiles, waitSe
 
 const tabs = (page: Page) => page.getByRole("tablist", { name: "What do you want to do?" }).getByRole("tab");
 
-test("the mode bar has five tabs and Convert is the first one shown", async ({ page }) => {
+test("the mode bar has six tabs and Convert is the first one shown", async ({ page }) => {
   await gotoApp(page);
-  expect(await tabs(page).evaluateAll((els) => els.map((e) => e.textContent?.trim()))).toEqual(["Convert", "Edit", "Remove background", "Sticker", "Upscale"]);
+  expect(await tabs(page).evaluateAll((els) => els.map((e) => e.textContent?.trim()))).toEqual(["Convert", "Edit", "Remove background", "Remove object", "Sticker", "Upscale"]);
   await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
 });
 
@@ -21,7 +21,7 @@ test("switching modes keeps the conversion list", async ({ page }) => {
   await setTarget(page, "png");
   await uploadFiles(page, [pngFile("a.png", await makeImage(page, MIME.png, 48, 48)), pngFile("b.png", await makeImage(page, MIME.png, 48, 48))]);
   await waitSettled(page, 2);
-  for (const name of ["Remove background", "Sticker", "Upscale", "Edit", "Convert"]) await tabs(page).filter({ hasText: name }).click();
+  for (const name of ["Remove background", "Remove object", "Sticker", "Upscale", "Edit", "Convert"]) await tabs(page).filter({ hasText: name }).click();
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toHaveAttribute("data-status", "done");
 });
