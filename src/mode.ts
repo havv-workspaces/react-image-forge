@@ -1,6 +1,6 @@
-export type Mode = "convert" | "edit" | "removeBg" | "removeObject" | "upscale" | "capture";
+export type Mode = "convert" | "edit" | "removeBg" | "removeObject" | "style" | "upscale" | "capture";
 /** The converter's own modes: always shown, in this order. */
-export const MODES: readonly Mode[] = ["convert", "edit", "removeBg", "removeObject", "upscale"];
+export const MODES: readonly Mode[] = ["convert", "edit", "removeBg", "removeObject", "style", "upscale"];
 
 /**
  * 3D Capture is built behind a flag so the live converter's tabs do not change until it is ready:
