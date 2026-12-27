@@ -172,3 +172,19 @@ test("a saved model still cuts offline", async ({ page, context }) => {
   await drop(page, "two.png");
   await ready(cards(page).nth(1));
 });
+
+test("switching to the whole picture stops the cut under way", async ({ page }) => {
+  let stalled = false;
+  await serveModels(page);
+  await page.context().route(/\/models\/[^/]+\/p\//, async (route) => {
+    if (stalled) return route.fallback();
+    stalled = true; // the first download is never answered
+  });
+  await open(page);
+  await drop(page);
+  await expect.poll(() => stalled).toBe(true);
+  await choose(page, "Keep the whole picture");
+  await ready(cards(page).first());
+  await choose(page, "Cut out the subject");
+  await ready(cards(page).first()); // a new cut: the old one does not hold the queue
+});

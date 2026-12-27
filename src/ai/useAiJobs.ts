@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { prefetchModel, removeBackgroundOf, upscaleOf } from "./api";
 import { purgeIncompleteModels, requestPersistence } from "@workspaces/shared/ml";
-import { aiJobsReducer, revokeResults, type AiJob, type AiKind } from "./jobsState";
+import { aiJobsReducer, isFetching, revokeResults, type AiJob, type AiKind } from "./jobsState";
 import type { BackgroundChoice } from "./models";
 import { runAiJob, type RunApi } from "./runJob";
 
@@ -54,11 +54,11 @@ export function useAiJobs() {
   // aborting ends the worker mid-download; the page then removes what the worker could not
   const purge = () => void purgeIncompleteModels(typeof caches === "undefined" ? undefined : caches);
 
-  /** Aborts a job that is running; true when there was one (only then can a download have been cut short). */
+  /** Aborts a job that is running; true when it was downloading (only then is half a download left to purge). */
   const abortRunning = (id: string): boolean => {
     const ctl = controllers.current.get(id);
     ctl?.abort();
-    return ctl !== undefined;
+    return ctl !== undefined && isFetching(jobsRef.current.find((j) => j.id === id));
   };
 
   const cancel = useCallback((id: string) => {

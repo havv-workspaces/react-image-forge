@@ -270,3 +270,15 @@ test("Space pans right after a toolbar button was used", async ({ page }, info) 
   await expect(removeButton(page)).toBeDisabled(); // nothing was painted
   expect((await screen(page, 100, 100))[0]).toBeCloseTo(from[0] + 40, 0);
 });
+
+test("a picture still being read does not replace a removal started meanwhile", async ({ page }) => {
+  await serveModel(page, { stall: true });
+  await open(page);
+  await drop(page);
+  await circle(page, 100, 80, 60, 50);
+  const big = await makeImage(page, MIME.png, 4000, 3900);
+  await uploadFiles(page, pngFile("big.png", big));
+  await removeButton(page).click();
+  await expect(page.getByRole("dialog", { name: "Open another picture?" })).toBeVisible();
+  expect(await stage(page).evaluate((c: HTMLCanvasElement) => c.width)).toBe(320);
+});

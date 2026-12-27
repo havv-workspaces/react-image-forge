@@ -90,7 +90,20 @@ function useStickerState() {
     }
   }, [items, options, round, cutJob, addJobs, patch]);
 
-  const setOptions = useCallback((p: Partial<StickerOptions>) => setAll((o) => ({ ...o, ...p })), []);
+  const setOptions = useCallback(
+    (p: Partial<StickerOptions>) => {
+      // keeping the whole picture needs no model: cuts not finished yet are stopped, and asked again if cutting returns
+      if (p.cut === false) {
+        for (const j of jobsRef.current) {
+          if (j.kind !== "stickerCut" || (j.status !== "queued" && j.status !== "download" && j.status !== "run")) continue;
+          cutting.current.delete(j.file);
+          removeJob(j.id);
+        }
+      }
+      setAll((o) => ({ ...o, ...p }));
+    },
+    [removeJob],
+  );
   const add = useCallback((files: File[]) => commit([...itemsRef.current, ...files.map((file) => ({ id: `s${++counter}`, file }))]), [commit]);
 
   const drop = useCallback(

@@ -77,13 +77,16 @@ function useRemoveObjectState() {
     setRemoved(false);
   };
 
-  const load = useCallback(async (file: File) => {
+  /** `asked`: the user already agreed to drop the work on the open picture. */
+  const load = useCallback(async (file: File, asked = false) => {
     quiet();
     setPending(null);
     const n = ++chosen.current;
     try {
       const next = await read(file);
       if (n !== chosen.current) return;
+      // a removal may have started while the file was being read
+      if (!asked && (pictureRef.current?.session.dirty || running.current)) return setPending(file);
       stop();
       setPicture(next);
       bump();
@@ -177,6 +180,7 @@ function useRemoveObjectState() {
     } finally {
       if (running.current === ctl) {
         running.current = null;
+        fetching.current = false;
         setBusy(null);
       }
     }
@@ -197,7 +201,7 @@ function useRemoveObjectState() {
   useEffect(() => () => running.current?.abort(), []);
 
   return useMemo(
-    () => ({ picture, rev, pending, busy, error, soft, removed, open, confirm: () => pending && void load(pending), dismiss: () => setPending(null), change, addStroke, remove, cancel: stop, download }),
+    () => ({ picture, rev, pending, busy, error, soft, removed, open, confirm: () => pending && void load(pending, true), dismiss: () => setPending(null), change, addStroke, remove, cancel: stop, download }),
     [picture, rev, pending, busy, error, soft, removed, open, load, change, addStroke, remove, stop, download],
   );
 }

@@ -1,3 +1,4 @@
+import { isFetching as fetching } from "./jobsState";
 import { describe, expect, it, vi } from "vitest";
 import { aiJobsReducer, revokeResults, type AiJob } from "./jobsState";
 
@@ -85,5 +86,17 @@ describe("revokeResults", () => {
     revokeResults(jobs);
     expect(revoke.mock.calls).toEqual([["blob:keep-me-not"]]);
     revoke.mockRestore();
+  });
+});
+
+describe("isFetching", () => {
+  const job = (over: object) => ({ id: "a1", file: new File(["x"], "a.png"), kind: "removeBg" as const, status: "download" as const, progress: 0, ...over });
+  it("is true only for a job that is itself downloading a model: stopping any other must purge nothing", () => {
+    expect(fetching(job({}))).toBe(false); // waiting behind another job: no progress yet
+    expect(fetching(job({ downloaded: { loaded: 1, total: 9, cached: false } }))).toBe(true);
+    expect(fetching(job({ downloaded: { loaded: 9, total: 9, cached: true } }))).toBe(false);
+    expect(fetching(job({ status: "run", downloaded: { loaded: 9, total: 9, cached: false } }))).toBe(false);
+    expect(fetching(job({ status: "queued" }))).toBe(false);
+    expect(fetching(undefined)).toBe(false);
   });
 });

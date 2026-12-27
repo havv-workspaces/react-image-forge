@@ -80,3 +80,6 @@ export function aiJobsReducer(jobs: AiJob[], action: AiAction): AiJob[] {
 export function revokeResults(jobs: readonly AiJob[]): void {
   for (const j of jobs) if (j.result) URL.revokeObjectURL(j.result.url);
 }
+
+/** Whether this job is downloading a model right now. A job waiting in the queue is not, so stopping it leaves no half download. */
+export const isFetching = (job: AiJob | undefined): boolean => job?.status === "download" && job.downloaded?.cached === false;
