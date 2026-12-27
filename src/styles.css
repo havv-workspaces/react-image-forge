@@ -842,6 +842,8 @@ output {
   overflow-x: auto;
 }
 .modebar__tab {
+  /* holds the visually hidden label, so it is clipped by the scrolling bar and never widens the page */
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
