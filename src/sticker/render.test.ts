@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { PRESETS } from "./presets";
+import { dropSpecks, outline, place, roundCorners, subjectBox } from "./render";
+
+const plane = (w: number, h: number, rect?: { x: number; y: number; w: number; h: number; v?: number }) => {
+  const a = new Uint8Array(w * h);
+  if (rect) for (let y = rect.y; y < rect.y + rect.h; y++) for (let x = rect.x; x < rect.x + rect.w; x++) a[y * w + x] = rect.v ?? 255;
+  return a;
+};
+
+describe("dropSpecks", () => {
+  it("removes islands under 0.5 % of the largest one and keeps the rest", () => {
+    const a = plane(60, 40, { x: 0, y: 0, w: 20, h: 20 });
+    for (let x = 30; x < 40; x++) a[5 * 60 + x] = 255; // 10 pixels
+    a[30 * 60 + 50] = 255; // 1 pixel, under the threshold of 2
+    const out = dropSpecks(a, 60, 40);
+    expect(out[0]).toBe(255);
+    expect(out[5 * 60 + 35]).toBe(255);
+    expect(out[30 * 60 + 50]).toBe(0);
+  });
+});
+
+describe("subjectBox", () => {
+  it("is null without a solid pixel", () => {
+    expect(subjectBox(new Uint8Array(100).fill(127), 10, 10)).toBeNull();
+  });
+  it("covers the soft edge too", () => {
+    const a = plane(10, 10, { x: 3, y: 4, w: 2, h: 2 });
+    a[4 * 10 + 5] = 16;
+    expect(subjectBox(a, 10, 10)).toEqual({ x: 3, y: 4, w: 3, h: 2 });
+  });
+});
+
+describe("outline", () => {
+  it("of 8 covers exactly 8 pixels outside the shape", () => {
+    const w = 41;
+    const a = new Uint8Array(w * w);
+    a[20 * w + 20] = 255;
+    const o = outline(a, w, w, 8);
+    expect(o[20 * w + 28]).toBe(255);
+    expect(o[20 * w + 29]).toBe(0);
+    expect(outline(a, w, w, 0).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe("place", () => {
+  it("centres a wide picture in a square frame with room for the outline", () => {
+    expect(place({ w: 1000, h: 500 }, PRESETS.whatsapp, 8)).toMatchObject({ canvasW: 512, canvasH: 512, x: 16, w: 480, h: 240, y: 136, strokePx: 8 });
+  });
+  it("sizes a tight frame so the longer canvas side is exactly 1080", () => {
+    const t = place({ w: 300, h: 600 }, PRESETS.instagram, 8);
+    expect(Math.max(t.canvasW, t.canvasH)).toBe(1080);
+    expect(t.x).toBeGreaterThanOrEqual(t.strokePx);
+    expect(t.y).toBeGreaterThanOrEqual(t.strokePx);
+    expect(t.x + t.w + t.strokePx).toBeLessThanOrEqual(t.canvasW);
+  });
+  it("never draws a side of zero", () => {
+    expect(place({ w: 5000, h: 3 }, PRESETS.telegram, 24).h).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("roundCorners", () => {
+  it("cuts the corners and keeps the centre", () => {
+    const a = roundCorners(100, 50);
+    expect(a[0]).toBe(0);
+    expect(a[25 * 100 + 50]).toBe(255);
+    expect(a[50]).toBe(255); // middle of the top edge
+  });
+});
