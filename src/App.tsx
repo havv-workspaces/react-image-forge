@@ -7,6 +7,7 @@ import { FileList } from "./components/FileList";
 import { AiWorkbench } from "./components/AiWorkbench";
 import { ModeBar } from "./components/ModeBar";
 import { AiJobsProvider } from "./ai/AiJobsContext";
+import { StickersProvider } from "./sticker/StickersContext";
 import { rowsBusy } from "./theme/motion/layer";
 import { MotionLayer } from "./theme/motion/MotionLayer";
 import { isAiMode, type Mode } from "./mode";
@@ -329,6 +330,7 @@ export default function App() {
     <div className="app">
       <Header t={t} lang={lang} theme={pending ?? theme} onLang={onLang} onTheme={onTheme} onBackground={onBackground} />
       <AiJobsProvider>
+      <StickersProvider>
       <MotionLayer theme={theme} convertBusy={rowsBusy(rows)} />
       <main id="main">
         <ModeBar t={t} mode={mode} onChange={setMode} />
@@ -387,6 +389,7 @@ export default function App() {
           )}
         </div>
       </main>
+      </StickersProvider>
       </AiJobsProvider>
       <EditorSheet t={t} row={rows.find((r) => r.id === editing) ?? null} store={store} onClose={() => setEditing(null)} onDone={onEdited} />
       <CompareSheet t={t} row={rows.find((r) => r.id === comparing) ?? null} onClose={() => setComparing(null)} />

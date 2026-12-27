@@ -1,7 +1,7 @@
 // The AI workbench's jobs: pure state (no worker, no blobs created here), so every transition is tested alone.
 import type { BackgroundChoice } from "./models";
 
-export type AiKind = "removeBg" | "upscale2" | "upscale4";
+export type AiKind = "removeBg" | "stickerCut" | "upscale2" | "upscale4";
 export type AiStatus = "queued" | "download" | "run" | "done" | "error" | "cancelled";
 
 export interface AiResultFile {
@@ -18,7 +18,7 @@ export interface AiJob {
   id: string;
   file: File;
   kind: AiKind;
-  /** Which background model, for `removeBg` (chosen when the job was added). */
+  /** Which background model, for `removeBg` and `stickerCut` (chosen when the job was added). */
   choice?: BackgroundChoice;
   status: AiStatus;
   /** 0..1 while running. */

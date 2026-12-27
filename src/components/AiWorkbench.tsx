@@ -5,6 +5,7 @@ import { useAiJobsContext } from "../ai/AiJobsContext";
 import { chooseBackgroundModel, loadBackgroundChoice, pageModelEnv, saveBackgroundChoice } from "../ai/choose-model";
 import type { AiJob } from "../ai/jobsState";
 import { BACKGROUND_MODELS, UPSCALE_MODEL, type BackgroundChoice } from "../ai/models";
+import { kindsOf } from "../ai/names";
 import { fmtBytes } from "../format";
 import type { Key, Translate } from "../i18n";
 import { Cat } from "./Cat";
@@ -98,7 +99,7 @@ export function AiWorkbench({ t, kind }: Props) {
   const { jobs, add: onAdd, cancel: onCancel, remove: onRemove, clear } = useAiJobsContext();
   const [choice, setChoice] = useState<BackgroundChoice>(() => chooseBackgroundModel({ ...pageModelEnv(), stored: loadBackgroundChoice() }));
   const [factor, setFactor] = useState<2 | 4>(2);
-  const mine = jobs.filter((j) => (kind === "removeBg") === (j.kind === "removeBg"));
+  const mine = jobs.filter((j) => kindsOf(kind).includes(j.kind));
   const model = kind === "removeBg" ? BACKGROUND_MODELS[choice] : UPSCALE_MODEL;
 
   const pick = (c: BackgroundChoice) => {

@@ -112,3 +112,12 @@ describe("runAiJob", () => {
     expect(t.calls).toEqual(["prefetch realesr-general-x4v3", "upscale 4"]);
   });
 });
+
+describe("runAiJob for a sticker", () => {
+  it("cuts with the chosen background model and never upscales", async () => {
+    const t = setup();
+    await t.run(job("stickerCut", "fast"));
+    expect(t.calls).toEqual(["prefetch u2netp", "removeBg fast"]);
+    expect((t.actions.at(-1) as Extract<AiAction, { type: "finish" }>).result.name).toBe("a.cut.png");
+  });
+});

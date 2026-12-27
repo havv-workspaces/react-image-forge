@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiFileName, upscaleAllowed } from "./names";
+import { aiFileName, kindsOf, upscaleAllowed } from "./names";
 
 describe("aiFileName", () => {
   it("names the cut-out and the enlargements next to the original", () => {
@@ -27,5 +27,15 @@ describe("upscaleAllowed", () => {
   });
   it("allows an unknown size (the worker checks again)", () => {
     expect(upscaleAllowed(undefined, undefined, 4)).toBe(true);
+  });
+});
+
+describe("kindsOf", () => {
+  it("shows each tab only its own jobs, so a sticker cut never appears under Upscale", () => {
+    expect(kindsOf("removeBg")).toEqual(["removeBg"]);
+    expect(kindsOf("upscale")).toEqual(["upscale2", "upscale4"]);
+  });
+  it("names a sticker cut", () => {
+    expect(aiFileName("cat.jpg", "stickerCut")).toBe("cat.cut.png");
   });
 });
