@@ -7,6 +7,7 @@ import init, * as wasm from "../../vendor/wasm/image_forge_wasm.js";
 import { withGpuLock } from "@workspaces/shared/ml";
 import { MAX_FILE_BYTES } from "../state";
 import type { AiRequest, AiResponse } from "./client";
+import { withModelLock } from "./modelLock";
 import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
 import { browserDeps, isHtmlResponse, loadModel } from "@workspaces/shared/ml";
 import { fillPatch } from "../inpaint/model";
@@ -40,7 +41,7 @@ async function session(): Promise<SessionCache> {
   }
   const ort = (await import(/* @vite-ignore */ ortUrl(runtime.bundle))) as unknown as OrtLike;
   const deps = browserDeps();
-  sessions = new SessionCache(ort, runtime, (id) => loadModel(id, deps, { onProgress: ({ loaded, total, cached }) => report(loaded, total, cached) }), [["isnet-general-use", "u2netp", INPAINT_MODEL.id]], {}, {
+  sessions = new SessionCache(ort, runtime, (id) => withModelLock(navigator.locks, () => loadModel(id, deps, { onProgress: ({ loaded, total, cached }) => report(loaded, total, cached) })), [["isnet-general-use", "u2netp", INPAINT_MODEL.id]], {}, {
     [INPAINT_MODEL.id]: { extra: { session: { disable_quant_qdq: "1" } } },
   });
   return sessions;

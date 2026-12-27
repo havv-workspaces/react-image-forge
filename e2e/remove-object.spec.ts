@@ -272,13 +272,22 @@ test("Space pans right after a toolbar button was used", async ({ page }, info) 
 });
 
 test("a picture still being read does not replace a removal started meanwhile", async ({ page }) => {
+  // reading "big.png" is held until the removal is under way, however fast the browser decodes
+  await page.addInitScript(() => {
+    const w = window as unknown as { release?: () => void };
+    const real = window.createImageBitmap.bind(window) as (...a: unknown[]) => Promise<ImageBitmap>;
+    window.createImageBitmap = (async (...a: unknown[]) => {
+      if (a[0] instanceof File && a[0].name === "big.png") await new Promise<void>((r) => (w.release = r));
+      return real(...a);
+    }) as typeof window.createImageBitmap;
+  });
   await serveModel(page, { stall: true });
   await open(page);
   await drop(page);
   await circle(page, 100, 80, 60, 50);
-  const big = await makeImage(page, MIME.png, 4000, 3900);
-  await uploadFiles(page, pngFile("big.png", big));
+  await uploadFiles(page, pngFile("big.png", await makeImage(page, MIME.png, 400, 300)));
   await removeButton(page).click();
+  await page.evaluate(() => (window as unknown as { release?: () => void }).release!());
   await expect(page.getByRole("dialog", { name: "Open another picture?" })).toBeVisible();
   expect(await stage(page).evaluate((c: HTMLCanvasElement) => c.width)).toBe(320);
 });

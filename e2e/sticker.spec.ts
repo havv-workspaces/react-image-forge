@@ -33,6 +33,29 @@ const ready = (card: ReturnType<typeof cards>) => expect(card).toHaveAttribute("
 const panel = (page: Page) => page.getByRole("tabpanel");
 const choose = (page: Page, name: string) => panel(page).getByRole("radio", { name, exact: true }).check();
 
+type Saved = { saved?: { name: string; blob: Blob } };
+
+// Firefox under automation: after one saved .webp it opens the file in a tab and the app's page stops taking clicks
+// (see downloadRow in fixtures.ts). These tests save several times on one page, so there the file is taken from
+// the page as it is handed to the browser.
+test.beforeEach(async ({ page, browserName }) => {
+  if (browserName !== "firefox") return;
+  await page.addInitScript(() => {
+    const blobs = new Map<string, Blob>();
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (b: Blob) => {
+      const url = create(b);
+      blobs.set(url, b);
+      return url;
+    };
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (!this.download) return click.call(this);
+      (window as unknown as Saved).saved = { name: this.download, blob: blobs.get(this.href)! };
+    };
+  });
+});
+
 async function open(page: Page) {
   await gotoApp(page);
   await page.getByRole("tab", { name: "Sticker" }).click();
@@ -41,6 +64,15 @@ async function drop(page: Page, name = "cat.png", w = 160, h = 120) {
   await uploadFiles(page, pngFile(name, await makeImage(page, MIME.png, w, h)));
 }
 async function download(page: Page, card: ReturnType<typeof cards>) {
+  if (page.context().browser()!.browserType().name() === "firefox") {
+    await page.evaluate(() => delete (window as unknown as Saved).saved);
+    await card.getByRole("button", { name: /^Download / }).click();
+    const file = await page.evaluate(async () => {
+      const { name, blob } = (window as unknown as Saved).saved!;
+      return { name, bytes: Array.from(new Uint8Array(await blob.arrayBuffer())) };
+    });
+    return { name: file.name, bytes: Buffer.from(file.bytes) };
+  }
   const [dl] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: /^Download / }).click()]);
   return { name: dl.suggestedFilename(), bytes: fs.readFileSync(await dl.path()) };
 }

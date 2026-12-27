@@ -1,9 +1,10 @@
 // The Remove object tab's open picture, kept above the tabs: opening, removing and downloading. The pixels live in
 // the session; the model runs in the AI worker (its queue and GPU lock), one crop after another.
-import { purgeIncompleteModels, requestPersistence } from "@workspaces/shared/ml";
+import { requestPersistence } from "@workspaces/shared/ml";
 import { saveBlob } from "@workspaces/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { inpaintPatch, prefetchModel } from "../ai/api";
+import { purgeHalfModels } from "../ai/modelLock";
 import { INPAINT_MODEL } from "../ai/models";
 import { MAX_FILE_BYTES } from "../state";
 import { decodeToPng, encodePng } from "../sticker/api";
@@ -57,8 +58,6 @@ function useRemoveObjectState() {
   const pictureRef = useRef(picture);
   pictureRef.current = picture;
   const running = useRef<AbortController | null>(null);
-  /** The running removal is downloading the model: stopping it leaves half a download behind. */
-  const fetching = useRef(false);
   /** Counts the pictures chosen: only the last one is shown, whichever is decoded first. */
   const chosen = useRef(0);
 
@@ -68,9 +67,7 @@ function useRemoveObjectState() {
     running.current.abort();
     running.current = null;
     setBusy(null);
-    // only our own half download is purged: a queued removal must not delete what another tab's job is fetching
-    if (fetching.current) void purgeIncompleteModels(typeof caches === "undefined" ? undefined : caches);
-    fetching.current = false;
+    void purgeHalfModels();
   }, []);
 
   const quiet = () => {
@@ -154,13 +151,11 @@ function useRemoveObjectState() {
         signal: ctl.signal,
         onProgress: (x) => {
           if (x.phase !== "download") return;
-          fetching.current = !x.cached;
           setBusy({ phase: "download", loaded: x.loaded, total: x.total, cached: x.cached });
         },
       });
       if (stopped()) return;
       if (!warm.ok) throw new Error(warm.code);
-      fetching.current = false;
       void requestPersistence(navigator.storage);
       const edits: PatchEdit[] = [];
       for (const [i, patch] of patches.entries()) {
@@ -182,7 +177,6 @@ function useRemoveObjectState() {
     } finally {
       if (running.current === ctl) {
         running.current = null;
-        fetching.current = false;
         setBusy(null);
       }
     }
