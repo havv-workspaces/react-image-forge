@@ -9,11 +9,12 @@ import { STYLE_MODELS } from "../ai/models";
 import { LatestRunner } from "../lib/latest";
 import { decodeToPng, encodePng } from "../lib/raster";
 import { MAX_FILE_BYTES } from "../state";
-import { renderStyle } from "./api";
+import { renderStyle, stopRender } from "./api";
 import { mix } from "./compose";
 import { firstFrame, type Frame } from "./frame";
 import type { StyleOutput, StyleRequest } from "./run-model";
 import { isSaved } from "./saved";
+import { plan, type Wanted } from "./schedule";
 import { DEFAULT_OPTIONS, longestSide, signature, styleSpec, STYLES, type StyleId, type StyleOptions } from "./styles";
 
 const MAX_PIXELS = 16_000_000;
@@ -84,6 +85,11 @@ const planesKey = (job: Job): string => {
   return model;
 };
 
+const wanted = (job: Job): Wanted => {
+  const model = styleSpec(job.style).model;
+  return { style: job.style, key: model ? planesKey(job) : null, model: model ? STYLE_MODELS[model].id : undefined };
+};
+
 const codeOf = (e: unknown): string => (e instanceof Error && /^[a-z_]{3,32}$/.test(e.message) ? e.message : "ai_failed");
 
 function useStyleState() {
@@ -98,6 +104,10 @@ function useStyleState() {
   const planes = useRef(new Map<string, StyleOutput>());
   const control = useRef<AbortController | null>(null);
   const chosen = useRef(0);
+  /** What the runner is working on. */
+  const active = useRef<Wanted | null>(null);
+  /** Models the user agreed to download. */
+  const agreed = useRef(new Set<string>());
   const state = useRef({ picture, style, options, saved, result });
   state.current = { picture, style, options, saved, result };
 
@@ -120,7 +130,7 @@ function useStyleState() {
       if (p.phase === "download") setBusy({ phase: "download", loaded: p.loaded!, total: p.total!, cached: p.cached === true });
     };
     const warm = await prefetchModel(model.id, { signal, onProgress });
-    if (!warm.ok) throw new Error(warm.code);
+    if (!warm.ok || signal.aborted) throw new Error(warm.ok ? "aborted" : warm.code);
     void requestPersistence(navigator.storage);
     void lookUp();
     setBusy({ phase: "run" });
@@ -144,9 +154,11 @@ function useStyleState() {
     async (job: Job): Promise<Outcome> => {
       const ctl = new AbortController();
       control.current = ctl;
+      active.current = wanted(job);
       try {
         const model = styleSpec(job.style).model;
         const made = model ? await planesFor(job, ctl.signal) : undefined;
+        if (ctl.signal.aborted) throw new Error("aborted");
         setBusy({ phase: "run" });
         const base = pixelsFor(job);
         const r = await renderStyle({ style: job.style, ...base, rgba: base.rgba.slice(), planes: made, options: job.options });
@@ -154,6 +166,8 @@ function useStyleState() {
         return { result: { signature: signature(job.style, job.options), style: job.style, width: base.width, height: base.height, base: base.rgba, rgba: r.value } };
       } catch (e) {
         return { code: ctl.signal.aborted ? "aborted" : codeOf(e) };
+      } finally {
+        if (control.current === ctl) active.current = null;
       }
     },
     (_key, job, done) => {
@@ -164,6 +178,17 @@ function useStyleState() {
     },
   );
 
+  /** Ends whatever runs: its result is never shown. */
+  const halt = useCallback(() => {
+    runner.current!.forget("one");
+    control.current?.abort();
+    control.current = null;
+    active.current = null;
+    stopRender();
+    setBusy(null);
+    void purgeHalfModels();
+  }, []);
+
   /** Makes the chosen look now; `download` agrees to fetch a model that is not on the device. */
   const start = useCallback((next: { style?: StyleId; options?: StyleOptions; download?: boolean }) => {
     const { picture, saved, result } = state.current;
@@ -171,25 +196,21 @@ function useStyleState() {
     const opts = next.options ?? state.current.options;
     setError(null);
     if (!picture || !id) return;
-    if (result?.signature === signature(id, opts) && !control.current?.signal.aborted) {
-      runner.current!.forget("one");
-      control.current?.abort();
-      setBusy(null);
-      return;
-    }
-    const model = styleSpec(id).model;
-    const known = !model || next.download === true || saved?.has(STYLE_MODELS[model].id) === true || planes.current.has(planesKey({ picture, style: id, options: opts }));
-    if (!known) return;
-    runner.current!.request("one", { picture, style: id, options: opts });
-  }, []);
+    if (result?.signature === signature(id, opts)) return halt();
+    const job = { picture, style: id, options: opts };
+    const target = wanted(job);
+    if (next.download && target.model) agreed.current.add(target.model);
+    const how = plan(target, active.current, { saved, agreed: agreed.current, kept: (k) => planes.current.has(k), download: next.download === true });
+    if (how === "wait") return halt();
+    if (how === "restart") halt();
+    runner.current!.request("one", job);
+  }, [halt]);
 
-  const stop = useCallback(() => {
-    runner.current!.forget("one");
-    control.current?.abort();
-    control.current = null;
-    setBusy(null);
-    void purgeHalfModels();
-  }, []);
+  // a choice made while the saved models were still being looked up runs once they are known
+  const looked = saved !== null;
+  useEffect(() => {
+    if (looked && state.current.style && !state.current.result && !active.current) start({});
+  }, [looked, start]);
 
   const open = useCallback(
     async (file: File) => {
@@ -198,7 +219,7 @@ function useStyleState() {
       try {
         const next = await read(file);
         if (n !== chosen.current) return next.bitmap.close();
-        stop();
+        halt();
         planes.current.clear();
         const old = state.current.picture;
         setPicture(next);
@@ -212,7 +233,7 @@ function useStyleState() {
         if (n === chosen.current) setError(codeOf(e));
       }
     },
-    [start, stop],
+    [start, halt],
   );
 
   const choose = useCallback(
@@ -257,8 +278,8 @@ function useStyleState() {
   const stale = !!(picture && style && !busy && result?.signature !== signature(style, options) && !needsDownload);
 
   return useMemo(
-    () => ({ picture, style, options, result, busy, error, needsDownload, stale, open, choose, set, apply, cancel: stop, download, styles: STYLES }),
-    [picture, style, options, result, busy, error, needsDownload, stale, open, choose, set, apply, stop, download],
+    () => ({ picture, style, options, result, busy, error, needsDownload, stale, open, choose, set, apply, cancel: halt, download, styles: STYLES }),
+    [picture, style, options, result, busy, error, needsDownload, stale, open, choose, set, apply, halt, download],
   );
 }
 

@@ -43,6 +43,13 @@ export class RpcClient {
     });
   }
 
+  /** Ends the worker: the running call and those waiting answer `aborted`, the next one starts afresh. */
+  reset(): void {
+    const waiting = this.queue.splice(0);
+    this.restart("aborted");
+    for (const call of waiting) call.resolve({ ok: false, code: "aborted" });
+  }
+
   private pump(): void {
     if (this.active) return;
     const call = this.queue.shift();

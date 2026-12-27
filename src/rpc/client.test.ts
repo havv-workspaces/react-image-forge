@@ -107,3 +107,18 @@ describe("RpcClient", () => {
     await expect(c.call("a", {})).resolves.toEqual({ ok: false, code: "worker_crashed" });
   });
 });
+
+describe("RpcClient.reset", () => {
+  it("drops the running call and those waiting, and the next one starts a new worker", async () => {
+    setup();
+    const c = client();
+    const running = c.call("a", {});
+    const waiting = c.call("b", {});
+    c.reset();
+    await expect(running).resolves.toEqual({ ok: false, code: "aborted" });
+    await expect(waiting).resolves.toEqual({ ok: false, code: "aborted" });
+    expect(workers[0]!.terminated).toBe(true);
+    void c.call("c", {});
+    expect(workers[1]!.sent.map((m) => m.op)).toEqual(["c"]);
+  });
+});

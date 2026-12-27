@@ -8,4 +8,7 @@ const TIMEOUT_MS = 300_000;
 let client: RpcClient | null = null;
 const style = () => (client ??= new RpcClient(() => new Worker(new URL("./style.worker.ts", import.meta.url), { type: "module" }) as unknown as RpcWorkerLike, TIMEOUT_MS));
 
+/** Drops the render under way, so the next one does not wait behind it. */
+export const stopRender = (): void => client?.reset();
+
 export const renderStyle = (req: RenderRequest): Promise<RpcResult<Uint8ClampedArray>> => style().call<Uint8ClampedArray>("render", req);
