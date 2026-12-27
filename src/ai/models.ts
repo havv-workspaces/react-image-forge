@@ -32,13 +32,16 @@ export function backgroundModelFor(choice: unknown): BackgroundModel {
 }
 export const UPSCALE_MODEL: UpscaleModel = { id: "realesr-general-x4v3", bytes: 4_867_416, license: "BSD-3-Clause", scale: 4, tile: 256, overlap: 16 };
 
+/** Object removal; its contract is in src/inpaint/model.ts. */
+export const INPAINT_MODEL = { id: "lama", bytes: 36_931_151, license: "Apache-2.0", size: 512 } as const;
+
 /** Largest output of an AI job, in pixels (a 4x result of a 1 MP photo). */
 export const AI_MAX_OUTPUT_PIXELS = 16_000_000;
 
-const MODEL_IDS = ["isnet-general-use", "u2netp", "realesr-general-x4v3"] as const;
+const MODEL_IDS = ["isnet-general-use", "u2netp", "realesr-general-x4v3", "lama"] as const;
 export type ModelId = (typeof MODEL_IDS)[number];
 
-/** Whether `value` is one of the three pinned model ids. */
+/** Whether `value` is one of the pinned model ids. */
 export const isKnownModelId = (value: unknown): value is ModelId => (MODEL_IDS as readonly unknown[]).includes(value);
 
 /** The soft-edge radius from a worker message: an integer from 0 to 32, else the default 2. */
