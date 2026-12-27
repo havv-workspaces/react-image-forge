@@ -1,6 +1,6 @@
 # On-device models: evaluation and choice
 
-Both features run in the browser with ONNX Runtime Web (WebGPU first, wasm as the fallback). Nothing is uploaded and
+These features run in the browser with ONNX Runtime Web (WebGPU first, wasm as the fallback). Nothing is uploaded and
 no request leaves our origin at runtime. `models.lock` pins what is served; this file records why.
 
 ## Chosen
@@ -9,8 +9,9 @@ no request leaves our origin at runtime. `models.lock` pins what is served; this
 |---|---|---|---|---|
 | Remove background | IS-Net `isnet-general-use` (1024x1024) | Apache-2.0 (DIS, Xuebin Qin) | 178,648,008 bytes (170 MiB) | rembg release `v0.0.0` asset, the ONNX export of the authors' `isnet-general-use.pth` |
 | Upscale 2x / 4x | Real-ESRGAN `realesr-general-x4v3` (SRVGGNetCompact, about 1.2 M parameters) | BSD-3-Clause (Xintao Wang) | 4,867,416 bytes (4.6 MiB) | ONNX export in the `EasyImageSharp/EasyImageSharp-models` Hugging Face repository, pinned to a commit |
+| Remove object | LaMa (big-lama), convolution weights in int4/int8 (512x512) | Apache-2.0 (advimman/lama; export by Carve) | 36,931,151 bytes (35.2 MiB) | `othytenk/lama-int4-int8` on Hugging Face, pinned to a commit (a small third-party copy: the hash pin is the guard) |
 
-Both files are pinned by SHA-256 in `models.lock`; `@workspaces/shared/tools/fetch-models.mjs` refuses a download whose hash differs.
+The files are pinned by SHA-256 in `models.lock`; `@workspaces/shared/tools/fetch-models.mjs` refuses a download whose hash differs.
 The ONNX exports are third-party conversions of the authors' weights: the weights' licence is the authors' (above),
 the hosting repositories are only where the bytes come from. The owner delegated the choice to the strongest,
 best-reviewed permissive model (2026-12-10).
@@ -54,3 +55,20 @@ clearly; revisit if the owner wants heavier output.
   `output_image` `[1,1,1024,1024]`, min-max normalised to 0..1 (rembg's post-processing), then upsampled to the image.
 - Real-ESRGAN: RGB in 0..1, NCHW float32, input name `input`, dynamic height and width; output `output`
   `[1,3,4H,4W]` in 0..1. 2x is the 4x result resized down by the Rust stitcher.
+
+## Object removal (trial of 2026-12-27; the owner chose LaMa int4/int8)
+
+onnxruntime-web 1.31.1 in Edge, one 512x512 crop per case, the same masks for every file. Three cases paste an object
+on a background from this repository (so the true background is known), one removes part of a drawing. No
+photographs yet: the owner's own pictures may change the verdict.
+
+| File | Size | WebGPU | wasm | Fill quality |
+|---|---|---|---|---|
+| MI-GAN `migan.onnx` (MIT) | 29,546,882 bytes | runs | runs | smudges on grid paper, a dark blot at a gear |
+| MI-GAN `migan_pipeline_v2.onnx` (MIT) | 28,079,181 bytes | runs | runs | same as above |
+| LaMa int4/int8 `lama_int4_int8_r4.onnx` (Apache-2.0) | 36,931,151 bytes | runs | runs | clearly better: grid lines and texture continue; removing part of a drawing is poor with all three |
+
+Contracts, read from the graphs (both need two inputs, so `SessionCache.run` in `react-shared` is not enough for either):
+
+- MI-GAN: `image` uint8 `[1,3,H,W]`, `mask` uint8 `[1,1,H,W]` with **255 = keep, 0 = remove**; output `result` uint8 `[1,3,H,W]`.
+- LaMa: `image` float32 `[1,3,512,512]` RGB 0..1, `mask` float32 `[1,1,512,512]` with **1 = remove**; output `output` float32 RGB **0..255**. Session option `extra.session.disable_quant_qdq = "1"`.

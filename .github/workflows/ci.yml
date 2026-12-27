@@ -50,7 +50,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: pnpm test
-      # The pinned on-device models (models.lock, about 180 MiB) are downloaded by `pnpm build`; the cache key is the
+      # The pinned on-device models (models.lock, about 215 MiB) are downloaded by `pnpm build`; the cache key is the
       # lock file, so they are fetched again only when a pin changes. The build still verifies every hash.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

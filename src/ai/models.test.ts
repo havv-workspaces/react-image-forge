@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import { BACKGROUND_MODELS, cleanFeather, isKnownModelId, UPSCALE_MODEL } from "./models";
+import { BACKGROUND_MODELS, cleanFeather, INPAINT_MODEL, isKnownModelId, UPSCALE_MODEL } from "./models";
 
 const lock = JSON.parse(fs.readFileSync("models.lock", "utf8")) as { models: { id: string; bytes: number; license: { spdx: string }; input: { w: number | string; mean: number[]; std: number[] }; output: { scale?: number; post?: string } }[] };
 const byId = (id: string) => lock.models.find((m) => m.id === id)!;
@@ -22,6 +22,16 @@ describe("models.ts matches models.lock", () => {
     expect(m.output.scale).toBe(UPSCALE_MODEL.scale);
     expect(m.bytes).toBe(UPSCALE_MODEL.bytes);
     expect(m.license.spdx).toBe(UPSCALE_MODEL.license);
+  });
+});
+
+describe("object removal matches models.lock", () => {
+  it("size, licence and input", () => {
+    const m = byId(INPAINT_MODEL.id);
+    expect(m.bytes).toBe(INPAINT_MODEL.bytes);
+    expect(m.license.spdx).toBe(INPAINT_MODEL.license);
+    expect(m.input.w).toBe(INPAINT_MODEL.size);
+    expect(isKnownModelId(INPAINT_MODEL.id)).toBe(true);
   });
 });
 

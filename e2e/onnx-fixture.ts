@@ -44,6 +44,24 @@ export function upscaleFixture(): Uint8Array {
   return model([...node, ...str(2, "up"), ...initializer, ...msg(11, valueInfo("input", [1, 3, "h", "w"])), ...msg(12, valueInfo("output", [1, 3, "oh", "ow"]))]);
 }
 
+/** `image [1,3,512,512]` and `mask [1,1,512,512]` -> `output [1,3,512,512]`: pure red (0..255) everywhere, whatever comes in. */
+export function inpaintFixture(): Uint8Array {
+  const tensor = (name: string, dims: number[], values: number[]) =>
+    msg(5, [...dims.flatMap((d) => int(1, d)), ...int(2, 1), ...str(8, name), ...msg(9, [...Buffer.from(new Float32Array(values).buffer)])]);
+  const op = (type: string, inputs: string[], output: string) => msg(1, [...inputs.flatMap((i) => str(1, i)), ...str(2, output), ...str(3, output), ...str(4, type)]);
+  return model([
+    ...op("Mul", ["image", "mask"], "masked"),
+    ...op("Mul", ["masked", "zero"], "nothing"),
+    ...op("Add", ["nothing", "red"], "output"),
+    ...str(2, "inpaint"),
+    ...tensor("zero", [1], [0]),
+    ...tensor("red", [1, 3, 1, 1], [255, 0, 0]),
+    ...msg(11, valueInfo("image", [1, 3, 512, 512])),
+    ...msg(11, valueInfo("mask", [1, 1, 512, 512])),
+    ...msg(12, valueInfo("output", [1, 3, 512, 512])),
+  ]);
+}
+
 export const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
 /** The files the app fetches for one model: a manifest and a single part, content-addressed like the real ones. */

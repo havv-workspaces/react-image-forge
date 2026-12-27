@@ -7,10 +7,13 @@ import init, * as wasm from "../../vendor/wasm/image_forge_wasm.js";
 import { withGpuLock } from "@workspaces/shared/ml";
 import { MAX_FILE_BYTES } from "../state";
 import type { AiRequest, AiResponse } from "./client";
+import { withModelLock } from "./modelLock";
 import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
 import { browserDeps, isHtmlResponse, loadModel } from "@workspaces/shared/ml";
+import { fillPatch } from "../inpaint/model";
+import { MAX_SIDE, MIN_SIDE } from "../inpaint/crop";
 import { removeBackground, upscale, type Decoded, type JobDeps } from "./jobs";
-import { backgroundModelFor, cleanFeather, isKnownModelId, UPSCALE_MODEL } from "./models";
+import { backgroundModelFor, cleanFeather, INPAINT_MODEL, isKnownModelId, UPSCALE_MODEL } from "./models";
 import { chooseRuntime, detectRuntimeEnv, ortUrl, type Runtime } from "@workspaces/shared/ml";
 import { SessionCache, type OrtLike } from "@workspaces/shared/ml";
 
@@ -38,7 +41,9 @@ async function session(): Promise<SessionCache> {
   }
   const ort = (await import(/* @vite-ignore */ ortUrl(runtime.bundle))) as unknown as OrtLike;
   const deps = browserDeps();
-  sessions = new SessionCache(ort, runtime, (id) => loadModel(id, deps, { onProgress: ({ loaded, total, cached }) => report(loaded, total, cached) }), [["isnet-general-use", "u2netp"]]);
+  sessions = new SessionCache(ort, runtime, (id) => withModelLock(navigator.locks, () => loadModel(id, deps, { onProgress: ({ loaded, total, cached }) => report(loaded, total, cached) })), [["isnet-general-use", "u2netp", INPAINT_MODEL.id]], {}, {
+    [INPAINT_MODEL.id]: { extra: { session: { disable_quant_qdq: "1" } } },
+  });
   return sessions;
 }
 
@@ -93,7 +98,23 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
         runModel: (model, data, dims) => cache.run(model, data, dims).then((t) => ({ data: t.data, dims: [...t.dims] })),
         onProgress: (fraction) => post({ id, type: "progress", phase: "run", fraction }),
       };
-      const p = payload as { file?: unknown; feather?: unknown; factor?: unknown; model?: unknown; choice?: unknown };
+      const p = payload as { file?: unknown; feather?: unknown; factor?: unknown; model?: unknown; choice?: unknown; rgba?: unknown; selection?: unknown; side?: unknown };
+      if (op === "inpaint") {
+        const { rgba, selection, side } = p;
+        const sized = typeof side === "number" && Number.isInteger(side) && side >= MIN_SIDE && side <= MAX_SIDE;
+        if (!sized || !(rgba instanceof Uint8ClampedArray) || !(selection instanceof Uint8Array) || rgba.length !== side * side * 4 || selection.length !== side * side) throw new Error("ai_failed");
+        const painted = await fillPatch(
+          {
+            resize,
+            run: ([image, mask]) => cache.runMany(INPAINT_MODEL.id, { image: image!, mask: mask! }).then((t) => t.data),
+          },
+          rgba,
+          selection,
+          side,
+        );
+        post({ id, type: "done", value: { rgba: painted } }, [painted.buffer as ArrayBuffer]);
+        return;
+      }
       if ((op === "removeBackground" || op === "upscale") && !(p.file instanceof Blob)) throw new Error("ai_failed");
       const file = p.file as Blob;
       let result;

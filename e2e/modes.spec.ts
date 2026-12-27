@@ -3,9 +3,9 @@ import { gotoApp, makeImage, MIME, pngFile, rows, setTarget, uploadFiles, waitSe
 
 const tabs = (page: Page) => page.getByRole("tablist", { name: "What do you want to do?" }).getByRole("tab");
 
-test("the mode bar has four tabs and Convert is the first one shown", async ({ page }) => {
+test("the mode bar has six tabs and Convert is the first one shown", async ({ page }) => {
   await gotoApp(page);
-  expect(await tabs(page).evaluateAll((els) => els.map((e) => e.textContent?.trim()))).toEqual(["Convert", "Edit", "Remove background", "Upscale"]);
+  expect(await tabs(page).evaluateAll((els) => els.map((e) => e.textContent?.trim()))).toEqual(["Convert", "Edit", "Remove background", "Remove object", "Upscale"]);
   await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
 });
 
@@ -21,7 +21,7 @@ test("switching modes keeps the conversion list", async ({ page }) => {
   await setTarget(page, "png");
   await uploadFiles(page, [pngFile("a.png", await makeImage(page, MIME.png, 48, 48)), pngFile("b.png", await makeImage(page, MIME.png, 48, 48))]);
   await waitSettled(page, 2);
-  for (const name of ["Remove background", "Upscale", "Edit", "Convert"]) await tabs(page).filter({ hasText: name }).click();
+  for (const name of ["Remove background", "Remove object", "Upscale", "Edit", "Convert"]) await tabs(page).filter({ hasText: name }).click();
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toHaveAttribute("data-status", "done");
 });
@@ -84,11 +84,11 @@ test("arrow keys move between the tabs, wrap around, and Home/End jump", async (
   await page.keyboard.press("ArrowRight");
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("End");
-  await expect(tabs(page).nth(3)).toHaveAttribute("aria-selected", "true");
+  await expect(tabs(page).last()).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowRight");
   await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowLeft");
-  await expect(tabs(page).nth(3)).toHaveAttribute("aria-selected", "true");
+  await expect(tabs(page).last()).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Home");
   await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
 });

@@ -1,6 +1,6 @@
 // What the UI calls: one AI worker for the page, created on first use.
 import { AiClient, type AiProgress, type AiResult, type AiWorkerLike } from "./client";
-import type { BackgroundChoice } from "./models";
+import type { BackgroundChoice, ModelId } from "./models";
 
 export interface AiOutput {
   png: Uint8Array;
@@ -26,8 +26,12 @@ export const removeBackgroundOf = (file: Blob, opts: AiRunOptions & { feather?: 
 export const upscaleOf = (file: Blob, factor: 2 | 4, opts: AiRunOptions = {}): Promise<AiResult<AiOutput>> => ai().run("upscale", { file, factor }, opts);
 
 /** Downloads and verifies a model without running it, so the UI can show the progress first. */
-export const prefetchModel = (model: "isnet-general-use" | "u2netp" | "realesr-general-x4v3", opts: AiRunOptions = {}): Promise<AiResult<{ mode: "gpu" | "cpu" }>> =>
+export const prefetchModel = (model: ModelId, opts: AiRunOptions = {}): Promise<AiResult<{ mode: "gpu" | "cpu" }>> =>
   ai().run("prefetch", { model }, opts);
+
+/** One square crop with its selection removed (see src/inpaint). */
+export const inpaintPatch = (rgba: Uint8ClampedArray, selection: Uint8Array, side: number, opts: AiRunOptions = {}): Promise<AiResult<{ rgba: Uint8ClampedArray }>> =>
+  ai().run("inpaint", { rgba, selection, side }, opts);
 
 /** Frees the model's memory (ends the worker). */
 export const releaseAi = (): void => client?.dispose();

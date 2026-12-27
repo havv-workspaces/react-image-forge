@@ -5,6 +5,8 @@ trên thiết bị của bạn bằng lõi Rust biên dịch sang WebAssembly ([
 
 [English](README.md)
 
+Tab **Xoá vật thể**: khoanh một vật, nó được vẽ bù ngay trên máy bạn (LaMa, lần đầu tải 35 MB). Phần còn lại của ảnh giữ nguyên; vùng lớn, mặt người, chữ và hoa văn có thể bị nhoè. Ảnh tối đa 16 megapixel.
+
 ## Quyền riêng tư
 
 Ảnh không bao giờ rời khỏi thiết bị của bạn. Chúng tôi không lưu và không ghi log địa chỉ IP.

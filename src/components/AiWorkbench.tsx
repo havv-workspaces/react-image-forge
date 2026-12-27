@@ -5,6 +5,7 @@ import { useAiJobsContext } from "../ai/AiJobsContext";
 import { chooseBackgroundModel, loadBackgroundChoice, pageModelEnv, saveBackgroundChoice } from "../ai/choose-model";
 import type { AiJob } from "../ai/jobsState";
 import { BACKGROUND_MODELS, UPSCALE_MODEL, type BackgroundChoice } from "../ai/models";
+import { kindsOf } from "../ai/names";
 import { fmtBytes } from "../format";
 import type { Key, Translate } from "../i18n";
 import { Cat } from "./Cat";
@@ -18,7 +19,11 @@ interface Props {
   kind: Kind;
 }
 
-const ERROR_KEYS: Record<string, Key> = {
+export const ERROR_KEYS: Record<string, Key> = {
+  inpaint_empty: "err.inpaint_empty",
+  inpaint_too_many: "err.inpaint_too_many",
+  inpaint_too_large: "err.inpaint_too_large",
+  encode_failed: "err.encode_failed",
   ai_failed: "err.ai_failed",
   ai_too_large: "err.ai_too_large",
   model_unavailable: "err.model_unavailable",
@@ -28,8 +33,8 @@ const ERROR_KEYS: Record<string, Key> = {
   too_large: "err.too_large",
   too_many_pixels: "err.too_many_pixels",
   corrupt: "err.corrupt",
-  worker_timeout: "err.worker_timeout",
-  worker_crashed: "err.worker_crashed",
+  worker_timeout: "err.ai_timeout",
+  worker_crashed: "err.ai_crashed",
 };
 
 const JobCard = memo(function JobCard({ t, job, onCancel, onRemove }: { t: Translate; job: AiJob; onCancel: (id: string) => void; onRemove: (id: string) => void }) {
@@ -98,7 +103,7 @@ export function AiWorkbench({ t, kind }: Props) {
   const { jobs, add: onAdd, cancel: onCancel, remove: onRemove, clear } = useAiJobsContext();
   const [choice, setChoice] = useState<BackgroundChoice>(() => chooseBackgroundModel({ ...pageModelEnv(), stored: loadBackgroundChoice() }));
   const [factor, setFactor] = useState<2 | 4>(2);
-  const mine = jobs.filter((j) => (kind === "removeBg") === (j.kind === "removeBg"));
+  const mine = jobs.filter((j) => kindsOf(kind).includes(j.kind));
   const model = kind === "removeBg" ? BACKGROUND_MODELS[choice] : UPSCALE_MODEL;
 
   const pick = (c: BackgroundChoice) => {

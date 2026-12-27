@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Box, Eraser, Maximize2, SlidersHorizontal } from "lucide-react";
+import { ArrowLeftRight, Box, Eraser, ImageMinus, Maximize2, SlidersHorizontal } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { CAPTURE_ENABLED, modeFromKey, modesFor, type Mode } from "../mode";
 import type { Key, Translate } from "../i18n";
@@ -6,11 +6,12 @@ import type { Key, Translate } from "../i18n";
 const ICONS: Record<Mode, ReactNode> = {
   convert: <ArrowLeftRight size={18} aria-hidden="true" />,
   edit: <SlidersHorizontal size={18} aria-hidden="true" />,
-  removeBg: <Eraser size={18} aria-hidden="true" />,
+  removeBg: <ImageMinus size={18} aria-hidden="true" />,
+  removeObject: <Eraser size={18} aria-hidden="true" />,
   upscale: <Maximize2 size={18} aria-hidden="true" />,
   capture: <Box size={18} aria-hidden="true" />,
 };
-const LABELS: Record<Mode, Key> = { convert: "mode.convert", edit: "mode.edit", removeBg: "mode.removeBg", upscale: "mode.upscale", capture: "mode.capture" };
+const LABELS: Record<Mode, Key> = { convert: "mode.convert", edit: "mode.edit", removeBg: "mode.removeBg", removeObject: "mode.removeObject", upscale: "mode.upscale", capture: "mode.capture" };
 const SHOWN = modesFor(CAPTURE_ENABLED);
 
 interface Props {

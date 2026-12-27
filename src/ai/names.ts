@@ -13,6 +13,9 @@ export function aiFileName(original: string, kind: AiKind): string {
   return `${base}${suffix}.png`;
 }
 
+/** The jobs a tab of the workbench shows. */
+export const kindsOf = (tab: "removeBg" | "upscale"): readonly AiKind[] => (tab === "removeBg" ? ["removeBg"] : ["upscale2", "upscale4"]);
+
 /** Whether an enlargement stays within the output limit; an unknown size is allowed here and checked by the worker. */
 export function upscaleAllowed(width: number | undefined, height: number | undefined, factor: 2 | 4): boolean {
   if (width === undefined || height === undefined) return true;
