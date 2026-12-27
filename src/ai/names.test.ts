@@ -31,11 +31,8 @@ describe("upscaleAllowed", () => {
 });
 
 describe("kindsOf", () => {
-  it("shows each tab only its own jobs, so a sticker cut never appears under Upscale", () => {
+  it("shows each tab only its own jobs", () => {
     expect(kindsOf("removeBg")).toEqual(["removeBg"]);
     expect(kindsOf("upscale")).toEqual(["upscale2", "upscale4"]);
-  });
-  it("names a sticker cut", () => {
-    expect(aiFileName("cat.jpg", "stickerCut")).toBe("cat.cut.png");
   });
 });

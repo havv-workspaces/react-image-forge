@@ -9,11 +9,11 @@ export function aiFileName(original: string, kind: AiKind): string {
   const leaf = original.split(/[\\/]/).pop() ?? "";
   const dot = leaf.lastIndexOf(".");
   const base = (dot >= 0 ? leaf.slice(0, dot) : leaf) || "image";
-  const suffix = kind === "removeBg" ? ".nobg" : kind === "stickerCut" ? ".cut" : kind === "upscale2" ? "@2x" : "@4x";
+  const suffix = kind === "removeBg" ? ".nobg" : kind === "upscale2" ? "@2x" : "@4x";
   return `${base}${suffix}.png`;
 }
 
-/** The jobs a tab of the workbench shows (sticker cuts belong to the Sticker tab only). */
+/** The jobs a tab of the workbench shows. */
 export const kindsOf = (tab: "removeBg" | "upscale"): readonly AiKind[] => (tab === "removeBg" ? ["removeBg"] : ["upscale2", "upscale4"]);
 
 /** Whether an enlargement stays within the output limit; an unknown size is allowed here and checked by the worker. */

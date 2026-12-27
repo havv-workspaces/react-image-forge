@@ -7,8 +7,6 @@ import { FileList } from "./components/FileList";
 import { AiWorkbench } from "./components/AiWorkbench";
 import { ModeBar } from "./components/ModeBar";
 import { AiJobsProvider } from "./ai/AiJobsContext";
-import { StickersProvider } from "./sticker/StickersContext";
-import { StickerWorkbench } from "./components/StickerWorkbench";
 import { RemoveObjectWorkbench } from "./components/RemoveObjectWorkbench";
 import { RemoveObjectProvider } from "./inpaint/useRemoveObject";
 import { rowsBusy } from "./theme/motion/layer";
@@ -333,7 +331,6 @@ export default function App() {
     <div className="app">
       <Header t={t} lang={lang} theme={pending ?? theme} onLang={onLang} onTheme={onTheme} onBackground={onBackground} />
       <AiJobsProvider>
-      <StickersProvider>
       <RemoveObjectProvider>
       <MotionLayer theme={theme} convertBusy={rowsBusy(rows)} />
       <main id="main">
@@ -355,8 +352,6 @@ export default function App() {
             </Suspense>
           ) : mode === "removeObject" ? (
             <RemoveObjectWorkbench t={t} />
-          ) : mode === "sticker" ? (
-            <StickerWorkbench t={t} />
           ) : isAiMode(mode) ? (
             <AiWorkbench t={t} kind={mode} />
           ) : (
@@ -398,7 +393,6 @@ export default function App() {
         </div>
       </main>
       </RemoveObjectProvider>
-      </StickersProvider>
       </AiJobsProvider>
       <EditorSheet t={t} row={rows.find((r) => r.id === editing) ?? null} store={store} onClose={() => setEditing(null)} onDone={onEdited} />
       <CompareSheet t={t} row={rows.find((r) => r.id === comparing) ?? null} onClose={() => setComparing(null)} />
