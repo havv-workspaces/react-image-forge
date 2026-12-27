@@ -54,3 +54,20 @@ clearly; revisit if the owner wants heavier output.
   `output_image` `[1,1,1024,1024]`, min-max normalised to 0..1 (rembg's post-processing), then upsampled to the image.
 - Real-ESRGAN: RGB in 0..1, NCHW float32, input name `input`, dynamic height and width; output `output`
   `[1,3,4H,4W]` in 0..1. 2x is the 4x result resized down by the Rust stitcher.
+
+## Object removal (trial of 2026-12-27, choice pending)
+
+onnxruntime-web 1.31.1 in Edge, one 512x512 crop per case, the same masks for every file. Three cases paste an object
+on a background from this repository (so the true background is known), one removes part of a drawing. No
+photographs yet: the owner's own pictures may change the verdict.
+
+| File | Size | WebGPU | wasm | Fill quality |
+|---|---|---|---|---|
+| MI-GAN `migan.onnx` (MIT) | 29,546,882 bytes | runs | runs | smudges on grid paper, a dark blot at a gear |
+| MI-GAN `migan_pipeline_v2.onnx` (MIT) | 28,079,181 bytes | runs | runs | same as above |
+| LaMa int4/int8 `lama_int4_int8_r4.onnx` (Apache-2.0) | 36,931,151 bytes | runs | runs | clearly better: grid lines and texture continue; removing part of a drawing is poor with all three |
+
+Contracts, read from the graphs (both need two inputs, so `SessionCache.run` in `react-shared` is not enough for either):
+
+- MI-GAN: `image` uint8 `[1,3,H,W]`, `mask` uint8 `[1,1,H,W]` with **255 = keep, 0 = remove**; output `result` uint8 `[1,3,H,W]`.
+- LaMa: `image` float32 `[1,3,512,512]` RGB 0..1, `mask` float32 `[1,1,512,512]` with **1 = remove**; output `output` float32 RGB **0..255**. Session option `extra.session.disable_quant_qdq = "1"`.
