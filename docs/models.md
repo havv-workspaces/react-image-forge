@@ -55,7 +55,7 @@ clearly; revisit if the owner wants heavier output.
 - Real-ESRGAN: RGB in 0..1, NCHW float32, input name `input`, dynamic height and width; output `output`
   `[1,3,4H,4W]` in 0..1. 2x is the 4x result resized down by the Rust stitcher.
 
-## Object removal (trial of 2026-12-27, choice pending)
+## Object removal (trial of 2026-12-27; the owner chose LaMa int4/int8)
 
 onnxruntime-web 1.31.1 in Edge, one 512x512 crop per case, the same masks for every file. Three cases paste an object
 on a background from this repository (so the true background is known), one removes part of a drawing. No
