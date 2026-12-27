@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRESETS } from "./presets";
-import { dropSpecks, outline, place, roundCorners, subjectBox } from "./render";
+import { dropSpecks, layOver, outline, place, roundCorners, subjectBox } from "./render";
 
 const plane = (w: number, h: number, rect?: { x: number; y: number; w: number; h: number; v?: number }) => {
   const a = new Uint8Array(w * h);
@@ -65,5 +65,17 @@ describe("roundCorners", () => {
     expect(a[0]).toBe(0);
     expect(a[25 * 100 + 50]).toBe(255);
     expect(a[50]).toBe(255); // middle of the top edge
+  });
+});
+
+describe("layOver", () => {
+  it("puts white under the picture where the outline is", () => {
+    const rgba = new Uint8ClampedArray([10, 20, 30, 255, 0, 0, 0, 0, 0, 0, 0, 0, 100, 100, 100, 128]);
+    layOver(rgba, new Uint8Array([255, 255, 0, 255]));
+    expect([...rgba.subarray(0, 4)]).toEqual([10, 20, 30, 255]); // opaque picture wins
+    expect([...rgba.subarray(4, 8)]).toEqual([255, 255, 255, 255]); // outline alone
+    expect(rgba[11]).toBe(0); // neither
+    expect(rgba[15]).toBe(255); // a soft pixel over white is opaque and lighter
+    expect(rgba[12]).toBe(177);
   });
 });

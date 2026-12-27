@@ -126,3 +126,15 @@ export function roundCorners(w: number, h: number): Uint8Array {
   }
   return out;
 }
+
+/** Composites straight-alpha `rgba` over a white layer whose alpha is `under` (the outline), in place. */
+export function layOver(rgba: Uint8ClampedArray, under: Uint8Array): void {
+  for (let i = 0; i < under.length; i++) {
+    const top = rgba[i * 4 + 3]! / 255;
+    const bottom = (under[i]! / 255) * (1 - top);
+    const a = top + bottom;
+    if (bottom === 0) continue;
+    for (let c = 0; c < 3; c++) rgba[i * 4 + c] = Math.round((rgba[i * 4 + c]! * top + 255 * bottom) / a);
+    rgba[i * 4 + 3] = Math.round(255 * a);
+  }
+}
