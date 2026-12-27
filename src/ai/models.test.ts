@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import { BACKGROUND_MODELS, cleanFeather, INPAINT_MODEL, isKnownModelId, UPSCALE_MODEL } from "./models";
+import { BACKGROUND_MODELS, cleanFeather, INPAINT_MODEL, isKnownModelId, UPSCALE_MODEL, STYLE_MODELS } from "./models";
 
 const lock = JSON.parse(fs.readFileSync("models.lock", "utf8")) as { models: { id: string; bytes: number; license: { spdx: string }; input: { w: number | string; mean: number[]; std: number[] }; output: { scale?: number; post?: string } }[] };
 const byId = (id: string) => lock.models.find((m) => m.id === id)!;
@@ -43,5 +43,19 @@ describe("worker payload helpers", () => {
   it("cleanFeather keeps an integer from 0 to 32 and otherwise uses the default 2", () => {
     expect([0, 5, 32].map(cleanFeather)).toEqual([0, 5, 32]);
     for (const bad of [-1, 33, 2147483647, 1.5, Number.NaN, "3", undefined, null]) expect(cleanFeather(bad)).toBe(2);
+  });
+});
+
+describe("style models match models.lock", () => {
+  for (const [name, spec] of Object.entries(STYLE_MODELS)) {
+    it(name, () => {
+      const m = byId(spec.id);
+      expect(m.bytes).toBe(spec.bytes);
+      expect(m.license.spdx).toBe(spec.license);
+      expect(isKnownModelId(spec.id)).toBe(true);
+    });
+  }
+  it("has the six the tab needs", () => {
+    expect(Object.keys(STYLE_MODELS)).toEqual(["linePen", "lineSketch", "lineContour", "portrait", "painter", "colour"]);
   });
 });

@@ -35,10 +35,20 @@ export const UPSCALE_MODEL: UpscaleModel = { id: "realesr-general-x4v3", bytes: 
 /** Object removal; its contract is in src/inpaint/model.ts. */
 export const INPAINT_MODEL = { id: "lama", bytes: 36_931_151, license: "Apache-2.0", size: 512 } as const;
 
+/** The Style tab's models; their contracts are in src/style/run-model.ts. */
+export const STYLE_MODELS = {
+  linePen: { id: "line-pen", bytes: 8_602_686, license: "MIT" },
+  lineSketch: { id: "line-sketch", bytes: 8_602_686, license: "MIT" },
+  lineContour: { id: "line-contour", bytes: 8_602_686, license: "MIT" },
+  portrait: { id: "portrait", bytes: 8_594_990, license: "MIT" },
+  painter: { id: "painter", bytes: 12_521_756, license: "Apache-2.0" },
+  colour: { id: "ddcolor-tiny", bytes: 135_444_402, license: "Apache-2.0" },
+} as const;
+
 /** Largest output of an AI job, in pixels (a 4x result of a 1 MP photo). */
 export const AI_MAX_OUTPUT_PIXELS = 16_000_000;
 
-const MODEL_IDS = ["isnet-general-use", "u2netp", "realesr-general-x4v3", "lama"] as const;
+const MODEL_IDS = ["isnet-general-use", "u2netp", "realesr-general-x4v3", "lama", "line-pen", "line-sketch", "line-contour", "portrait", "painter", "ddcolor-tiny"] as const;
 export type ModelId = (typeof MODEL_IDS)[number];
 
 /** Whether `value` is one of the pinned model ids. */
