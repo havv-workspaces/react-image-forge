@@ -28,7 +28,7 @@ type Request = RenderRequest & { options: StickerOptions };
 let counter = 0;
 
 /** What a render depends on: asking twice for the same thing does nothing. */
-const signature = (o: StickerOptions): string => `${o.cut}|${o.target}|${o.stroke}|${o.cut ? "" : o.corners}`;
+export const signature = (o: StickerOptions): string => `${o.cut}|${o.target}|${o.stroke}|${o.cut ? "" : o.corners}`;
 
 function useStickerState() {
   const { jobs, add: addJobs, remove: removeJob } = useAiJobsContext();

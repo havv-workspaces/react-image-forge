@@ -5,6 +5,8 @@ Rust core compiled to WebAssembly ([havv-workspaces/rust-image-forge](https://gi
 
 [Tiếng Việt](README.vi.md)
 
+**Sticker** tab: turn a picture into a sticker file for Telegram, WhatsApp, Facebook or Instagram, with the subject cut out on your device or the whole picture kept, and a white outline.
+
 ## Privacy
 
 Images never leave your device. We never store or log IP addresses.

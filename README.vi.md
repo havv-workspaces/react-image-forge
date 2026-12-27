@@ -5,6 +5,8 @@ trên thiết bị của bạn bằng lõi Rust biên dịch sang WebAssembly ([
 
 [English](README.md)
 
+Tab **Sticker**: biến ảnh thành file sticker cho Telegram, WhatsApp, Facebook hoặc Instagram, cắt chủ thể ngay trên máy hoặc giữ nguyên cả ảnh, kèm viền trắng.
+
 ## Quyền riêng tư
 
 Ảnh không bao giờ rời khỏi thiết bị của bạn. Chúng tôi không lưu và không ghi log địa chỉ IP.

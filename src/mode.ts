@@ -1,6 +1,6 @@
-export type Mode = "convert" | "edit" | "removeBg" | "upscale" | "capture";
+export type Mode = "convert" | "edit" | "removeBg" | "sticker" | "upscale" | "capture";
 /** The converter's own modes: always shown, in this order. */
-export const MODES: readonly Mode[] = ["convert", "edit", "removeBg", "upscale"];
+export const MODES: readonly Mode[] = ["convert", "edit", "removeBg", "sticker", "upscale"];
 
 /**
  * 3D Capture is built behind a flag so the live converter's tabs do not change until it is ready:
@@ -8,7 +8,7 @@ export const MODES: readonly Mode[] = ["convert", "edit", "removeBg", "upscale"]
  */
 export const CAPTURE_ENABLED: boolean = import.meta.env.DEV || import.meta.env.VITE_CAPTURE === "1";
 
-/** The modes to show: the converter's four, plus 3D Capture last when it is enabled. */
+/** The modes to show: the converter's own, plus 3D Capture last when it is enabled. */
 export const modesFor = (capture: boolean): readonly Mode[] => (capture ? [...MODES, "capture"] : MODES);
 
 /** Removing a background and upscaling work in their own area and never touch the conversion list. */

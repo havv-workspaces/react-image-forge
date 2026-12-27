@@ -19,7 +19,9 @@ interface Props {
   kind: Kind;
 }
 
-const ERROR_KEYS: Record<string, Key> = {
+export const ERROR_KEYS: Record<string, Key> = {
+  no_subject: "err.no_subject",
+  encode_failed: "err.encode_failed",
   ai_failed: "err.ai_failed",
   ai_too_large: "err.ai_too_large",
   model_unavailable: "err.model_unavailable",

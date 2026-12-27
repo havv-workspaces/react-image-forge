@@ -970,3 +970,25 @@ output {
   gap: 8px;
   padding: 16px;
 }
+/* the sticker preview: a checkerboard behind the transparency, light or dark so the white outline shows */
+.sticker__stage {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  --check-a: #e8e8e8;
+  --check-b: #ffffff;
+}
+.sticker__stage[data-dark="true"] {
+  --check-a: #2b2b2b;
+  --check-b: #1b1b1b;
+}
+.sticker__preview {
+  display: block;
+  max-width: min(100%, 260px);
+  max-height: 260px;
+  border-radius: var(--radius-small);
+  background: repeating-conic-gradient(var(--check-a) 0 25%, var(--check-b) 0 50%) 0 0 / 16px 16px;
+}
+.sticker__ok {
+  color: var(--ok);
+}

@@ -8,6 +8,7 @@ import { AiWorkbench } from "./components/AiWorkbench";
 import { ModeBar } from "./components/ModeBar";
 import { AiJobsProvider } from "./ai/AiJobsContext";
 import { StickersProvider } from "./sticker/StickersContext";
+import { StickerWorkbench } from "./components/StickerWorkbench";
 import { rowsBusy } from "./theme/motion/layer";
 import { MotionLayer } from "./theme/motion/MotionLayer";
 import { isAiMode, type Mode } from "./mode";
@@ -349,6 +350,8 @@ export default function App() {
             <Suspense fallback={null}>
               <CaptureWorkbench t={t} />
             </Suspense>
+          ) : mode === "sticker" ? (
+            <StickerWorkbench t={t} />
           ) : isAiMode(mode) ? (
             <AiWorkbench t={t} kind={mode} />
           ) : (
