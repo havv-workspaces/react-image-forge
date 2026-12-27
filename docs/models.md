@@ -1,6 +1,6 @@
 # On-device models: evaluation and choice
 
-Both features run in the browser with ONNX Runtime Web (WebGPU first, wasm as the fallback). Nothing is uploaded and
+These features run in the browser with ONNX Runtime Web (WebGPU first, wasm as the fallback). Nothing is uploaded and
 no request leaves our origin at runtime. `models.lock` pins what is served; this file records why.
 
 ## Chosen
@@ -9,8 +9,9 @@ no request leaves our origin at runtime. `models.lock` pins what is served; this
 |---|---|---|---|---|
 | Remove background | IS-Net `isnet-general-use` (1024x1024) | Apache-2.0 (DIS, Xuebin Qin) | 178,648,008 bytes (170 MiB) | rembg release `v0.0.0` asset, the ONNX export of the authors' `isnet-general-use.pth` |
 | Upscale 2x / 4x | Real-ESRGAN `realesr-general-x4v3` (SRVGGNetCompact, about 1.2 M parameters) | BSD-3-Clause (Xintao Wang) | 4,867,416 bytes (4.6 MiB) | ONNX export in the `EasyImageSharp/EasyImageSharp-models` Hugging Face repository, pinned to a commit |
+| Remove object | LaMa (big-lama), convolution weights in int4/int8 (512x512) | Apache-2.0 (advimman/lama; export by Carve) | 36,931,151 bytes (35.2 MiB) | `othytenk/lama-int4-int8` on Hugging Face, pinned to a commit (a small third-party copy: the hash pin is the guard) |
 
-Both files are pinned by SHA-256 in `models.lock`; `@workspaces/shared/tools/fetch-models.mjs` refuses a download whose hash differs.
+The files are pinned by SHA-256 in `models.lock`; `@workspaces/shared/tools/fetch-models.mjs` refuses a download whose hash differs.
 The ONNX exports are third-party conversions of the authors' weights: the weights' licence is the authors' (above),
 the hosting repositories are only where the bytes come from. The owner delegated the choice to the strongest,
 best-reviewed permissive model (2026-12-10).

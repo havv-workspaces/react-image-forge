@@ -7,6 +7,8 @@ Rust core compiled to WebAssembly ([havv-workspaces/rust-image-forge](https://gi
 
 **Sticker** tab: turn a picture into a sticker file for Telegram, WhatsApp, Facebook or Instagram, with the subject cut out on your device or the whole picture kept, and a white outline.
 
+**Remove object** tab: draw around something and it is painted over on your device (LaMa, a 35 MB download the first time). The rest of the picture is not changed; large areas, faces, text and patterns may come out blurred. Pictures up to 16 megapixels.
+
 ## Privacy
 
 Images never leave your device. We never store or log IP addresses.
