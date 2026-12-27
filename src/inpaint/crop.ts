@@ -79,7 +79,7 @@ function join(into: Bounds, b: Bounds): void {
 /** The square crop for a selected area: about twice its size, at least MIN_SIDE, inside the picture where it fits. */
 function cropFor(b: Bounds, w: number, h: number): Patch {
   const size = Math.max(b.x1 - b.x0 + 1, b.y1 - b.y0 + 1);
-  const side = Math.max(MIN_SIDE, size + 2 * GROW, Math.min(2 * size, Math.max(w, h)));
+  const side = Math.max(MIN_SIDE, size + 2 * GROW, Math.min(2 * size, Math.max(w, h), MAX_SIDE));
   const start = (lo: number, hi: number, limit: number) =>
     side > limit ? Math.floor((limit - side) / 2) : Math.min(limit - side, Math.max(0, Math.floor((lo + hi + 1 - side) / 2)));
   return { x: start(b.x0, b.x1, w), y: start(b.y0, b.y1, h), side };

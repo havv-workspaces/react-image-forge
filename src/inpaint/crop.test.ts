@@ -20,6 +20,11 @@ describe("planPatches", () => {
     for (let y = 600; y < 1100; y++) for (let x = 600; x < 1100; x++) m[y * 2000 + x] = 1;
     expect(planPatches(m, 2000, 2000)).toEqual([{ x: 350, y: 350, side: 1000 }]);
   });
+  it("gives a large area less surrounding rather than refusing it", () => {
+    const m = new Uint8Array(6000 * 4000);
+    m.fill(1, 2000 * 6000 + 1000, 2000 * 6000 + 3100); // 2100 wide: twice that is over the cap, the area itself is not
+    expect(planPatches(m, 6000, 4000)[0]!.side).toBe(4096);
+  });
   it("is empty without a selection", () => {
     expect(planPatches(new Uint8Array(100), 10, 10)).toEqual([]);
   });
