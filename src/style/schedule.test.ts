@@ -26,6 +26,7 @@ describe("plan", () => {
     expect(plan(oil, colour, none)).toBe("restart");
     expect(plan(oil, pen, none)).toBe("restart");
     const wave = wanted("painter", "painter|wave", "painter");
-    expect(plan(wave, wanted("painter", "painter|starry", "painter"), none)).toBe("restart");
+    // the same model with other inputs: never drop a download or a loaded model for it
+    expect(plan(wave, wanted("painter", "painter|starry", "painter"), none)).toBe("run");
   });
 });

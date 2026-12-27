@@ -27,6 +27,7 @@ export function plan(next: Wanted, active: Wanted | null, known: Known): "wait" 
   const have = !model || known.download || known.saved?.has(model) === true || known.agreed.has(model) || (key !== null && known.kept(key)) || active?.model === model;
   if (!have) return "wait";
   if (!active) return "run";
-  const sameWork = active.key === key && (key !== null || active.style === next.style);
+  // the same model, whatever it is fed, is kept running: stopping it would drop its download or its session
+  const sameWork = model ? active.model === model : active.key === null && active.style === next.style;
   return sameWork ? "run" : "restart";
 }

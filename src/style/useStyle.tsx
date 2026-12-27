@@ -189,6 +189,13 @@ function useStyleState() {
     void purgeHalfModels();
   }, []);
 
+  /** The user's Cancel: a download they stopped is asked for again, never started on its own. */
+  const cancel = useCallback(() => {
+    const model = active.current?.model;
+    if (model && !state.current.saved?.has(model)) agreed.current.delete(model);
+    halt();
+  }, [halt]);
+
   /** Makes the chosen look now; `download` agrees to fetch a model that is not on the device. */
   const start = useCallback((next: { style?: StyleId; options?: StyleOptions; download?: boolean }) => {
     const { picture, saved, result } = state.current;
@@ -278,8 +285,8 @@ function useStyleState() {
   const stale = !!(picture && style && !busy && result?.signature !== signature(style, options) && !needsDownload);
 
   return useMemo(
-    () => ({ picture, style, options, result, busy, error, needsDownload, stale, open, choose, set, apply, cancel: halt, download, styles: STYLES }),
-    [picture, style, options, result, busy, error, needsDownload, stale, open, choose, set, apply, halt, download],
+    () => ({ picture, style, options, result, busy, error, needsDownload, stale, open, choose, set, apply, cancel, download, styles: STYLES }),
+    [picture, style, options, result, busy, error, needsDownload, stale, open, choose, set, apply, cancel, download],
   );
 }
 
