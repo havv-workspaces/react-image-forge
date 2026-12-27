@@ -188,3 +188,14 @@ test("switching to the whole picture stops the cut under way", async ({ page }) 
   await choose(page, "Cut out the subject");
   await ready(cards(page).first()); // a new cut: the old one does not hold the queue
 });
+
+test("choosing another model cuts the pictures again", async ({ page }) => {
+  const hits = await serveModels(page);
+  await open(page);
+  await panel(page).getByRole("radio", { name: /^Fast/ }).check();
+  await drop(page);
+  await ready(cards(page).first());
+  await panel(page).getByRole("radio", { name: /^Quality/ }).check();
+  await expect.poll(() => hits.some((h) => h.startsWith("/models/isnet-general-use/") && h.includes(".part"))).toBe(true);
+  await ready(cards(page).first());
+});

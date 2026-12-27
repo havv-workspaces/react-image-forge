@@ -140,6 +140,15 @@ function useStickerState() {
     [patch, removeJob],
   );
 
+  /** The cutting model changed: every cut is made again. */
+  const recut = useCallback(() => {
+    for (const j of jobsRef.current) {
+      if (j.kind !== "stickerCut") continue;
+      cutting.current.delete(j.file);
+      removeJob(j.id);
+    }
+  }, [removeJob]);
+
   useEffect(
     () => () => {
       for (const i of itemsRef.current) if (i.output) URL.revokeObjectURL(i.output.url);
@@ -147,7 +156,7 @@ function useStickerState() {
     [],
   );
 
-  return useMemo(() => ({ items, options, setOptions, add, remove, retry, clear, cutJob }), [items, options, setOptions, add, remove, retry, clear, cutJob]);
+  return useMemo(() => ({ items, options, setOptions, add, remove, retry, recut, clear, cutJob }), [items, options, setOptions, add, remove, retry, recut, clear, cutJob]);
 }
 
 const Ctx = createContext<ReturnType<typeof useStickerState> | null>(null);

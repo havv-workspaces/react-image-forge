@@ -109,14 +109,20 @@ export function place(box: { w: number; h: number }, preset: Preset, stroke: num
   return { canvasW, canvasH, x: Math.floor((canvasW - w) / 2), y: Math.floor((canvasH - h) / 2), w, h, strokePx, scale };
 }
 
-/** Coverage (0..255) of an outline `radius` pixels wide around the solid shape, one anti-aliased pixel at its edge. */
+/**
+ * Coverage (0..255) of an outline `radius` pixels wide around the solid shape, one anti-aliased pixel at its edge.
+ * It reaches no further than that into what shows, so a see-through area deep inside the picture stays see-through.
+ */
 export function outline(alpha: Uint8Array, w: number, h: number, radius: number): Uint8Array {
   const out = new Uint8Array(w * h);
   if (!(radius > 0)) return out;
   const solid = new Uint8Array(w * h);
   for (let i = 0; i < solid.length; i++) solid[i] = alpha[i]! >= SOLID ? 1 : 0;
   const d = distanceToSet(solid, w, h);
-  for (let i = 0; i < out.length; i++) out[i] = Math.round(255 * Math.min(1, Math.max(0, radius + 1 - d[i]!)));
+  const clear = new Uint8Array(w * h);
+  for (let i = 0; i < clear.length; i++) clear[i] = alpha[i]! < VISIBLE ? 1 : 0;
+  const inward = distanceToSet(clear, w, h);
+  for (let i = 0; i < out.length; i++) if (inward[i]! <= radius + 1) out[i] = Math.round(255 * Math.min(1, Math.max(0, radius + 1 - d[i]!)));
   return out;
 }
 

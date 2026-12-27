@@ -282,3 +282,41 @@ test("a picture still being read does not replace a removal started meanwhile", 
   await expect(page.getByRole("dialog", { name: "Open another picture?" })).toBeVisible();
   expect(await stage(page).evaluate((c: HTMLCanvasElement) => c.width)).toBe(320);
 });
+
+test("the soft-fill warning goes away once the removal starts", async ({ page }) => {
+  await serveModel(page, { stall: true });
+  await open(page);
+  await drop(page, 1600, 1200);
+  await circle(page, 100, 100, 900, 800);
+  await removeButton(page).click();
+  const warning = panel(page).getByText("the fill may look soft");
+  await expect(warning).toBeVisible();
+  await panel(page).getByRole("button", { name: "Remove anyway" }).click();
+  await expect(panel(page).getByRole("button", { name: "Cancel" })).toBeVisible();
+  await expect(warning).toBeHidden();
+});
+
+test("Ctrl+Z does nothing while asked about another picture", async ({ page }, info) => {
+  test.skip(info.project.name !== "edge", "needs a keyboard");
+  await serveModel(page);
+  await open(page);
+  await drop(page);
+  await circle(page, 100, 80, 60, 50);
+  await remove(page);
+  await uploadFiles(page, pngFile("other.png", await makeImage(page, MIME.png, 100, 100)));
+  const ask = page.getByRole("dialog", { name: "Open another picture?" });
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await ask.getByRole("button", { name: "Keep working" }).click();
+  await expect(panel(page).getByRole("button", { name: "Redo" })).toBeDisabled();
+});
+
+test("a format the browser cannot read still opens", async ({ page }) => {
+  await open(page);
+  // a 4x3 red QOI picture
+  const head = Buffer.from([0x71, 0x6f, 0x69, 0x66, 0, 0, 0, 4, 0, 0, 0, 3, 3, 0]);
+  const pixels = Buffer.from(Array.from({ length: 12 }, () => [0xfe, 255, 0, 0]).flat());
+  await uploadFiles(page, { name: "red.qoi", mimeType: "image/qoi", buffer: Buffer.concat([head, pixels, Buffer.from([0, 0, 0, 0, 0, 0, 0, 1])]) });
+  await expect(stage(page)).toBeVisible();
+  expect(await stage(page).evaluate((c: HTMLCanvasElement) => [c.width, c.height])).toEqual([4, 3]);
+});

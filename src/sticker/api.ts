@@ -35,3 +35,6 @@ export function encodePng(rgba: Uint8ClampedArray, width: number, height: number
   const copy = rgba.slice(); // the caller's pixels stay usable
   return sticker().call<Blob>("png", { rgba: copy, width, height }, [copy.buffer]);
 }
+
+/** A picture the browser cannot read, as a PNG by the converter. */
+export const decodeToPng = (file: Blob): Promise<RpcResult<Blob>> => sticker().call<Blob>("decode", { file });

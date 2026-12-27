@@ -20,13 +20,17 @@ const codeOf = (e: unknown): string => (e instanceof Error && KNOWN.has(e.messag
 
 let ready: Promise<unknown> | null = null;
 
-/** Straight-alpha pixels to PNG or lossless WebP, by the wasm package. */
-async function encodeRgba(rgba: Uint8ClampedArray, width: number, height: number, target: "png" | "webp"): Promise<Blob> {
+async function loadWasm(): Promise<void> {
   ready ??= init().catch((e) => {
     ready = null;
     throw e;
   });
   await ready;
+}
+
+/** Straight-alpha pixels to PNG or lossless WebP, by the wasm package. */
+async function encodeRgba(rgba: Uint8ClampedArray, width: number, height: number, target: "png" | "webp"): Promise<Blob> {
+  await loadWasm();
   const out = wasm.convertRgba(new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), width, height, { target });
   return new Blob([out as BlobPart], { type: `image/${target}` });
 }
@@ -126,7 +130,13 @@ self.onmessage = async (e: MessageEvent<RpcRequest>) => {
   const reply = (r: RpcResponse) => (self as unknown as Worker).postMessage(r);
   try {
     if (op === "render") reply({ id, ok: true, value: await render(payload as RenderRequest) });
-    else if (op === "png") {
+    else if (op === "decode") {
+      const { file } = payload as { file: unknown };
+      if (!(file instanceof Blob) || file.size > MAX_FILE_BYTES) throw new Error("bad_options");
+      await loadWasm();
+      const png = wasm.convert(new Uint8Array(await file.arrayBuffer()), { target: "png" });
+      reply({ id, ok: true, value: new Blob([png as BlobPart], { type: "image/png" }) });
+    } else if (op === "png") {
       const p = payload as { rgba: Uint8ClampedArray; width: number; height: number };
       if (p.width * p.height > MAX_PIXELS || p.rgba.length !== p.width * p.height * 4) throw new Error("bad_options");
       reply({ id, ok: true, value: await failAs("encode_failed", () => encodeRgba(p.rgba, p.width, p.height, "png")) });

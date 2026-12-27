@@ -59,6 +59,8 @@ export function RemoveObjectWorkbench({ t }: { t: Translate }) {
   viewRef.current = view;
   const toolRef = useRef({ tool, size });
   toolRef.current = { tool, size };
+  const busyRef = useRef(false);
+  busyRef.current = busy !== null;
   const fitScale = useRef(1);
   const space = useRef(false);
   const panning = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -67,6 +69,7 @@ export function RemoveObjectWorkbench({ t }: { t: Translate }) {
     () => toolRef.current,
     (x, y) => toImage(viewRef.current, x, y),
     (p) => setView((v) => zoomAt(pan(v, p.dx, p.dy), p.x, p.y, p.factor, fitScale.current)),
+    () => !busyRef.current,
   );
   const session = picture?.session ?? null;
 
@@ -114,6 +117,7 @@ export function RemoveObjectWorkbench({ t }: { t: Translate }) {
   useEffect(() => {
     const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target.closest("input, select, textarea, button, [role=tab]") !== null;
     const down = (e: KeyboardEvent) => {
+      if (pending !== null) return; // the question about another picture has the keyboard
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         change((s) => (e.shiftKey ? s.redo() : s.undo()));
@@ -137,7 +141,7 @@ export function RemoveObjectWorkbench({ t }: { t: Translate }) {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, [change]);
+  }, [change, pending]);
 
   const local = (e: ReactPointerEvent): [number, number] => {
     const r = box.current!.getBoundingClientRect();
@@ -148,7 +152,7 @@ export function RemoveObjectWorkbench({ t }: { t: Translate }) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const [x, y] = local(e);
     if (space.current) panning.current = { id: e.pointerId, x, y };
-    else if (!busy) {
+    else {
       gesture.current!.down(e.pointerId, x, y);
       redraw();
     }
@@ -183,7 +187,9 @@ export function RemoveObjectWorkbench({ t }: { t: Translate }) {
   const percent = busy?.phase === "run" ? Math.round((busy.done / busy.count) * 100) : 0;
   const busyText = !busy
     ? ""
-    : busy.phase === "run"
+    : busy.phase === "waiting"
+      ? t("row.queued")
+      : busy.phase === "run"
       ? t("obj.removing", { i: busy.done, n: busy.count })
       : busy.cached
         ? t("ai.loadingSaved")
@@ -262,7 +268,7 @@ export function RemoveObjectWorkbench({ t }: { t: Translate }) {
             </div>
             {busy && (
               <div className="ai__progress">
-                <progress max={busy.phase === "run" ? 100 : busy.total} value={busy.phase === "run" ? percent : busy.loaded} aria-label={busyText} />
+                <progress max={busy.phase === "run" ? 100 : busy.phase === "download" ? busy.total : undefined} value={busy.phase === "run" ? percent : busy.phase === "download" ? busy.loaded : undefined} aria-label={busyText} />
                 <span className="mono">{busyText}</span>
               </div>
             )}

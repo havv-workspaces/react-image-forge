@@ -88,3 +88,26 @@ describe("visibleBox", () => {
     expect(visibleBox(new Uint8Array(100), 10, 10)).toBeNull();
   });
 });
+
+describe("outline and see-through areas", () => {
+  // a solid 60x60 square with a see-through window in its middle
+  const w = 100;
+  const picture = plane(w, w, { x: 20, y: 20, w: 60, h: 60 });
+  for (let y = 44; y < 56; y++) for (let x = 44; x < 56; x++) picture[y * w + x] = 60;
+
+  it("puts no white behind a see-through area deep inside the picture", () => {
+    expect(outline(picture, w, w, 8)[50 * w + 50]).toBe(0);
+  });
+  it("still backs a soft edge as wide as the outline", () => {
+    const soft = plane(w, w, { x: 20, y: 20, w: 60, h: 60 });
+    for (let y = 20; y < 80; y++) for (let x = 80; x < 87; x++) soft[y * w + x] = 60;
+    const o = outline(soft, w, w, 8);
+    expect(o[50 * w + 80]).toBe(255);
+    expect(o[50 * w + 86]).toBeGreaterThan(0);
+  });
+  it("still surrounds a hole", () => {
+    const holed = picture.slice();
+    for (let y = 44; y < 56; y++) for (let x = 44; x < 56; x++) holed[y * w + x] = 0;
+    expect(outline(holed, w, w, 8)[50 * w + 45]).toBe(255);
+  });
+});

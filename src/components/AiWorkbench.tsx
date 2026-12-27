@@ -34,8 +34,8 @@ export const ERROR_KEYS: Record<string, Key> = {
   too_large: "err.too_large",
   too_many_pixels: "err.too_many_pixels",
   corrupt: "err.corrupt",
-  worker_timeout: "err.worker_timeout",
-  worker_crashed: "err.worker_crashed",
+  worker_timeout: "err.ai_timeout",
+  worker_crashed: "err.ai_crashed",
 };
 
 const JobCard = memo(function JobCard({ t, job, onCancel, onRemove }: { t: Translate; job: AiJob; onCancel: (id: string) => void; onRemove: (id: string) => void }) {

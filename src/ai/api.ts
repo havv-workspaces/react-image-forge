@@ -29,9 +29,9 @@ export const upscaleOf = (file: Blob, factor: 2 | 4, opts: AiRunOptions = {}): P
 export const prefetchModel = (model: ModelId, opts: AiRunOptions = {}): Promise<AiResult<{ mode: "gpu" | "cpu" }>> =>
   ai().run("prefetch", { model }, opts);
 
-/** Fills the hole of one square crop (see src/inpaint). */
-export const inpaintPatch = (rgba: Uint8ClampedArray, hole: Uint8Array, side: number, opts: AiRunOptions = {}): Promise<AiResult<{ rgba: Uint8ClampedArray }>> =>
-  ai().run("inpaint", { rgba, hole, side }, opts);
+/** One square crop with its selection removed (see src/inpaint). */
+export const inpaintPatch = (rgba: Uint8ClampedArray, selection: Uint8Array, side: number, opts: AiRunOptions = {}): Promise<AiResult<{ rgba: Uint8ClampedArray }>> =>
+  ai().run("inpaint", { rgba, selection, side }, opts);
 
 /** Frees the model's memory (ends the worker). */
 export const releaseAi = (): void => client?.dispose();

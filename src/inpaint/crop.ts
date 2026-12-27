@@ -127,17 +127,25 @@ export function cutPatch(rgba: Uint8ClampedArray, w: number, h: number, p: Patch
   return out;
 }
 
-/** What to paint in the crop: the selection grown by GROW, mirrored like the picture so no copy of the object stays visible. */
-export function cutHole(mask: Uint8Array, w: number, h: number, p: Patch): Uint8Array {
+/** The crop's selection, mirrored like the picture so no copy of the object stays visible. Cheap: the page does this. */
+export function cutSelection(mask: Uint8Array, w: number, h: number, p: Patch): Uint8Array {
   const set = new Uint8Array(p.side * p.side);
   for (let y = 0; y < p.side; y++) {
     const row = mirror(p.y + y, h) * w;
     for (let x = 0; x < p.side; x++) set[y * p.side + x] = mask[row + mirror(p.x + x, w)]!;
   }
-  const d = distanceToSet(set, p.side, p.side);
-  for (let i = 0; i < set.length; i++) set[i] = d[i]! <= GROW ? 1 : 0;
   return set;
 }
+
+/** What to paint: the selection grown by GROW. A distance transform over the whole crop, so the worker does it. */
+export function growHole(selection: Uint8Array, side: number): Uint8Array {
+  const d = distanceToSet(selection, side, side);
+  const out = new Uint8Array(side * side);
+  for (let i = 0; i < out.length; i++) out[i] = d[i]! <= GROW ? 1 : 0;
+  return out;
+}
+
+export const cutHole = (mask: Uint8Array, w: number, h: number, p: Patch): Uint8Array => growHole(cutSelection(mask, w, h, p), p.side);
 
 /** A smaller copy of a mask; a cell is set when any pixel it covers is. */
 export function shrinkMask(hole: Uint8Array, side: number, to: number): Uint8Array {

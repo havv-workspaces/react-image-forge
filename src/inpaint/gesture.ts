@@ -23,6 +23,8 @@ export class Gesture {
     /** Screen to picture coordinates. */
     private readonly toImage: (x: number, y: number) => Point,
     private readonly onPinch: (p: Pinch) => void,
+    /** False while a removal runs: fingers still pan and zoom. */
+    private readonly canDraw: () => boolean = () => true,
   ) {}
 
   /** The stroke being drawn, for the live preview. */
@@ -32,8 +34,9 @@ export class Gesture {
 
   down(id: number, x: number, y: number): void {
     this.down_.set(id, [x, y]);
-    if (this.down_.size === 1 && !this.pinched) this.stroke = { id, stroke: { ...this.tool(), points: [this.toImage(x, y)] } };
-    else {
+    if (this.down_.size === 1 && !this.pinched) {
+      if (this.canDraw()) this.stroke = { id, stroke: { ...this.tool(), points: [this.toImage(x, y)] } };
+    } else {
       this.stroke = null;
       this.pinched = true;
     }

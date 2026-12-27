@@ -35,6 +35,22 @@ describe("Gesture", () => {
     g.down(3, 10, 10);
     expect(g.up(3)).not.toBeNull(); // a new touch draws again
   });
+  it("pinches but does not draw while drawing is blocked", () => {
+    const pinches: number[] = [];
+    const g = new Gesture(
+      () => ({ tool: "brush", size: 10 }),
+      (x, y) => [x, y],
+      (p) => pinches.push(p.factor),
+      () => false,
+    );
+    g.down(1, 0, 0);
+    expect(g.current).toBeNull();
+    g.down(2, 100, 0);
+    g.move(2, 200, 0);
+    expect(pinches.at(-1)).toBeGreaterThan(1);
+    expect(g.up(1)).toBeNull();
+    expect(g.up(2)).toBeNull();
+  });
   it("forgets everything on cancel", () => {
     const { g } = setup();
     g.down(1, 0, 0);

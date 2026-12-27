@@ -137,16 +137,18 @@ function StickerCard({ t, item, dark, onDark }: { t: Translate; item: StickerIte
 }
 
 export function StickerWorkbench({ t }: { t: Translate }) {
-  const { items, options, setOptions, add, clear } = useStickers();
+  const { items, options, setOptions, add, clear, recut } = useStickers();
   const [choice, setChoice] = useState<BackgroundChoice>(() => chooseBackgroundModel({ ...pageModelEnv(), stored: loadBackgroundChoice() }));
   const [dark, setDark] = useState(true); // dark first: the white outline has to be seen
   const made = items.filter((i) => i.output && signature(i.output.options) === signature(options));
-  // corners cannot change a picture that already has see-through parts
-  const noCorners = made.length > 0 && made.every((i) => i.output!.transparentInput);
+  // corners cannot change a picture that already has see-through parts. That is a fact of the file, so a result that
+  // is being redrawn still tells it.
+  const noCorners = items.length > 0 && items.every((i) => i.output && !i.output.options.cut && i.output.transparentInput);
 
   const pick = (c: BackgroundChoice) => {
     setChoice(c);
     saveBackgroundChoice(c);
+    recut();
   };
 
   return (

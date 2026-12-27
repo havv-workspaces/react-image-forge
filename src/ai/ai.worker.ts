@@ -9,7 +9,7 @@ import { MAX_FILE_BYTES } from "../state";
 import type { AiRequest, AiResponse } from "./client";
 import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
 import { browserDeps, isHtmlResponse, loadModel } from "@workspaces/shared/ml";
-import { paintPatch } from "../inpaint/model";
+import { fillPatch } from "../inpaint/model";
 import { MAX_SIDE, MIN_SIDE } from "../inpaint/crop";
 import { removeBackground, upscale, type Decoded, type JobDeps } from "./jobs";
 import { backgroundModelFor, cleanFeather, INPAINT_MODEL, isKnownModelId, UPSCALE_MODEL } from "./models";
@@ -97,18 +97,18 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
         runModel: (model, data, dims) => cache.run(model, data, dims).then((t) => ({ data: t.data, dims: [...t.dims] })),
         onProgress: (fraction) => post({ id, type: "progress", phase: "run", fraction }),
       };
-      const p = payload as { file?: unknown; feather?: unknown; factor?: unknown; model?: unknown; choice?: unknown; rgba?: unknown; hole?: unknown; side?: unknown };
+      const p = payload as { file?: unknown; feather?: unknown; factor?: unknown; model?: unknown; choice?: unknown; rgba?: unknown; selection?: unknown; side?: unknown };
       if (op === "inpaint") {
-        const { rgba, hole, side } = p;
+        const { rgba, selection, side } = p;
         const sized = typeof side === "number" && Number.isInteger(side) && side >= MIN_SIDE && side <= MAX_SIDE;
-        if (!sized || !(rgba instanceof Uint8ClampedArray) || !(hole instanceof Uint8Array) || rgba.length !== side * side * 4 || hole.length !== side * side) throw new Error("ai_failed");
-        const painted = await paintPatch(
+        if (!sized || !(rgba instanceof Uint8ClampedArray) || !(selection instanceof Uint8Array) || rgba.length !== side * side * 4 || selection.length !== side * side) throw new Error("ai_failed");
+        const painted = await fillPatch(
           {
             resize,
             run: ([image, mask]) => cache.runMany(INPAINT_MODEL.id, { image: image!, mask: mask! }).then((t) => t.data),
           },
           rgba,
-          hole,
+          selection,
           side,
         );
         post({ id, type: "done", value: { rgba: painted } }, [painted.buffer as ArrayBuffer]);

@@ -6,9 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { inpaintPatch, prefetchModel } from "../ai/api";
 import { INPAINT_MODEL } from "../ai/models";
 import { MAX_FILE_BYTES } from "../state";
-import { encodePng } from "../sticker/api";
-import { blend } from "./composite";
-import { cutHole, cutPatch, planPatches, WARN_SIDE, type Patch } from "./crop";
+import { decodeToPng, encodePng } from "../sticker/api";
+import { cutPatch, cutSelection, planPatches, WARN_SIDE, type Patch } from "./crop";
 import { rasterise, selects, type Stroke } from "./mask";
 import { editFrom, EditSession, type PatchEdit } from "./session";
 
@@ -20,13 +19,16 @@ export interface Picture {
   /** The opened pixels, for "see the original". */
   original: Uint8ClampedArray;
 }
-export type Busy = { phase: "download"; loaded: number; total: number; cached: boolean } | { phase: "run"; done: number; count: number };
+export type Busy = { phase: "waiting" } | { phase: "download"; loaded: number; total: number; cached: boolean } | { phase: "run"; done: number; count: number };
 
 async function read(file: File): Promise<Picture> {
   if (file.size > MAX_FILE_BYTES) throw new Error("too_large");
-  const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error("corrupt");
-  }); // applies the photo's EXIF rotation
+  // applies the photo's EXIF rotation; what the browser cannot read (TIFF, TGA, QOI, PNM) goes through the converter
+  const bitmap = await createImageBitmap(file).catch(async () => {
+    const r = await decodeToPng(file);
+    if (!r.ok) throw new Error("corrupt");
+    return createImageBitmap(r.value);
+  });
   try {
     const { width, height } = bitmap;
     // refused from its size, before the pixels are read
@@ -142,11 +144,12 @@ function useRemoveObjectState() {
       setSoft(true);
       return;
     }
+    setSoft(false);
     const ctl = new AbortController();
     running.current = ctl;
     const stopped = () => ctl.signal.aborted || pictureRef.current !== p;
     try {
-      setBusy({ phase: "download", loaded: 0, total: INPAINT_MODEL.bytes, cached: false });
+      setBusy({ phase: "waiting" }); // until the worker says something: it may be behind another job
       const warm = await prefetchModel(INPAINT_MODEL.id, {
         signal: ctl.signal,
         onProgress: (x) => {
@@ -163,16 +166,15 @@ function useRemoveObjectState() {
       for (const [i, patch] of patches.entries()) {
         setBusy({ phase: "run", done: i + 1, count: patches.length });
         const before = cutPatch(session.rgba, width, height, patch);
-        const hole = cutHole(mask, width, height, patch);
-        const r = await inpaintPatch(before, hole, patch.side, { signal: ctl.signal });
+        const selection = cutSelection(mask, width, height, patch);
+        const r = await inpaintPatch(before, selection, patch.side, { signal: ctl.signal });
         if (stopped()) return;
         if (!r.ok) throw new Error(r.code);
-        const edit = editFrom(session.rgba, width, height, patch, blend(before, r.value.rgba, hole, patch.side));
+        const edit = editFrom(session.rgba, width, height, patch, r.value.rgba);
         if (edit) edits.push(edit);
       }
       // all crops together: a removal is one step, and an error or a cancel changes nothing
       session.apply(edits);
-      setSoft(false);
       setRemoved(true);
       bump();
     } catch (e) {
