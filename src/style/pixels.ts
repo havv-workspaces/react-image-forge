@@ -14,7 +14,29 @@ export function toRgb(rgba: Uint8ClampedArray, width: number, height: number): R
     data[i + 1] = rgba[o + 1]! / 255;
     data[i + 2] = rgba[o + 2]! / 255;
   }
+  spread(data, rgba, width, height);
   return { data, width, height };
+}
+
+/** Gives every fully clear pixel the colour of the nearest visible one: its own, usually black, is never seen but would bleed in. */
+function spread(data: Float32Array, rgba: Uint8ClampedArray, w: number, h: number): void {
+  const queue = new Int32Array(w * h);
+  const done = new Uint8Array(w * h);
+  let tail = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (rgba[i * 4 + 3]) done[i] = 1, (queue[tail++] = i);
+  }
+  if (tail === w * h) return;
+  for (let head = 0; head < tail; head++) {
+    const i = queue[head]!;
+    const x = i % w;
+    for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+      if (j < 0 || j >= w * h || done[j]) continue;
+      done[j] = 1;
+      data.copyWithin(j * 3, i * 3, i * 3 + 3);
+      queue[tail++] = j;
+    }
+  }
 }
 
 /** `alpha`: one byte per pixel. */

@@ -27,3 +27,15 @@ describe("pixels", () => {
     expect([...noise(1, 1, 2, 1)]).toEqual([0]);
   });
 });
+
+describe("toRgb with see-through surroundings", () => {
+  it("gives fully clear pixels the colour of the nearest visible one, so no filter pulls their hidden black into the picture", () => {
+    const rgba = new Uint8ClampedArray(5 * 1 * 4);
+    rgba.set([200, 100, 50, 255], 2 * 4);
+    const img = toRgb(rgba, 5, 1);
+    for (let x = 0; x < 5; x++) expect(img.data[x * 3]).toBeCloseTo(200 / 255);
+  });
+  it("leaves a wholly clear picture as it is", () => {
+    expect([...toRgb(new Uint8ClampedArray(8), 2, 1).data]).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
