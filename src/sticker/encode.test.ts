@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeSticker } from "./encode";
+import { encodeSticker, failAs } from "./encode";
 import { PRESETS } from "./presets";
 
 const sized = (n: number) => new Blob([new Uint8Array(n)]);
@@ -23,5 +23,12 @@ describe("encodeSticker", () => {
   });
   it("PNG presets have no limit", async () => {
     expect((await encodeSticker({ lossy: fail, lossless: fail, png: async () => sized(9e6) }, PRESETS.facebook)).overLimit).toBe(false);
+  });
+});
+
+describe("failAs", () => {
+  it("replaces whatever a step throws with a fixed code", async () => {
+    await expect(failAs("encode_failed", async () => Promise.reject(new TypeError("Failed to fetch")))).rejects.toThrow("encode_failed");
+    expect(await failAs("encode_failed", async () => 7)).toBe(7);
   });
 });

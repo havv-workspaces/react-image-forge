@@ -67,8 +67,8 @@ export function dropSpecks(alpha: Uint8Array, w: number, h: number): Uint8Array 
   return out;
 }
 
-/** The bounds of what shows; null when nothing is solid enough to be a subject. */
-export function subjectBox(alpha: Uint8Array, w: number, h: number): Box | null {
+/** The bounds of every pixel that shows, and whether any is solid enough to be a subject. */
+function bounds(alpha: Uint8Array, w: number, h: number): { box: Box | null; solid: boolean } {
   let x0 = w;
   let y0 = h;
   let x1 = -1;
@@ -85,8 +85,17 @@ export function subjectBox(alpha: Uint8Array, w: number, h: number): Box | null 
       y1 = y;
     }
   }
-  return solid ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : null;
+  return { box: x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, solid };
 }
+
+/** The box of a cut-out subject; null when nothing is solid enough to be one. */
+export function subjectBox(alpha: Uint8Array, w: number, h: number): Box | null {
+  const b = bounds(alpha, w, h);
+  return b.solid ? b.box : null;
+}
+
+/** The box of a kept picture: whatever shows, however faint. */
+export const visibleBox = (alpha: Uint8Array, w: number, h: number): Box | null => bounds(alpha, w, h).box;
 
 /** Where a subject of `box` size goes; `stroke` is given in pixels of a 512 frame. */
 export function place(box: { w: number; h: number }, preset: Preset, stroke: number): Placement {

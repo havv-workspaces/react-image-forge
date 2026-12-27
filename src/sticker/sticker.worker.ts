@@ -6,15 +6,15 @@ import { encodeWebpLossy } from "../forge/webp";
 import type { RpcRequest, RpcResponse } from "../rpc/client";
 import { MAX_FILE_BYTES } from "../state";
 import type { RenderRequest, StickerOutput } from "./api";
-import { encodeSticker } from "./encode";
+import { encodeSticker, failAs } from "./encode";
 import { PRESETS } from "./presets";
-import { dropSpecks, layOver, outline, place, roundCorners, subjectBox, type Box } from "./render";
+import { dropSpecks, layOver, outline, place, roundCorners, subjectBox, visibleBox, type Box } from "./render";
 
 const MAX_PIXELS = 50_000_000;
 /** The subject is looked for on a copy of at most this long side, so a 50 MP photo is never read as pixels. */
 const PROBE_SIDE = 2048;
 
-const KNOWN = new Set(["too_large", "too_many_pixels", "corrupt", "no_subject", "bad_options"]);
+const KNOWN = new Set(["too_large", "too_many_pixels", "corrupt", "no_subject", "bad_options", "encode_failed"]);
 /** Only fixed codes leave this worker (never echo text from a library). */
 const codeOf = (e: unknown): string => (e instanceof Error && KNOWN.has(e.message) ? e.message : "corrupt");
 
@@ -59,9 +59,13 @@ function findSubject(bitmap: ImageBitmap, cut: boolean): { box: Box; transparent
   const transparent = alpha.some((a) => a < 255);
   const full = { x: 0, y: 0, w: bitmap.width, h: bitmap.height };
   if (!cut && !transparent) return { box: full, transparent };
+  // only cutting looks for a subject; a kept picture uses whatever shows, or its whole frame when nothing does
   if (cut) alpha = dropSpecks(alpha, w, h);
-  const b = subjectBox(alpha, w, h);
-  if (!b) throw new Error("no_subject");
+  const b = cut ? subjectBox(alpha, w, h) : visibleBox(alpha, w, h);
+  if (!b) {
+    if (cut) throw new Error("no_subject");
+    return { box: full, transparent };
+  }
   const x = Math.floor((b.x * bitmap.width) / w);
   const y = Math.floor((b.y * bitmap.height) / h);
   const right = Math.min(bitmap.width, Math.ceil(((b.x + b.w) * bitmap.width) / w));
@@ -109,10 +113,11 @@ async function render(req: RenderRequest): Promise<StickerOutput> {
   const { canvas, ctx } = context(width, height);
   ctx.putImageData(drawn, 0, 0);
   const png = () => canvas.convertToBlob({ type: "image/png" });
-  const encoded =
+  const encoded = await failAs("encode_failed", async () =>
     req.as === "png"
       ? { blob: await png(), overLimit: false }
-      : await encodeSticker({ lossy: (q) => encodeWebpLossy(drawn, q), lossless: () => encodeRgba(drawn.data, width, height, "webp"), png }, preset);
+      : encodeSticker({ lossy: (q) => encodeWebpLossy(drawn, q), lossless: () => encodeRgba(drawn.data, width, height, "webp"), png }, preset),
+  );
   return { ...encoded, width, height, enlarged: at.scale > 2, transparentInput: !req.cut && transparent };
 }
 
@@ -124,7 +129,7 @@ self.onmessage = async (e: MessageEvent<RpcRequest>) => {
     else if (op === "png") {
       const p = payload as { rgba: Uint8ClampedArray; width: number; height: number };
       if (p.width * p.height > MAX_PIXELS || p.rgba.length !== p.width * p.height * 4) throw new Error("bad_options");
-      reply({ id, ok: true, value: await encodeRgba(p.rgba, p.width, p.height, "png") });
+      reply({ id, ok: true, value: await failAs("encode_failed", () => encodeRgba(p.rgba, p.width, p.height, "png")) });
     } else reply({ id, ok: false, code: "bad_options" });
   } catch (err) {
     reply({ id, ok: false, code: codeOf(err) });

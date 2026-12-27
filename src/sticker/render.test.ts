@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRESETS } from "./presets";
-import { dropSpecks, layOver, outline, place, roundCorners, subjectBox } from "./render";
+import { dropSpecks, layOver, outline, place, roundCorners, subjectBox, visibleBox } from "./render";
 
 const plane = (w: number, h: number, rect?: { x: number; y: number; w: number; h: number; v?: number }) => {
   const a = new Uint8Array(w * h);
@@ -77,5 +77,14 @@ describe("layOver", () => {
     expect(rgba[11]).toBe(0); // neither
     expect(rgba[15]).toBe(255); // a soft pixel over white is opaque and lighter
     expect(rgba[12]).toBe(177);
+  });
+});
+
+describe("visibleBox", () => {
+  it("keeps a faint picture that has no solid pixel", () => {
+    expect(visibleBox(plane(10, 10, { x: 2, y: 3, w: 4, h: 2, v: 100 }), 10, 10)).toEqual({ x: 2, y: 3, w: 4, h: 2 });
+  });
+  it("is null when nothing shows", () => {
+    expect(visibleBox(new Uint8Array(100), 10, 10)).toBeNull();
   });
 });

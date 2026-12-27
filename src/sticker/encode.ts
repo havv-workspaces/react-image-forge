@@ -17,3 +17,12 @@ export async function encodeSticker(deps: EncodeDeps, preset: Preset): Promise<{
   const blob = await deps.lossless();
   return { blob, overLimit: blob.size > max };
 }
+
+/** A failure here is not the picture's fault: report `code`, never the library's text. */
+export async function failAs<T>(code: string, step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch {
+    throw new Error(code);
+  }
+}
