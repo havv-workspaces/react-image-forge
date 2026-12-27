@@ -12,6 +12,7 @@ import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
 import { browserDeps, isHtmlResponse, loadModel } from "@workspaces/shared/ml";
 import { fillPatch } from "../inpaint/model";
 import { MAX_SIDE, MIN_SIDE } from "../inpaint/crop";
+import { pickCache, runsOnCpu } from "./route";
 import { removeBackground, upscale, type Decoded, type JobDeps } from "./jobs";
 import { backgroundModelFor, cleanFeather, INPAINT_MODEL, isKnownModelId, STYLE_MODELS, UPSCALE_MODEL } from "./models";
 import { runStyle, type StyleRequest } from "../style/run-model";
@@ -93,12 +94,13 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
     return;
   }
   try {
-    const { main: cache, cpu } = await session();
-    const colour = op === "style" && (payload as { model?: unknown }).model === "colour";
+    const both = await session();
+    const onCpu = runsOnCpu(op, payload);
+    const cache = await pickCache(onCpu, both.main, both.cpu);
     report = (loaded, total, cached) => post({ id, type: "progress", phase: "download", loaded, total, cached });
     // A job on the GPU waits for its turn (ADR-0015): another tab, or 3D Capture, may be using the card. Work on the
     // CPU (the wasm fallback) takes no lock.
-    await withGpuLock({ locks: navigator.locks, gpu: runtime?.mode === "gpu" && !colour, onWaiting: () => post({ id, type: "progress", phase: "waiting" }) }, async () => {
+    await withGpuLock({ locks: navigator.locks, gpu: runtime?.mode === "gpu" && !onCpu, onWaiting: () => post({ id, type: "progress", phase: "waiting" }) }, async () => {
       const deps: JobDeps = {
         wasm: wasm as unknown as JobDeps["wasm"],
         decode,
@@ -128,7 +130,7 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
           {
             resize,
             run: (model, feeds) => cache.runMany(model, feeds).then((t) => t.data),
-            runCpu: (model, feeds) => cpu.runMany(model, feeds).then((t) => t.data),
+            runCpu: (model, feeds) => cache.runMany(model, feeds).then((t) => t.data),
           },
           payload as StyleRequest,
         );
@@ -146,8 +148,8 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
       } else if (op === "prefetch") {
         if (!isKnownModelId(p.model)) throw new Error("ai_failed");
         // download, verify, build the session: the first job then starts at once
-        await (p.model === STYLE_MODELS.colour.id ? cpu : cache).warm(p.model);
-        post({ id, type: "done", value: { mode: runtime?.mode } });
+        await cache.warm(p.model);
+        post({ id, type: "done", value: { mode: onCpu ? "cpu" : runtime?.mode } });
         return;
       } else throw new Error("ai_failed");
       post({ id, type: "done", value: { png: result.png, width: result.width, height: result.height, mode: runtime?.mode } }, [result.png.buffer as ArrayBuffer]);
