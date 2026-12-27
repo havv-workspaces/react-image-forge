@@ -9,7 +9,7 @@ import { MAX_FILE_BYTES } from "../state";
 import { encodePng } from "../sticker/api";
 import { blend } from "./composite";
 import { cutHole, cutPatch, planPatches, WARN_SIDE, type Patch } from "./crop";
-import { rasterise, type Stroke } from "./mask";
+import { rasterise, selects, type Stroke } from "./mask";
 import { editFrom, EditSession, type PatchEdit } from "./session";
 
 const MAX_PIXELS = 16_000_000;
@@ -55,6 +55,21 @@ function useRemoveObjectState() {
   const pictureRef = useRef(picture);
   pictureRef.current = picture;
   const running = useRef<AbortController | null>(null);
+  /** The running removal is downloading the model: stopping it leaves half a download behind. */
+  const fetching = useRef(false);
+  /** Counts the pictures chosen: only the last one is shown, whichever is decoded first. */
+  const chosen = useRef(0);
+
+  /** Ends the running removal, if any; nothing of it is kept. */
+  const stop = useCallback(() => {
+    if (!running.current) return;
+    running.current.abort();
+    running.current = null;
+    setBusy(null);
+    // only our own half download is purged: a queued removal must not delete what another tab's job is fetching
+    if (fetching.current) void purgeIncompleteModels(typeof caches === "undefined" ? undefined : caches);
+    fetching.current = false;
+  }, []);
 
   const quiet = () => {
     setError(null);
@@ -65,19 +80,22 @@ function useRemoveObjectState() {
   const load = useCallback(async (file: File) => {
     quiet();
     setPending(null);
+    const n = ++chosen.current;
     try {
       const next = await read(file);
-      running.current?.abort();
+      if (n !== chosen.current) return;
+      stop();
       setPicture(next);
       bump();
     } catch (e) {
-      setError(codeOf(e));
+      if (n === chosen.current) setError(codeOf(e));
     }
-  }, []);
+  }, [stop]);
 
   const open = useCallback(
     (file: File) => {
-      if (pictureRef.current?.session.dirty) setPending(file);
+      // a removal under way is work too: it is not thrown away without asking
+      if (pictureRef.current?.session.dirty || running.current) setPending(file);
       else void load(file);
     },
     [load],
@@ -92,7 +110,14 @@ function useRemoveObjectState() {
     bump();
   }, []);
 
-  const addStroke = useCallback((stroke: Stroke) => change((s) => s.addStroke(stroke)), [change]);
+  /** A stroke that marks nothing (a tap with the lasso) changes nothing, so it must not cost the redo steps. */
+  const addStroke = useCallback(
+    (stroke: Stroke) =>
+      change((s) => {
+        if (stroke.tool === "erase" || selects(stroke, s.width, s.height)) s.addStroke(stroke);
+      }),
+    [change],
+  );
 
   const remove = useCallback(async () => {
     const p = pictureRef.current;
@@ -109,7 +134,7 @@ function useRemoveObjectState() {
       setError(codeOf(e));
       return;
     }
-    if (!patches.length) return;
+    if (!patches.length) return setError("inpaint_empty"); // everything was erased again
     if (!soft && patches.some((x) => x.side > WARN_SIDE)) {
       setSoft(true);
       return;
@@ -121,10 +146,15 @@ function useRemoveObjectState() {
       setBusy({ phase: "download", loaded: 0, total: INPAINT_MODEL.bytes, cached: false });
       const warm = await prefetchModel(INPAINT_MODEL.id, {
         signal: ctl.signal,
-        onProgress: (x) => x.phase === "download" && setBusy({ phase: "download", loaded: x.loaded, total: x.total, cached: x.cached }),
+        onProgress: (x) => {
+          if (x.phase !== "download") return;
+          fetching.current = !x.cached;
+          setBusy({ phase: "download", loaded: x.loaded, total: x.total, cached: x.cached });
+        },
       });
       if (stopped()) return;
       if (!warm.ok) throw new Error(warm.code);
+      fetching.current = false;
       void requestPersistence(navigator.storage);
       const edits: PatchEdit[] = [];
       for (const [i, patch] of patches.entries()) {
@@ -152,31 +182,23 @@ function useRemoveObjectState() {
     }
   }, [soft]);
 
-  const cancel = useCallback(() => {
-    if (!running.current) return;
-    running.current.abort();
-    running.current = null;
-    setBusy(null);
-    // aborting ends the worker mid-download; the page then removes what the worker could not
-    void purgeIncompleteModels(typeof caches === "undefined" ? undefined : caches);
-  }, []);
-
   const download = useCallback(async () => {
     const p = pictureRef.current;
     if (!p) return;
+    const revision = p.session.revision; // Undo and Remove stay usable while the file is made
     const r = await encodePng(p.session.rgba, p.session.width, p.session.height);
     if (!r.ok) return setError(r.code);
     const dot = p.name.lastIndexOf(".");
     saveBlob(r.value, `${(dot > 0 ? p.name.slice(0, dot) : p.name) || "image"}.removed.png`);
-    p.session.markSaved();
+    p.session.markSaved(revision);
     bump();
   }, []);
 
   useEffect(() => () => running.current?.abort(), []);
 
   return useMemo(
-    () => ({ picture, rev, pending, busy, error, soft, removed, open, confirm: () => pending && void load(pending), dismiss: () => setPending(null), change, addStroke, remove, cancel, download }),
-    [picture, rev, pending, busy, error, soft, removed, open, load, change, addStroke, remove, cancel, download],
+    () => ({ picture, rev, pending, busy, error, soft, removed, open, confirm: () => pending && void load(pending), dismiss: () => setPending(null), change, addStroke, remove, cancel: stop, download }),
+    [picture, rev, pending, busy, error, soft, removed, open, load, change, addStroke, remove, stop, download],
   );
 }
 

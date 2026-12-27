@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rasterise, type Stroke } from "./mask";
+import { rasterise, selects, type Stroke } from "./mask";
 
 const sum = (a: Uint8Array) => a.reduce((n, v) => n + v, 0);
 const stroke = (tool: Stroke["tool"], points: [number, number][], size = 1): Stroke => ({ tool, size, points });
@@ -32,5 +32,14 @@ describe("rasterise", () => {
     const wipe = stroke("erase", [[10, 10]], 8);
     expect(sum(rasterise([paint, wipe], 20, 20))).toBe(0);
     expect(sum(rasterise([wipe, paint], 20, 20))).toBeGreaterThan(30);
+  });
+});
+
+describe("selects", () => {
+  it("is false for a stroke that marks no pixel of the picture", () => {
+    expect(selects(stroke("lasso", [[5, 5]]), 20, 20)).toBe(false); // a tap
+    expect(selects(stroke("brush", [[100, 100]], 6), 20, 20)).toBe(false); // outside
+    expect(selects(stroke("brush", [[5, 5]], 6), 20, 20)).toBe(true);
+    expect(selects(stroke("lasso", square), 20, 20)).toBe(true);
   });
 });

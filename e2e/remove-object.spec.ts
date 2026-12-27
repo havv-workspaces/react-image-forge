@@ -219,3 +219,54 @@ test("nothing sticks out of the window", async ({ page }) => {
   const wide = await panel(page).evaluate(() => [...document.querySelectorAll<HTMLElement>(".obj, .obj button, .obj input")].filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((el) => el.getAttribute("aria-label") ?? el.textContent?.slice(0, 30) ?? el.className));
   expect(wide).toEqual([]);
 });
+
+test("a tap selects nothing and keeps redo", async ({ page }) => {
+  await serveModel(page);
+  await open(page);
+  await drop(page);
+  await circle(page, 100, 80, 60, 50);
+  await panel(page).getByRole("button", { name: "Undo" }).click();
+  await stage(page).scrollIntoViewIfNeeded();
+  await page.mouse.click(...(await screen(page, 50, 50)));
+  await expect(removeButton(page)).toBeDisabled();
+  await expect(panel(page).getByRole("button", { name: "Redo" })).toBeEnabled();
+});
+
+test("opening another picture while removing asks first", async ({ page }) => {
+  await serveModel(page, { stall: true });
+  await open(page);
+  await drop(page);
+  await circle(page, 100, 80, 60, 50);
+  await removeButton(page).click();
+  await uploadFiles(page, pngFile("other.png", await makeImage(page, MIME.png, 100, 100)));
+  await expect(page.getByRole("dialog", { name: "Open another picture?" })).toBeVisible();
+  expect(await stage(page).evaluate((c: HTMLCanvasElement) => c.width)).toBe(320);
+});
+
+test("the picture chosen last wins", async ({ page }) => {
+  await open(page);
+  const big = await makeImage(page, MIME.png, 4000, 3900);
+  const small = await makeImage(page, MIME.png, 64, 48);
+  await uploadFiles(page, pngFile("big.png", big));
+  await uploadFiles(page, pngFile("small.png", small));
+  await expect(stage(page)).toBeVisible();
+  await page.waitForTimeout(3000);
+  expect(await stage(page).evaluate((c: HTMLCanvasElement) => c.width)).toBe(64);
+});
+
+test("Space pans right after a toolbar button was used", async ({ page }, info) => {
+  test.skip(info.project.name !== "edge", "needs a keyboard");
+  await open(page);
+  await drop(page);
+  await panel(page).getByRole("button", { name: "Brush", exact: true }).click();
+  await stage(page).scrollIntoViewIfNeeded();
+  const from = await screen(page, 100, 100);
+  await page.mouse.move(...from);
+  await page.keyboard.down("Space");
+  await page.mouse.down();
+  await page.mouse.move(from[0] + 40, from[1], { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up("Space");
+  await expect(removeButton(page)).toBeDisabled(); // nothing was painted
+  expect((await screen(page, 100, 100))[0]).toBeCloseTo(from[0] + 40, 0);
+});

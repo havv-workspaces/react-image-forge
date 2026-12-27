@@ -66,6 +66,14 @@ describe("EditSession", () => {
     s.undo();
     expect(s.canUndo).toBe(false);
   });
+  it("marks as saved the version that was written, not the one shown when writing ended", () => {
+    const s = new EditSession(picture(), W, W);
+    s.apply([edit(s, 0, 0, 10)]);
+    const written = s.revision;
+    s.apply([edit(s, 4, 4, 20)]); // done while the file was still being encoded
+    s.markSaved(written);
+    expect(s.dirty).toBe(true);
+  });
   it("is dirty while a removal has not been downloaded", () => {
     const s = new EditSession(picture(), W, W);
     s.addStroke(stroke);

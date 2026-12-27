@@ -125,11 +125,17 @@ export function RemoveObjectWorkbench({ t }: { t: Translate }) {
     const up = (e: KeyboardEvent) => {
       if (e.code === "Space") space.current = false;
     };
+    // a window switch can swallow the key release
+    const blur = () => {
+      space.current = false;
+    };
+    window.addEventListener("blur", blur);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
     };
   }, [change]);
 
@@ -244,7 +250,11 @@ export function RemoveObjectWorkbench({ t }: { t: Translate }) {
                 <span className="mono">{Math.round(view.scale * 100)}%</span>
               </div>
             </div>
-            <div ref={box} className="obj__stage" data-busy={!!busy} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
+            <div ref={box} className="obj__stage" data-busy={!!busy} onPointerEnter={(e) => {
+              // over the picture Space pans, so a toolbar button must not keep the focus it got from a click
+              const focused = document.activeElement;
+              if (e.pointerType === "mouse" && focused instanceof HTMLButtonElement) focused.blur();
+            }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
               <div className="obj__layers" style={{ transform: `translate(${view.tx}px, ${view.ty}px) scale(${view.scale})`, width: session.width, height: session.height }}>
                 <canvas ref={image} data-testid="picture" role="img" aria-label={t("obj.canvas")} width={session.width} height={session.height} />
                 <canvas ref={overlay} className="obj__selection" hidden={original} aria-hidden="true" width={session.width} height={session.height} />

@@ -84,8 +84,13 @@ export class EditSession {
     this.selection = step.strokesAfter;
     this.version = step.to;
   }
-  markSaved(): void {
-    this.saved = this.version;
+  /** Which picture is shown now. */
+  get revision(): number {
+    return this.version;
+  }
+  /** `revision`: the picture that was written (it may have changed while the file was being made). */
+  markSaved(revision = this.version): void {
+    this.saved = revision;
   }
 
   private push(strokes: readonly Stroke[], edits?: PatchEdit[]): void {

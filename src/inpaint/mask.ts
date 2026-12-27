@@ -67,3 +67,6 @@ export function rasterise(strokes: readonly Stroke[], w: number, h: number): Uin
   }
   return out;
 }
+
+/** Whether a stroke marks any pixel of the picture: a tap with the lasso, or a line outside it, does not. */
+export const selects = (stroke: Stroke, w: number, h: number): boolean => rasterise([stroke], w, h).includes(1);

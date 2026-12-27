@@ -21,6 +21,7 @@ interface Props {
 
 export const ERROR_KEYS: Record<string, Key> = {
   no_subject: "err.no_subject",
+  inpaint_empty: "err.inpaint_empty",
   inpaint_too_many: "err.inpaint_too_many",
   inpaint_too_large: "err.inpaint_too_large",
   encode_failed: "err.encode_failed",
