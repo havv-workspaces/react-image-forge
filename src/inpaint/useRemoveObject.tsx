@@ -7,7 +7,7 @@ import { inpaintPatch, prefetchModel } from "../ai/api";
 import { purgeHalfModels } from "../ai/modelLock";
 import { INPAINT_MODEL } from "../ai/models";
 import { MAX_FILE_BYTES } from "../state";
-import { decodeToPng, encodePng } from "./raster";
+import { decodeToPng, encodePng } from "../lib/raster";
 import { cutPatch, cutSelection, planPatches, WARN_SIDE, type Patch } from "./crop";
 import { rasterise, selects, type Stroke } from "./mask";
 import { editFrom, EditSession, type PatchEdit } from "./session";
