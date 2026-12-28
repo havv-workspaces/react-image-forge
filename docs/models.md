@@ -72,3 +72,22 @@ Contracts, read from the graphs (both need two inputs, so `SessionCache.run` in 
 
 - MI-GAN: `image` uint8 `[1,3,H,W]`, `mask` uint8 `[1,1,H,W]` with **255 = keep, 0 = remove**; output `result` uint8 `[1,3,H,W]`.
 - LaMa: `image` float32 `[1,3,512,512]` RGB 0..1, `mask` float32 `[1,1,512,512]` with **1 = remove**; output `output` float32 RGB **0..255**. Session option `extra.session.disable_quant_qdq = "1"`.
+
+## Style tab (2026-12-27)
+
+Chosen by running every candidate and the pixel-code alternatives on the same public photographs; the looks that code
+does as well or better use no model (oil, watercolour, pixel art).
+
+| Use | Model | Licence | Bytes | Weights against the authors' |
+|---|---|---|---|---|
+| pen, cartoon | informative-drawings `anime` | MIT | 8,602,686 | 12/12 tensors equal |
+| sketch | informative-drawings `opensketch` | MIT | 8,602,686 | 12/12 |
+| comic lines | informative-drawings `contour` | MIT | 8,602,686 | 12/12 |
+| portrait | animegan2-pytorch `face_paint_512_v2` | MIT | 8,594,990 | 24/24 byte-identical |
+| painters | Magenta arbitrary stylization, painting half | Apache-2.0 | 12,521,756 | 43/46 byte-identical to Google's TF Hub model, 3 with batch norm folded in by the conversion |
+| colourise | DDColor-tiny fp16 | Apache-2.0 | 135,444,402 | not compared; the uploader documents the source and export |
+
+Rejected: AnimeGANv2/v3 originals (non-commercial licence); whole-picture cartoon models (faces lose their eyes when small).
+
+On this GPU the output against the wasm provider differs by at most 0.004 on average for every model except DDColor,
+which is off by 28 units of Lab colour: DDColor runs on wasm only.

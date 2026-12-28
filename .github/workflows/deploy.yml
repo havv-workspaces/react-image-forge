@@ -50,7 +50,7 @@ jobs:
       - run: pnpm forge:fetch --verify-attestation
         env:
           GH_TOKEN: ${{ github.token }}
-      # The pinned on-device models (models.lock, about 215 MiB, plus about 485 MiB of TripoSR for 3D Capture) are
+      # The pinned on-device models (models.lock, about 390 MiB, plus about 485 MiB of TripoSR for 3D Capture) are
       # downloaded by `pnpm build`; the cache key is the lock file, so they are fetched again only when a pin changes.
       # The build still verifies every hash.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

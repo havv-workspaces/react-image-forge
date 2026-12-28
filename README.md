@@ -7,6 +7,8 @@ Rust core compiled to WebAssembly ([havv-workspaces/rust-image-forge](https://gi
 
 **Remove object** tab: draw around something and it is painted over on your device (LaMa, a 35 MB download the first time). The rest of the picture is not changed; large areas, faces, text and patterns may come out blurred. Pictures up to 16 megapixels.
 
+**Style** tab: turn a photo into one of ten looks on your device: pen, sketch, cartoon, comic, portrait, oil, watercolour, pixel art, a painter (Van Gogh, Hokusai, Munch, Klimt) or colourising a black-and-white photo. Oil, watercolour and pixel art need no download; the others fetch a model of 8 to 12 MB the first time (colourising: 129 MB, and it runs on the CPU). The portrait works on a square you place around the face: small faces come out without eyes. Colours of a colourised photo are guessed. Pictures up to 16 megapixels.
+
 ## Privacy
 
 Images never leave your device. We never store or log IP addresses.

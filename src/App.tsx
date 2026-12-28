@@ -7,6 +7,8 @@ import { FileList } from "./components/FileList";
 import { AiWorkbench } from "./components/AiWorkbench";
 import { ModeBar } from "./components/ModeBar";
 import { AiJobsProvider } from "./ai/AiJobsContext";
+import { StyleProvider } from "./style/useStyle";
+import { StyleWorkbench } from "./components/StyleWorkbench";
 import { RemoveObjectWorkbench } from "./components/RemoveObjectWorkbench";
 import { RemoveObjectProvider } from "./inpaint/useRemoveObject";
 import { rowsBusy } from "./theme/motion/layer";
@@ -332,6 +334,7 @@ export default function App() {
       <Header t={t} lang={lang} theme={pending ?? theme} onLang={onLang} onTheme={onTheme} onBackground={onBackground} />
       <AiJobsProvider>
       <RemoveObjectProvider>
+      <StyleProvider>
       <MotionLayer theme={theme} convertBusy={rowsBusy(rows)} />
       <main id="main">
         <ModeBar t={t} mode={mode} onChange={setMode} />
@@ -352,6 +355,8 @@ export default function App() {
             </Suspense>
           ) : mode === "removeObject" ? (
             <RemoveObjectWorkbench t={t} />
+          ) : mode === "style" ? (
+            <StyleWorkbench t={t} />
           ) : isAiMode(mode) ? (
             <AiWorkbench t={t} kind={mode} />
           ) : (
@@ -392,6 +397,7 @@ export default function App() {
           )}
         </div>
       </main>
+      </StyleProvider>
       </RemoveObjectProvider>
       </AiJobsProvider>
       <EditorSheet t={t} row={rows.find((r) => r.id === editing) ?? null} store={store} onClose={() => setEditing(null)} onDone={onEdited} />

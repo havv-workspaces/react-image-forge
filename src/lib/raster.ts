@@ -1,4 +1,4 @@
-// Writing and reading pictures for the Remove object tab, by the wasm package in its own small worker (no ONNX Runtime).
+// Writing and reading pictures for the Remove object and Style tabs, by the wasm package in its own small worker (no ONNX Runtime).
 import { RpcClient, type RpcResult, type RpcWorkerLike } from "../rpc/client";
 
 let client: RpcClient | null = null;

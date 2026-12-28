@@ -12,8 +12,10 @@ import { allowOwnOriginWorkerUrls } from "../forge/avif-threads";
 import { browserDeps, isHtmlResponse, loadModel } from "@workspaces/shared/ml";
 import { fillPatch } from "../inpaint/model";
 import { MAX_SIDE, MIN_SIDE } from "../inpaint/crop";
+import { pickCache, runsOnCpu } from "./route";
 import { removeBackground, upscale, type Decoded, type JobDeps } from "./jobs";
-import { backgroundModelFor, cleanFeather, INPAINT_MODEL, isKnownModelId, UPSCALE_MODEL } from "./models";
+import { backgroundModelFor, cleanFeather, INPAINT_MODEL, isKnownModelId, STYLE_MODELS, UPSCALE_MODEL } from "./models";
+import { runStyle, type StyleRequest } from "../style/run-model";
 import { chooseRuntime, detectRuntimeEnv, ortUrl, type Runtime } from "@workspaces/shared/ml";
 import { SessionCache, type OrtLike } from "@workspaces/shared/ml";
 
@@ -26,10 +28,12 @@ const post = (m: AiResponse, transfer: Transferable[] = []) => (self as unknown 
 let ready: Promise<unknown> | null = null;
 let runtime: Runtime | null = null;
 let sessions: SessionCache | null = null;
+/** The same runtime on the CPU only, for the model WebGPU gets wrong. */
+let cpuSessions: SessionCache | null = null;
 let report: (loaded: number, total: number, cached: boolean) => void = () => undefined;
 
-async function session(): Promise<SessionCache> {
-  if (sessions) return sessions;
+async function session(): Promise<{ main: SessionCache; cpu: SessionCache }> {
+  if (sessions && cpuSessions) return { main: sessions, cpu: cpuSessions };
   // ONNX Runtime starts its own threads from same-origin script URLs: allow exactly those under Trusted Types
   allowOwnOriginWorkerUrls(self as unknown as Parameters<typeof allowOwnOriginWorkerUrls>[0], self.location.origin);
   runtime = chooseRuntime(detectRuntimeEnv(self as never));
@@ -41,10 +45,14 @@ async function session(): Promise<SessionCache> {
   }
   const ort = (await import(/* @vite-ignore */ ortUrl(runtime.bundle))) as unknown as OrtLike;
   const deps = browserDeps();
-  sessions = new SessionCache(ort, runtime, (id) => withModelLock(navigator.locks, () => loadModel(id, deps, { onProgress: ({ loaded, total, cached }) => report(loaded, total, cached) })), [["isnet-general-use", "u2netp", INPAINT_MODEL.id]], {}, {
+  const load = (id: string) => withModelLock(navigator.locks, () => loadModel(id, deps, { onProgress: ({ loaded, total, cached }) => report(loaded, total, cached) }));
+  const large = ["isnet-general-use", "u2netp", INPAINT_MODEL.id, STYLE_MODELS.painter.id];
+  const small = [STYLE_MODELS.linePen.id, STYLE_MODELS.lineSketch.id, STYLE_MODELS.lineContour.id, STYLE_MODELS.portrait.id];
+  sessions = new SessionCache(ort, runtime, load, [large, small], {}, {
     [INPAINT_MODEL.id]: { extra: { session: { disable_quant_qdq: "1" } } },
   });
-  return sessions;
+  cpuSessions = new SessionCache(ort, { ...runtime, providers: ["wasm"] }, load);
+  return { main: sessions, cpu: cpuSessions };
 }
 
 async function decode(file: Blob, maxPixels: number): Promise<Decoded> {
@@ -86,11 +94,13 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
     return;
   }
   try {
-    const cache = await session();
+    const both = await session();
+    const onCpu = runsOnCpu(op, payload);
+    const cache = await pickCache(onCpu, both.main, both.cpu);
     report = (loaded, total, cached) => post({ id, type: "progress", phase: "download", loaded, total, cached });
     // A job on the GPU waits for its turn (ADR-0015): another tab, or 3D Capture, may be using the card. Work on the
     // CPU (the wasm fallback) takes no lock.
-    await withGpuLock({ locks: navigator.locks, gpu: runtime?.mode === "gpu", onWaiting: () => post({ id, type: "progress", phase: "waiting" }) }, async () => {
+    await withGpuLock({ locks: navigator.locks, gpu: runtime?.mode === "gpu" && !onCpu, onWaiting: () => post({ id, type: "progress", phase: "waiting" }) }, async () => {
       const deps: JobDeps = {
         wasm: wasm as unknown as JobDeps["wasm"],
         decode,
@@ -115,6 +125,19 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
         post({ id, type: "done", value: { rgba: painted } }, [painted.buffer as ArrayBuffer]);
         return;
       }
+      if (op === "style") {
+        const styled = await runStyle(
+          {
+            resize,
+            run: (model, feeds) => cache.runMany(model, feeds).then((t) => t.data),
+            runCpu: (model, feeds) => cache.runMany(model, feeds).then((t) => t.data),
+          },
+          payload as StyleRequest,
+        );
+        const data = styled.data.slice(); // the runtime may still own its buffer
+        post({ id, type: "done", value: { ...styled, data } }, [data.buffer as ArrayBuffer]);
+        return;
+      }
       if ((op === "removeBackground" || op === "upscale") && !(p.file instanceof Blob)) throw new Error("ai_failed");
       const file = p.file as Blob;
       let result;
@@ -124,8 +147,9 @@ self.onmessage = async (e: MessageEvent<AiRequest>) => {
         result = await upscale(deps, file, UPSCALE_MODEL, p.factor);
       } else if (op === "prefetch") {
         if (!isKnownModelId(p.model)) throw new Error("ai_failed");
-        await cache.warm(p.model); // download, verify, build the session: the first job then starts at once
-        post({ id, type: "done", value: { mode: runtime?.mode } });
+        // download, verify, build the session: the first job then starts at once
+        await cache.warm(p.model);
+        post({ id, type: "done", value: { mode: onCpu ? "cpu" : runtime?.mode } });
         return;
       } else throw new Error("ai_failed");
       post({ id, type: "done", value: { png: result.png, width: result.width, height: result.height, mode: runtime?.mode } }, [result.png.buffer as ArrayBuffer]);

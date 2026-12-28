@@ -1,6 +1,7 @@
 // What the UI calls: one AI worker for the page, created on first use.
 import { AiClient, type AiProgress, type AiResult, type AiWorkerLike } from "./client";
 import type { BackgroundChoice, ModelId } from "./models";
+import type { StyleOutput, StyleRequest } from "../style/run-model";
 
 export interface AiOutput {
   png: Uint8Array;
@@ -32,6 +33,9 @@ export const prefetchModel = (model: ModelId, opts: AiRunOptions = {}): Promise<
 /** One square crop with its selection removed (see src/inpaint). */
 export const inpaintPatch = (rgba: Uint8ClampedArray, selection: Uint8Array, side: number, opts: AiRunOptions = {}): Promise<AiResult<{ rgba: Uint8ClampedArray }>> =>
   ai().run("inpaint", { rgba, selection, side }, opts);
+
+/** One model of the Style tab over a picture (see src/style). */
+export const styleModel = (req: StyleRequest, opts: AiRunOptions = {}): Promise<AiResult<StyleOutput>> => ai().run("style", req, opts);
 
 /** Frees the model's memory (ends the worker). */
 export const releaseAi = (): void => client?.dispose();

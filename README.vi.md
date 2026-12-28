@@ -7,6 +7,8 @@ trên thiết bị của bạn bằng lõi Rust biên dịch sang WebAssembly ([
 
 Tab **Xoá vật thể**: khoanh một vật, nó được vẽ bù ngay trên máy bạn (LaMa, lần đầu tải 35 MB). Phần còn lại của ảnh giữ nguyên; vùng lớn, mặt người, chữ và hoa văn có thể bị nhoè. Ảnh tối đa 16 megapixel.
 
+Tab **Phong cách**: biến ảnh chụp thành một trong mười kiểu ngay trên máy: bút mực, phác thảo, hoạt hình, truyện tranh, chân dung, sơn dầu, màu nước, pixel, danh họa (Van Gogh, Hokusai, Munch, Klimt) hoặc tô màu ảnh đen trắng. Sơn dầu, màu nước và pixel không cần tải; các kiểu khác tải model 8 đến 12 MB ở lần đầu (tô màu: 129 MB, chạy bằng CPU). Chân dung làm trên khung vuông bạn đặt quanh mặt: mặt quá nhỏ sẽ mất mắt. Màu của ảnh được tô là do máy đoán. Ảnh tối đa 16 megapixel.
+
 ## Quyền riêng tư
 
 Ảnh không bao giờ rời khỏi thiết bị của bạn. Chúng tôi không lưu và không ghi log địa chỉ IP.

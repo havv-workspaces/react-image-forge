@@ -748,6 +748,7 @@ output {
 .curve {
   width: 100%;
   max-width: 260px;
+  height: auto;
   aspect-ratio: 1;
   touch-action: none;
 }
@@ -789,7 +790,7 @@ output {
 /* on-device AI sheet */
 .ai__factor {
   display: flex;
-  gap: var(--space-3, 12px);
+  gap: 12px;
   margin-block: var(--space-3, 12px);
 }
 .ai__choice {
@@ -1028,4 +1029,91 @@ output {
 }
 .obj .ai__actions {
   flex-wrap: wrap;
+}
+
+/* the Style tab */
+#main .style__kinds {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.style__kinds--paintings {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+.style__kind {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+.style__kind input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.style__kind img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-small);
+  border: var(--border-w) solid var(--border);
+}
+.style__kind input:checked + img {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.style__kind input:focus-visible + img {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.style__view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+  justify-items: center;
+  min-width: 0;
+}
+.style__view canvas[hidden] {
+  display: none;
+}
+.style__view canvas {
+  max-width: 100%;
+  max-height: 70vh;
+  height: auto;
+}
+.style__source {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  touch-action: none;
+}
+.style__source canvas {
+  display: block;
+  max-height: 45vh;
+}
+.style__frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #000, 0 0 0 9999px rgb(0 0 0 / 0.35);
+  cursor: move;
+}
+.style__clip {
+  position: relative;
+  overflow: hidden;
+}
+.style__view .ai__actions {
+  flex-wrap: wrap;
+  justify-content: center;
 }
