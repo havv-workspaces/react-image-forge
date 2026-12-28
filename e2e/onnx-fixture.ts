@@ -71,3 +71,43 @@ export function modelFiles(id: string, bytes: Uint8Array): { manifest: string; p
   const manifest = JSON.stringify({ id, feature: "test", sha256: sum, bytes: bytes.length, license: "MIT", parts: [{ file, sha256: sum, bytes: bytes.length }] });
   return { manifest, partPath: `/models/${id}/${file}`, part: bytes };
 }
+
+const constant = (name: string, dims: number[], values: number[]) =>
+  msg(5, [...dims.flatMap((d) => int(1, d)), ...int(2, 1), ...str(8, name), ...msg(9, [...Buffer.from(new Float32Array(values).buffer)])]);
+const node = (type: string, inputs: string[], output: string, attrs: number[] = []) =>
+  msg(1, [...inputs.flatMap((i) => str(1, i)), ...str(2, output), ...str(3, output), ...str(4, type), ...attrs]);
+
+/** `image [1,3,h,w]` -> `lines [1,1,h,w]`: the mean of the channels, so dark places count as ink. */
+export function linesFixture(): Uint8Array {
+  return model([...node("ReduceMean", ["image"], "lines", [...attrInts("axes", [1]), ...attrInt("keepdims", 1)]), ...str(2, "lines"), ...msg(11, valueInfo("image", [1, 3, "h", "w"])), ...msg(12, valueInfo("lines", [1, 1, "h", "w"]))]);
+}
+
+/** `input_image [1,3,512,512]` in -1..1 -> `output_image`: the same with its sign turned. */
+export function portraitFixture(): Uint8Array {
+  return model([...node("Neg", ["input_image"], "output_image"), ...str(2, "portrait"), ...msg(11, valueInfo("input_image", [1, 3, 512, 512])), ...msg(12, valueInfo("output_image", [1, 3, 512, 512]))]);
+}
+
+/** `content [1,h,w,3]` and one input per style vector -> the inverted picture. */
+export function painterFixture(sizes: readonly number[]): Uint8Array {
+  return model([
+    ...node("Sub", ["one", "content"], "output"),
+    ...str(2, "painter"),
+    ...constant("one", [1], [1]),
+    ...msg(11, valueInfo("content", [1, "h", "w", 3])),
+    ...sizes.flatMap((n, i) => msg(11, valueInfo(`style_${i}`, [1, n, 1, 1]))),
+    ...msg(12, valueInfo("output", [1, "h", "w", 3])),
+  ]);
+}
+
+/** `input [1,3,512,512]` grey -> `output [1,2,512,512]`: a and b both 40 times the grey, a warm tint. */
+export function colourFixture(): Uint8Array {
+  return model([
+    ...node("ReduceMean", ["input"], "grey", [...attrInts("axes", [1]), ...attrInt("keepdims", 1)]),
+    ...node("Mul", ["grey", "forty"], "tone"),
+    ...node("Concat", ["tone", "tone"], "output", attrInt("axis", 1)),
+    ...str(2, "colour"),
+    ...constant("forty", [1], [40]),
+    ...msg(11, valueInfo("input", [1, 3, 512, 512])),
+    ...msg(12, valueInfo("output", [1, 2, 512, 512])),
+  ]);
+}
