@@ -153,6 +153,12 @@ export function StyleWorkbench({ t }: { t: Translate }) {
               ))}
             </fieldset>
           )}
+          {spec?.control === "painting" && (
+            <label className="ai__choice">
+              <input type="checkbox" checked={options.paintingColours} onChange={(e) => set({ paintingColours: e.target.checked })} />
+              <span>{t("style.paintingColours")}</span>
+            </label>
+          )}
           {style && <Slider label={t("style.strength")} value={Math.round(options.strength * 100)} min={0} max={100} step={5} defaultValue={100} onChange={(v) => set({ strength: v / 100 })} />}
           {spec?.control === "brush" && <Slider label={t("style.brush")} value={options.brush} min={2} max={8} step={1} defaultValue={4} onChange={(brush) => set({ brush })} />}
           {spec?.control === "cells" && (

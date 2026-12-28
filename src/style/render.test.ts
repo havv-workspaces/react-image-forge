@@ -18,7 +18,7 @@ describe("render", () => {
     expect([...out.subarray(0, 4)]).toEqual([0, 128, 255, 128]);
   });
   it("reads the painter's HWC and stretches it to the picture", () => {
-    const out = run({ style: "painter", ...picture(20, 10), planes: plane(16, 16, 1, 3) });
+    const out = render({ style: "painter", ...picture(20, 10), planes: plane(16, 16, 1, 3), options: { ...DEFAULT_OPTIONS, paintingColours: true } });
     expect([...out.subarray(0, 4)]).toEqual([255, 255, 255, 128]);
   });
   it("colourises from the two planes, grey when they are zero", () => {
@@ -32,5 +32,16 @@ describe("render", () => {
   });
   it("refuses a model style without its planes", () => {
     expect(() => run({ style: "pen", ...picture(4, 4) })).toThrow("ai_failed");
+  });
+});
+
+describe("painter colours", () => {
+  const red = { rgba: Uint8ClampedArray.from([200, 30, 30, 255]), width: 1, height: 1 };
+  const blue = { data: Float32Array.from([0.1, 0.2, 0.9]), width: 1, height: 1 };
+  it("keeps the photo's colours unless the painting's are asked for", () => {
+    const kept = render({ style: "painter", ...red, planes: blue, options: DEFAULT_OPTIONS });
+    expect(kept[0]!).toBeGreaterThan(kept[2]!);
+    const painted = render({ style: "painter", ...red, planes: blue, options: { ...DEFAULT_OPTIONS, paintingColours: true } });
+    expect(painted[2]!).toBeGreaterThan(painted[0]!);
   });
 });

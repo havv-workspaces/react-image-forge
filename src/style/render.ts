@@ -1,6 +1,6 @@
 // Makes a look from the picture and, for a model style, the planes the model gave. Pure pixel code.
 import type { StyleOutput } from "./run-model";
-import { recolour } from "./lab";
+import { keepColours, recolour } from "./lab";
 import { oil, watercolour } from "./paint";
 import { pixelArt } from "./pixelart";
 import { sample, toRgb, toRgba, type Rgb } from "./pixels";
@@ -52,7 +52,10 @@ export function render({ style, rgba, width, height, planes, options }: RenderRe
   if (!planes) throw new Error("ai_failed");
   if (style === "colour") return recolour(rgba, width, height, planes.data, planes.width);
   if (style === "portrait") return paint(modelRgb(planes, width, height, "chw", (v) => v * 0.5 + 0.5));
-  if (style === "painter") return paint(modelRgb(planes, width, height, "hwc", (v) => v));
+  if (style === "painter") {
+    const painted = modelRgb(planes, width, height, "hwc", (v) => v);
+    return paint(options.paintingColours ? painted : keepColours(rgba, painted));
+  }
   const lines = stretch(planes, width, height, () => planes.data);
   if (style === "cartoon") return paint(cartoon(picture(), lines, LINE_WEIGHT.cartoon * options.weight));
   if (style === "comic") return paint(comic(picture(), lines, LINE_WEIGHT.comic * options.weight));

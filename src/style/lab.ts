@@ -1,6 +1,6 @@
 // Colourising: the model guesses only the colour (a and b of CIE Lab) from a grey copy; the lightness stays the
 // original picture's.
-import { sample } from "./pixels";
+import { sample, type Rgb } from "./pixels";
 
 const WHITE = [0.95047, 1, 1.08883] as const;
 const linear = (v: number) => (v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92);
@@ -62,4 +62,34 @@ export function recolour(rgba: Uint8ClampedArray, width: number, height: number,
     }
   }
   return out;
+}
+
+/**
+ * The painting's brushwork in the photo's colours: a and b stay the photo's; the lightness is the painted one, pulled
+ * halfway to the photo's exposure and contrast. `photo` and `painted` are the same size.
+ */
+export function keepColours(photo: Uint8ClampedArray, painted: Rgb): Rgb {
+  const n = painted.width * painted.height;
+  const own = new Float32Array(3 * n);
+  const brush = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    own.set(toLab(photo[i * 4]! / 255, photo[i * 4 + 1]! / 255, photo[i * 4 + 2]! / 255), i * 3);
+    brush[i] = toLab(painted.data[i * 3]!, painted.data[i * 3 + 1]!, painted.data[i * 3 + 2]!)[0];
+  }
+  const spread = (get: (i: number) => number) => {
+    let sum = 0;
+    let squares = 0;
+    for (let i = 0; i < n; i++) {
+      sum += get(i);
+      squares += get(i) ** 2;
+    }
+    return { mean: sum / n, deviation: Math.sqrt(Math.max(0, squares / n - (sum / n) ** 2)) };
+  };
+  const a = spread((i) => own[i * 3]!);
+  const b = spread((i) => brush[i]!);
+  const gain = 0.5 * (b.deviation > 1e-3 ? a.deviation / b.deviation : 1) + 0.5;
+  const middle = (a.mean + b.mean) / 2;
+  const data = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) data.set(fromLab(Math.max(0, Math.min(100, (brush[i]! - b.mean) * gain + middle)), own[i * 3 + 1]!, own[i * 3 + 2]!), i * 3);
+  return { data, width: painted.width, height: painted.height };
 }

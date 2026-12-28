@@ -36,13 +36,15 @@ export interface StyleOptions {
   /** How heavy the ink lines are, 1 is the chosen look (cartoon, comic). */
   weight: number;
   painting: Painting;
+  /** The painting's own colours too; otherwise its brushwork in the photo's colours. */
+  paintingColours: boolean;
   /** The square of the portrait; null until a picture is open. */
   frame: Frame | null;
   /** 0 is the original, 1 the look. It runs nothing. */
   strength: number;
 }
 
-export const DEFAULT_OPTIONS: StyleOptions = { brush: 4, cells: 128, colours: 24, weight: 1, painting: "starry", frame: null, strength: 1 };
+export const DEFAULT_OPTIONS: StyleOptions = { brush: 4, cells: 128, colours: 24, weight: 1, painting: "starry", paintingColours: false, frame: null, strength: 1 };
 
 /** The longest side of a result; a smaller picture is never enlarged. */
 export const longestSide = (id: StyleId): number => (id === "painter" ? 1024 : id === "colour" ? Infinity : 1600);
@@ -51,7 +53,7 @@ export const longestSide = (id: StyleId): number => (id === "painter" ? 1024 : i
 export function signature(id: StyleId, o: StyleOptions): string {
   const control = styleSpec(id).control;
   const chosen =
-    control === "brush" ? [o.brush] : control === "cells" ? [o.cells, o.colours] : control === "weight" ? [o.weight] : control === "painting" ? [o.painting] : control === "frame" ? [o.frame?.x, o.frame?.y, o.frame?.side] : [];
+    control === "brush" ? [o.brush] : control === "cells" ? [o.cells, o.colours] : control === "weight" ? [o.weight] : control === "painting" ? [o.painting, o.paintingColours] : control === "frame" ? [o.frame?.x, o.frame?.y, o.frame?.side] : [];
   return [id, ...chosen].join("|");
 }
 

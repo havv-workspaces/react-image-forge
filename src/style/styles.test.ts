@@ -19,6 +19,8 @@ describe("styles", () => {
     expect(signature("oil", { ...DEFAULT_OPTIONS, strength: 0.2 })).toBe(signature("oil", DEFAULT_OPTIONS));
     expect(signature("oil", { ...DEFAULT_OPTIONS, brush: 6 })).not.toBe(signature("oil", DEFAULT_OPTIONS));
     expect(signature("painter", { ...DEFAULT_OPTIONS, painting: "wave" })).not.toBe(signature("painter", DEFAULT_OPTIONS));
+    expect(signature("painter", { ...DEFAULT_OPTIONS, paintingColours: true })).not.toBe(signature("painter", DEFAULT_OPTIONS));
+    expect(DEFAULT_OPTIONS.paintingColours).toBe(false);
     expect(signature("portrait", { ...DEFAULT_OPTIONS, frame: { x: 1, y: 2, side: 90 } })).not.toBe(signature("portrait", DEFAULT_OPTIONS));
     // a control of another style changes nothing
     expect(signature("oil", { ...DEFAULT_OPTIONS, painting: "klimt" })).toBe(signature("oil", DEFAULT_OPTIONS));

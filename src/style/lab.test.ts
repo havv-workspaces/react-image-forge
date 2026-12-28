@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { greyInput, recolour, toLab } from "./lab";
+import { greyInput, keepColours, recolour, toLab } from "./lab";
 
 const picture = (...pixels: number[][]) => Uint8ClampedArray.from(pixels.flat());
 
@@ -45,5 +45,29 @@ describe("recolour", () => {
     const [before] = toLab(120 / 255, 120 / 255, 120 / 255);
     const [after] = toLab(out[0]! / 255, out[1]! / 255, out[2]! / 255);
     expect(Math.abs(after - before)).toBeLessThan(0.6);
+  });
+});
+
+describe("keepColours", () => {
+  // two pixels: an orange and a blue; the "painting" turned both into greys of other lightness, green-tinted
+  const photo = picture([220, 120, 40, 255], [40, 90, 200, 7]);
+  const painted = { data: Float32Array.from([0.45, 0.6, 0.45, 0.55, 0.75, 0.55]), width: 2, height: 1 };
+  const out = keepColours(photo, painted);
+  const lab = (i: number) => toLab(out.data[i * 3]!, out.data[i * 3 + 1]!, out.data[i * 3 + 2]!);
+
+  it("has the photo's colours, none of the painting's", () => {
+    for (const [i, rgb] of [[0, [220, 120, 40]], [1, [40, 90, 200]]] as const) {
+      const [, a, b] = toLab(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+      const got = lab(i);
+      expect(Math.sign(got[1])).toBe(Math.sign(a));
+      expect(Math.abs(got[2] - b)).toBeLessThan(12);
+    }
+  });
+  it("takes the brushwork from the painting's lightness", () => {
+    expect(lab(1)[0]).toBeGreaterThan(lab(0)[0]);
+  });
+  it("copes with a flat painting and a flat photo", () => {
+    const flatOne = keepColours(picture([9, 9, 9, 255]), { data: Float32Array.from([0.5, 0.5, 0.5]), width: 1, height: 1 });
+    expect(flatOne.data.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)).toBe(true);
   });
 });

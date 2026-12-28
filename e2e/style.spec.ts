@@ -257,3 +257,20 @@ test("a download survives another picture and a look that needs no model", async
   await expect(getButton(page)).toBeVisible();
   await expect.poll(() => caches_(page)).toEqual([]);
 });
+
+test("the painters keep the photo's colours, and the painting's own colours are one click without another run", async ({ page }) => {
+  const hits = await serveModels(page);
+  await open(page);
+  await drop(page);
+  await apply(page, "Painters", "painter");
+  const box = panel(page).getByRole("checkbox", { name: "Colours of the painting" });
+  await expect(box).not.toBeChecked();
+  const kept = await save(page);
+  const state = await result(page).getAttribute("data-state");
+  const before = hits.length;
+  await box.check();
+  await expect(result(page)).not.toHaveAttribute("data-state", state!);
+  await shows(page, "painter");
+  expect((await save(page)).bytes.equals(kept.bytes)).toBe(false);
+  expect(hits.length).toBe(before);
+});
