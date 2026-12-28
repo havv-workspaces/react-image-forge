@@ -54,3 +54,18 @@ export function signature(id: StyleId, o: StyleOptions): string {
     control === "brush" ? [o.brush] : control === "cells" ? [o.cells, o.colours] : control === "weight" ? [o.weight] : control === "painting" ? [o.painting] : control === "frame" ? [o.frame?.x, o.frame?.y, o.frame?.side] : [];
   return [id, ...chosen].join("|");
 }
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/** The size the result of `id` has for a picture of `width` x `height`. A portrait is its square at 512. */
+export function workingSize(id: StyleId, width: number, height: number): Size {
+  if (id === "portrait") return { width: 512, height: 512 };
+  const scale = Math.min(1, longestSide(id) / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** The size of the picture sent to the model. Colourising reads 512 x 512 only: a large photo stays on the page. */
+export const modelInputSize = (id: StyleId, width: number, height: number): Size => (id === "colour" ? { width: 512, height: 512 } : workingSize(id, width, height));

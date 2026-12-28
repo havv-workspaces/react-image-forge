@@ -4,6 +4,7 @@ import { saveBlob } from "@workspaces/shared";
 import { requestPersistence } from "@workspaces/shared/ml";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { prefetchModel, styleModel } from "../ai/api";
+import type { AiProgress, AiResult } from "../ai/client";
 import { purgeHalfModels } from "../ai/modelLock";
 import { STYLE_MODELS } from "../ai/models";
 import { LatestRunner } from "../lib/latest";
@@ -15,7 +16,7 @@ import { firstFrame, type Frame } from "./frame";
 import type { StyleOutput, StyleRequest } from "./run-model";
 import { isSaved } from "./saved";
 import { plan, type Wanted } from "./schedule";
-import { DEFAULT_OPTIONS, longestSide, signature, styleSpec, STYLES, type StyleId, type StyleOptions } from "./styles";
+import { DEFAULT_OPTIONS, modelInputSize, signature, styleSpec, STYLES, workingSize, type Size, type StyleId, type StyleOptions } from "./styles";
 
 const MAX_PIXELS = 16_000_000;
 /** Plane sets kept for the open picture. */
@@ -61,12 +62,9 @@ async function read(file: File): Promise<StylePicture> {
   return { name: file.name, bitmap, width: bitmap.width, height: bitmap.height };
 }
 
-/** The picture's pixels at the size the look works on. A portrait is its square at 512, on white. */
-function pixelsFor({ picture, style, options }: Job): { rgba: Uint8ClampedArray; width: number; height: number } {
+/** The picture's pixels at `size`. A portrait is its square, on white. */
+function pixelsFor({ picture, style, options }: Job, { width, height }: Size): { rgba: Uint8ClampedArray; width: number; height: number } {
   const frame = style === "portrait" ? (options.frame ?? firstFrame(picture.width, picture.height)) : null;
-  const scale = Math.min(1, longestSide(style) / Math.max(picture.width, picture.height));
-  const width = frame ? 512 : Math.max(1, Math.round(picture.width * scale));
-  const height = frame ? 512 : Math.max(1, Math.round(picture.height * scale));
   const ctx = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("ai_failed");
   ctx.imageSmoothingQuality = "high";
@@ -84,6 +82,14 @@ const planesKey = (job: Job): string => {
   if (model === "portrait") return `${model}|${signature("portrait", job.options)}`;
   return model;
 };
+
+/** A model download on its way: it belongs to no picture, so another picture or a code look leaves it running. */
+interface Fetching {
+  id: (typeof STYLE_MODELS)[keyof typeof STYLE_MODELS]["id"];
+  ctl: AbortController;
+  done: Promise<AiResult<unknown>>;
+  last?: AiProgress;
+}
 
 const wanted = (job: Job): Wanted => {
   const model = styleSpec(job.style).model;
@@ -108,6 +114,9 @@ function useStyleState() {
   const active = useRef<Wanted | null>(null);
   /** Models the user agreed to download. */
   const agreed = useRef(new Set<string>());
+  const fetching = useRef<Fetching | null>(null);
+  /** Shows the download's progress while a run waits for it. */
+  const onFetch = useRef<((p: AiProgress) => void) | null>(null);
   const state = useRef({ picture, style, options, saved, result });
   state.current = { picture, style, options, saved, result };
 
@@ -119,6 +128,33 @@ function useStyleState() {
   }, []);
   useEffect(() => void lookUp(), [lookUp]);
 
+  /** The download of a model: the one under way, or a new one that replaces the download of another model. */
+  const fetchModel = (id: Fetching["id"]): Fetching => {
+    if (fetching.current?.id === id) return fetching.current;
+    if (fetching.current) {
+      fetching.current.ctl.abort();
+      void purgeHalfModels();
+    }
+    const ctl = new AbortController();
+    const next: Fetching = { id, ctl, done: Promise.resolve({ ok: false, code: "aborted" }) };
+    fetching.current = next;
+    next.done = prefetchModel(id, {
+      signal: ctl.signal,
+      onProgress: (p) => {
+        next.last = p;
+        onFetch.current?.(p);
+      },
+    }).then((r) => {
+      if (fetching.current === next) fetching.current = null;
+      if (r.ok) {
+        void requestPersistence(navigator.storage);
+        void lookUp();
+      }
+      return r;
+    });
+    return next;
+  };
+
   /** The model's planes for a job: kept ones, or a download and a run. */
   const planesFor = async (job: Job, signal: AbortSignal): Promise<StyleOutput> => {
     const model = STYLE_MODELS[styleSpec(job.style).model!];
@@ -126,16 +162,17 @@ function useStyleState() {
     const kept = planes.current.get(key);
     if (kept) return kept;
     setBusy({ phase: "waiting" });
-    const onProgress = (p: { phase: string; loaded?: number; total?: number; cached?: boolean }) => {
-      if (p.phase === "download") setBusy({ phase: "download", loaded: p.loaded!, total: p.total!, cached: p.cached === true });
+    const onProgress = (p: AiProgress) => {
+      if (!signal.aborted && p.phase === "download") setBusy({ phase: "download", loaded: p.loaded, total: p.total, cached: p.cached === true });
     };
-    const warm = await prefetchModel(model.id, { signal, onProgress });
+    const download = fetchModel(model.id);
+    onFetch.current = onProgress;
+    if (download.last) onProgress(download.last);
+    // a run that is given up stops waiting; the download goes on
+    const warm = await Promise.race([download.done, new Promise<AiResult<unknown>>((resolve) => signal.addEventListener("abort", () => resolve({ ok: false, code: "aborted" }), { once: true }))]);
     if (!warm.ok || signal.aborted) throw new Error(warm.ok ? "aborted" : warm.code);
-    void requestPersistence(navigator.storage);
-    void lookUp();
     setBusy({ phase: "run" });
-    const picked = pixelsFor(job);
-    const base = { rgba: picked.rgba, width: picked.width, height: picked.height };
+    const base = pixelsFor(job, modelInputSize(job.style, job.picture.width, job.picture.height));
     let request: StyleRequest;
     if (job.style === "painter") {
       const file = await fetch(`/styles/${job.options.painting}.bin`, { signal }).catch(() => null);
@@ -143,7 +180,7 @@ function useStyleState() {
       request = { ...base, model: "painter", vectors: new Float32Array(await file.arrayBuffer()) };
     } else request = { ...base, model: styleSpec(job.style).model as Exclude<StyleRequest["model"], "painter"> };
     const out = await styleModel(request, { signal });
-    if (!out.ok) throw new Error(out.code);
+    if (!out.ok || signal.aborted) throw new Error(out.ok ? "aborted" : out.code);
     planes.current.set(key, out.value);
     if (planes.current.size > KEPT_PLANES) planes.current.delete(planes.current.keys().next().value!);
     return out.value;
@@ -160,8 +197,8 @@ function useStyleState() {
         const made = model ? await planesFor(job, ctl.signal) : undefined;
         if (ctl.signal.aborted) throw new Error("aborted");
         setBusy({ phase: "run" });
-        const base = pixelsFor(job);
-        const r = await renderStyle({ style: job.style, ...base, rgba: base.rgba.slice(), planes: made, options: job.options });
+        const base = pixelsFor(job, workingSize(job.style, job.picture.width, job.picture.height));
+        const r = await renderStyle({ style: job.style, ...base, planes: made, options: job.options });
         if (!r.ok) throw new Error(r.code);
         return { result: { signature: signature(job.style, job.options), style: job.style, width: base.width, height: base.height, base: base.rgba, rgba: r.value } };
       } catch (e) {
@@ -186,7 +223,6 @@ function useStyleState() {
     active.current = null;
     stopRender();
     setBusy(null);
-    void purgeHalfModels();
   }, []);
 
   /** The user's Cancel: a download they stopped is asked for again, never started on its own. */
@@ -194,6 +230,12 @@ function useStyleState() {
     const model = active.current?.model;
     if (model && !state.current.saved?.has(model)) agreed.current.delete(model);
     halt();
+    // only Cancel throws a download away
+    if (model && fetching.current?.id === model) {
+      fetching.current.ctl.abort();
+      fetching.current = null;
+      void purgeHalfModels();
+    }
   }, [halt]);
 
   /** Makes the chosen look now; `download` agrees to fetch a model that is not on the device. */
@@ -277,7 +319,13 @@ function useStyleState() {
     saveBlob(r.value, `${(dot > 0 ? picture.name.slice(0, dot) : picture.name) || "image"}.${result.style}.png`);
   }, []);
 
-  useEffect(() => () => control.current?.abort(), []);
+  useEffect(
+    () => () => {
+      control.current?.abort();
+      fetching.current?.ctl.abort();
+    },
+    [],
+  );
 
   /** The chosen style needs a download the user has not agreed to yet. */
   const model = style ? styleSpec(style).model : undefined;

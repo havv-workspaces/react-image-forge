@@ -221,3 +221,39 @@ test("nothing sticks out of the window", async ({ page }) => {
   );
   expect(wide).toEqual([]);
 });
+
+test("opening a picture or choosing a style leaves another download's half cache alone", async ({ page }) => {
+  await serveModels(page);
+  await open(page);
+  // what another tab's download (3D Capture) looks like before it finishes
+  await page.evaluate(async () => void (await (await caches.open("models-other")).put("/models/other/part", new Response("x"))));
+  await drop(page);
+  await pick(page, "Pen");
+  await expect(getButton(page)).toBeVisible();
+  await pick(page, "Oil");
+  await shows(page, "oil");
+  await drop(page, 200, 100, "second.png");
+  await shows(page, "oil");
+  expect(await caches_(page)).toContain("models-other");
+});
+
+test("a download survives another picture and a look that needs no model", async ({ page }) => {
+  const hits = await serveModels(page, { stall: true });
+  await open(page);
+  await drop(page);
+  await pick(page, "Colourise");
+  await getButton(page).click();
+  const parts = () => hits.filter((h) => h.includes(".part")).length;
+  await expect.poll(parts).toBe(1);
+  await drop(page, 200, 100, "second.png");
+  await expect(panel(page).getByRole("button", { name: "Cancel" })).toBeVisible();
+  await pick(page, "Oil");
+  await shows(page, "oil");
+  await pick(page, "Colourise");
+  await expect(panel(page).getByRole("button", { name: "Cancel" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(parts()).toBe(1);
+  await panel(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(getButton(page)).toBeVisible();
+  await expect.poll(() => caches_(page)).toEqual([]);
+});
